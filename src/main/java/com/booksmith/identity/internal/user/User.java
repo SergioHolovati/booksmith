@@ -43,9 +43,18 @@ public class User {
     /** Nulo para contas criadas só com Google. */
     private String passwordHash;
 
-    /** Opcionais no cadastro (minimização de dados, LGPD). Serão exigidos só para receber repasses. */
+    /** Opcional no cadastro (minimização de dados, LGPD). */
     private String phone;
+    /**
+     * CPF, só os 11 dígitos (único). Obrigatório desde 29/11/2026 para confirmar a idade; contas antigas informam no
+     * próximo acesso.
+     */
     private String document;
+    /** Quando o CPF foi conferido na Receita com a data de nascimento; nulo = ainda não conferido. */
+    private Instant documentVerifiedAt;
+    /** A situação do CPF na Receita (Regular, Suspensa…) e o nome que consta lá. */
+    private String documentStatus;
+    private String documentName;
 
     /** Obrigatória no cadastro por e-mail; contas Google completam depois (§19.3). */
     private LocalDate birthDate;

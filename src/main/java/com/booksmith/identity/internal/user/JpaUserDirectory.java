@@ -14,6 +14,7 @@ class JpaUserDirectory implements UserDirectory {
 
     private final UserRepository userRepository;
     private final com.booksmith.identity.internal.author.AuthorProfileRepository authorProfiles;
+    private final java.time.Clock clock;
 
     @Override
     @Transactional(readOnly = true)
@@ -34,6 +35,19 @@ class JpaUserDirectory implements UserDirectory {
         return authorProfiles.findById(userId)
                 .map(com.booksmith.identity.internal.author.AuthorProfile::getPenName)
                 .filter(name -> !name.isBlank());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Integer> age(UUID userId) {
+        return userRepository.findById(userId).map(User::getBirthDate)
+                .map(birth -> java.time.Period.between(birth, java.time.LocalDate.now(clock)).getYears());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean ageVerified(UUID userId) {
+        return userRepository.findById(userId).map(user -> user.getDocumentVerifiedAt() != null).orElse(false);
     }
 
     @Override

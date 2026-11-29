@@ -26,6 +26,24 @@ public interface IdeaModel {
     /** Responde uma pergunta do autor sobre o livro, com os trechos de origem. Falha → {@code ApiException} 503. */
     Answer answer(Prompt prompt);
 
+    /** Classificação indicativa de capítulos (Estante). Falha → {@code ApiException} 503. */
+    List<Rating> ratings(Prompt prompt);
+
+    /**
+     * A classificação de um capítulo (saída estruturada).
+     *
+     * @param key      o identificador do capítulo, como veio no pedido
+     * @param rating   L, 10, 12, 14, 16 ou 18
+     * @param warnings avisos de conteúdo, da lista do pedido
+     * @param reason   o motivo em uma frase, sem citar trechos explícitos
+     */
+    record Rating(String key, String rating, List<String> warnings, String reason) {
+    }
+
+    /** Formato pedido ao modelo na classificação (saída estruturada). */
+    record RatingList(List<Rating> chapters) {
+    }
+
     /**
      * Instrução fixa ({@code system}), o pedido com os dados do autor ({@code user}) e a temperatura para o
      * modelo local (baixa na revisão, para não inventar; o Claude usa a dele).

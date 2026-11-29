@@ -11,6 +11,11 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByEmailIgnoreCase(String email);
 
+    boolean existsByDocument(String document);
+
+    /** Contas com o CPF guardado mas ainda não conferido (o fornecedor estava fora do ar ou sem contrato). */
+    java.util.List<User> findTop50ByDocumentIsNotNullAndDocumentVerifiedAtIsNullAndDocumentStatusIsNull();
+
     boolean existsByUsernameIgnoreCase(String username);
 
     Optional<User> findByGoogleSubject(String googleSubject);

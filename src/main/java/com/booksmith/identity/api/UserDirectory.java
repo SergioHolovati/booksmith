@@ -18,6 +18,15 @@ public interface UserDirectory {
      */
     Optional<String> publicName(UUID userId);
 
+    /**
+     * Idade em anos completos pela data de nascimento do cadastro (que a pessoa não pode trocar); vazio se a conta não
+     * existe ou ainda não informou a data (login pelo Google sem o cadastro completo).
+     */
+    Optional<Integer> age(UUID userId);
+
+    /** A idade foi confirmada: o CPF foi conferido na Receita com a data de nascimento do cadastro. */
+    boolean ageVerified(UUID userId);
+
     /** A conta de um e-mail (o backoffice concede planos pelo e-mail do cliente). */
     Optional<UUID> idByEmail(String email);
 }

@@ -37,37 +37,65 @@ public class ShelfFeedback {
     }
 
     /**
-     * {@code chapterNumber}: o número do capítulo na Estante (1, 2…), para abrir a leitura; {@code quote}: o começo
-     * do parágrafo comentado, ou null (comentário do capítulo, ou o parágrafo saiu ao republicar).
+     * {@code chapterNumber}: o número do capítulo na Estante (1, 2…), para abrir a leitura; {@code sourceChapterId}: o
+     * capítulo no editor; {@code quote}: o começo do parágrafo comentado, ou null (comentário do capítulo, ou o
+     * parágrafo saiu ao republicar); {@code fresh}: chegou depois da última vez que o autor abriu os comentários.
      */
-    public record ReaderComment(UUID id, int chapterNumber, String chapterTitle, String blockId, String quote,
-                                String authorName, String body, Instant createdAt) {
+    public record ReaderComment(UUID id, int chapterNumber, UUID sourceChapterId, String chapterTitle, String blockId,
+                                String quote, String authorName, String body, Instant createdAt, boolean fresh) {
     }
 
+    /** Os mais recentes da obra inteira; com {@code sourceChapterId}, só os desse capítulo do editor. */
     @Transactional(readOnly = true)
-    public List<ReaderComment> recent(UUID ownerId, UUID bookId) {
+    public List<ReaderComment> recent(UUID ownerId, UUID bookId, UUID sourceChapterId) {
         manuscripts.requireOwned(ownerId, bookId);
         Map<UUID, String> names = new HashMap<>();
         return jdbc.sql("""
-                        select m.id, m.user_id, m.body, m.created_at, m.block_id, c.title, c.html,
-                               (select count(*) from shelf.chapters o where o.work_id = c.work_id and o.position <= c.position) as number
+                        select m.id, m.user_id, m.body, m.created_at, m.block_id, c.title, c.html, c.source_chapter_id,
+                               (select count(*) from shelf.chapters o where o.work_id = c.work_id and o.position <= c.position) as number,
+                               (m.user_id <> w.owner_id and (w.comments_seen_at is null or m.created_at > w.comments_seen_at)) as fresh
                           from shelf.comments m
                           join shelf.chapters c on c.id = m.chapter_id
                           join shelf.works w on w.id = c.work_id
                          where w.book_id = :book and w.owner_id = :owner and m.deleted_at is null and m.hidden_at is null
+                           and (cast(:source as uuid) is null or c.source_chapter_id = cast(:source as uuid))
                          order by m.created_at desc
                          limit :limit
                         """)
-                .param("book", bookId).param("owner", ownerId).param("limit", LIMIT)
+                .param("book", bookId).param("owner", ownerId).param("source", sourceChapterId).param("limit", LIMIT)
                 .query((rs, n) -> {
                     UUID author = rs.getObject("user_id", UUID.class);
                     String block = rs.getString("block_id");
-                    return new ReaderComment(rs.getObject("id", UUID.class), rs.getInt("number"), rs.getString("title"),
+                    return new ReaderComment(rs.getObject("id", UUID.class), rs.getInt("number"),
+                            rs.getObject("source_chapter_id", UUID.class), rs.getString("title"),
                             block, block == null ? null : quote(rs.getString("html"), block),
                             names.computeIfAbsent(author, id -> users.publicName(id).orElse(null)),
-                            rs.getString("body"), instant(rs, "created_at"));
+                            rs.getString("body"), instant(rs, "created_at"), rs.getBoolean("fresh"));
                 })
                 .list();
+    }
+
+    /** Quantos comentários de leitores chegaram desde a última vez que o autor abriu (0 se não publicou). */
+    @Transactional(readOnly = true)
+    public int unseen(UUID ownerId, UUID bookId) {
+        manuscripts.requireOwned(ownerId, bookId);
+        return jdbc.sql("""
+                        select count(*) from shelf.comments m
+                          join shelf.chapters c on c.id = m.chapter_id
+                          join shelf.works w on w.id = c.work_id
+                         where w.book_id = :book and w.owner_id = :owner and m.deleted_at is null and m.hidden_at is null
+                           and m.user_id <> w.owner_id
+                           and (w.comments_seen_at is null or m.created_at > w.comments_seen_at)
+                        """)
+                .param("book", bookId).param("owner", ownerId).query(Integer.class).single();
+    }
+
+    /** O autor abriu os comentários: o que chegou até agora deixa de ser novo (e o próximo comentário volta a avisar). */
+    @Transactional
+    public void markSeen(UUID ownerId, UUID bookId) {
+        manuscripts.requireOwned(ownerId, bookId);
+        jdbc.sql("update shelf.works set comments_seen_at = now() where book_id = :book and owner_id = :owner")
+                .param("book", bookId).param("owner", ownerId).update();
     }
 
     /** O começo (até ~100 caracteres) do parágrafo {@code blk-<block>} do HTML publicado; null se ele não existe mais. */

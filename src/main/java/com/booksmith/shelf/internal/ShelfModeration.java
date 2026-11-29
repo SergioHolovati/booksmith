@@ -35,11 +35,12 @@ public class ShelfModeration {
 
     /**
      * Um alvo denunciado. {@code title}: o título da obra (ou da obra do comentário); {@code excerpt}: a sinopse ou o
-     * texto do comentário; {@code reasons}: os motivos, sem repetir; {@code details}: o que as pessoas escreveram.
+     * texto do comentário; {@code reasons}: os motivos, sem repetir; {@code details}: o que as pessoas escreveram;
+     * {@code rating}: a classificação atual da obra (null em comentário).
      */
     public record ReportedTarget(String targetType, UUID targetId, String title, String slug, String excerpt,
                                  String authorName, long reports, List<String> reasons, List<String> details,
-                                 Instant firstReportedAt) {
+                                 Instant firstReportedAt, String rating) {
     }
 
     @Transactional(readOnly = true)
@@ -48,7 +49,8 @@ public class ShelfModeration {
                         select r.target_type, r.target_id, count(*) as reports, array_agg(distinct r.reason) as reasons,
                                array_remove(array_agg(r.details), null) as details, min(r.created_at) as first_at,
                                coalesce(w.title, cw.title) as title, coalesce(w.slug, cw.slug) as slug,
-                               coalesce(w.synopsis, m.body) as excerpt, coalesce(w.owner_id, m.user_id) as author
+                               coalesce(w.synopsis, m.body) as excerpt, coalesce(w.owner_id, m.user_id) as author,
+                               w.rating
                           from shelf.reports r
                           left join shelf.works w on r.target_type = 'work' and w.id = r.target_id
                           left join shelf.comments m on r.target_type = 'comment' and m.id = r.target_id
@@ -56,7 +58,7 @@ public class ShelfModeration {
                           left join shelf.works cw on cw.id = c.work_id
                          where r.status = 'open'
                          group by r.target_type, r.target_id, w.title, cw.title, w.slug, cw.slug, w.synopsis, m.body,
-                                  w.owner_id, m.user_id
+                                  w.owner_id, m.user_id, w.rating
                          order by count(*) desc, min(r.created_at)
                          limit 100
                         """)
@@ -66,7 +68,7 @@ public class ShelfModeration {
                             rs.getString("title"), rs.getString("slug"), rs.getString("excerpt"),
                             author == null ? null : users.publicName(author).orElse(null), rs.getLong("reports"),
                             ShelfPublishing.strings(rs, "reasons"), ShelfPublishing.strings(rs, "details"),
-                            instant(rs, "first_at"));
+                            instant(rs, "first_at"), rs.getString("rating"));
                 })
                 .list();
     }
@@ -99,6 +101,22 @@ public class ShelfModeration {
         if (close(targetType, targetId, "dismissed", staffId, java.sql.Timestamp.from(Instant.now(clock))) == 0) {
             throw ApiException.notFound("shelf_report_not_found", "Não há denúncias abertas para isso.");
         }
+    }
+
+    /**
+     * A equipe decide a classificação da obra (denúncia de "classificação errada" ou o autor contestou a revisão
+     * automática): grava a faixa, faz as conferências anteriores deixarem de valer e fecha as denúncias da obra.
+     */
+    @Transactional
+    public void setRating(UUID workId, String rating, UUID staffId) {
+        String value = ShelfRules.rating(rating);
+        java.sql.Timestamp now = java.sql.Timestamp.from(Instant.now(clock));
+        if (jdbc.sql("update shelf.works set rating = :rating, rating_reviewed_at = :now where id = :id")
+                .param("rating", value).param("now", now).param("id", workId).update() == 0) {
+            throw ApiException.notFound("shelf_work_not_found", "Obra não encontrada na Estante.");
+        }
+        close("work", workId, "dismissed", staffId, now);
+        log.info("Moderação da Estante: classificação da obra {} definida como {}", workId, value);
     }
 
     /** Devolve a obra à Estante (decisão revista). */

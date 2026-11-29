@@ -46,9 +46,12 @@ public class ShelfPublishing {
     private final JsonMapper jsonMapper;
     private final Clock clock;
 
+    private final ShelfRatingCheck ratingCheck;
+
     ShelfPublishing(JdbcClient jdbc, Manuscripts manuscripts, com.booksmith.identity.api.UserDirectory users,
                     ReadingHtml readingHtml, JsonMapper jsonMapper, Clock clock, ShelfNotifier notifier,
-                    com.booksmith.universe.api.Universes universes) {
+                    com.booksmith.universe.api.Universes universes, ShelfRatingCheck ratingCheck) {
+        this.ratingCheck = ratingCheck;
         this.notifier = notifier;
         this.universes = universes;
         this.jdbc = jdbc;
@@ -61,10 +64,16 @@ public class ShelfPublishing {
 
     /**
      * A ficha que o autor escolhe. {@code chapterIds}: os capítulos a publicar ou republicar agora (null = todos);
-     * os que já estavam publicados e não vieram continuam como estavam.
+     * os que já estavam publicados e não vieram continuam como estavam. {@code contestRating}: a revisão automática
+     * indicou uma classificação maior e o autor discorda; publica com a indicada e pede a revisão da equipe.
      */
     public record Request(String rating, List<String> warnings, List<String> tags, String aiUse, String status,
-                          String visibility, List<UUID> chapterIds) {
+                          String visibility, List<UUID> chapterIds, Boolean contestRating) {
+
+        public Request(String rating, List<String> warnings, List<String> tags, String aiUse, String status,
+                       String visibility, List<UUID> chapterIds) {
+            this(rating, warnings, tags, aiUse, status, visibility, chapterIds, null);
+        }
     }
 
     /** Como a obra está na Estante, para o painel do autor. */
@@ -95,6 +104,9 @@ public class ShelfPublishing {
                     "Livros de páginas ilustradas (infantil ou PDF importado) ainda não podem ir para a Estante.");
         }
         String rating = ShelfRules.rating(request.rating());
+        if ("18".equals(rating)) {
+            requireVerifiedAdult(ownerId);
+        }
         List<String> warnings = ShelfRules.warnings(request.warnings());
         List<String> tags = ShelfRules.tags(request.tags());
         String aiUse = ShelfRules.require(request.aiUse(), ShelfRules.AI_USES, "ai_use");
@@ -142,9 +154,67 @@ public class ShelfPublishing {
         for (Manuscripts.ChapterContent chapter : chosen) {
             publishChapter(workId, chapter, now, images);
         }
+        checkRating(ownerId, workId, book.title(), rating, warnings, Boolean.TRUE.equals(request.contestRating()));
         announce(ownerId, workId, book.title(), before);
         log.info("Obra publicada/atualizada na Estante: workId {} ({} capítulos agora)", workId, chosen.size());
         return publication(work(bookId).orElseThrow());
+    }
+
+    /**
+     * Confere a classificação pela revisão automática. 18 → recusa ({@code shelf_adult_content}). Abaixo da indicada →
+     * recusa com a faixa e os motivos ({@code shelf_rating_too_low}), a não ser que o autor conteste: aí a obra vai
+     * com a indicada e a equipe recebe o pedido de revisão. Os avisos indicados entram na obra. Recusar desfaz a
+     * publicação inteira (a conferência fica guardada).
+     */
+    private void checkRating(UUID ownerId, UUID workId, String title, String declared, List<String> declaredWarnings,
+                             boolean contest) {
+        java.sql.Timestamp reviewedAt = jdbc.sql("select rating_reviewed_at from shelf.works where id = :id")
+                .param("id", workId).query(java.sql.Timestamp.class).optional().orElse(null);
+        ShelfRatingCheck.Outcome outcome = ratingCheck.check(workId, title, reviewedAt);
+        String required = outcome.required();
+        if ("BLOCKED".equals(required)) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "shelf_prohibited_content",
+                    "A revisão automática encontrou conteúdo que a Estante não aceita em nenhuma faixa: cena sexual "
+                            + "descrita (mesmo insinuada) ou sexualização de menor de idade. Deixe a cena só sugerida.",
+                    Map.of("reasons", outcome.reasons()));
+        }
+        if ("18".equals(required) && contest) {
+            requireVerifiedAdult(ownerId);
+        }
+        if (ShelfRatingCheck.ORDER.indexOf(required) > ShelfRatingCheck.ORDER.indexOf(declared)) {
+            if (!contest) {
+                throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "shelf_rating_too_low",
+                        "A revisão automática indicou a classificação %s anos para esta obra.".formatted(required),
+                        Map.of("suggestedRating", required, "reasons", outcome.reasons(), "warnings", outcome.warnings()));
+            }
+            jdbc.sql("update shelf.works set rating = :rating where id = :id")
+                    .param("rating", required).param("id", workId).update();
+            jdbc.sql("""
+                            insert into shelf.reports (id, target_type, target_id, reporter_id, reason, details)
+                            values (:id, 'work', :work, :owner, 'rating', :details)
+                            on conflict (target_type, target_id, reporter_id) do update
+                               set reason = 'rating', details = excluded.details, status = 'open', created_at = now(),
+                                   resolved_at = null, resolved_by = null
+                            """)
+                    .param("id", UUID.randomUUID()).param("work", workId).param("owner", ownerId)
+                    .param("details", ("O autor pede %s; a revisão automática indicou %s. %s")
+                            .formatted(declared, required, String.join(" ", outcome.reasons())))
+                    .update();
+            log.info("Classificação contestada pelo autor: workId {} ({} -> {})", workId, declared, required);
+        }
+        List<String> missing = outcome.warnings().stream().filter(w -> !declaredWarnings.contains(w)).toList();
+        if (!missing.isEmpty()) {
+            jdbc.sql("update shelf.works set warnings = (select array(select distinct unnest(warnings || :extra))) where id = :id")
+                    .param("extra", missing.toArray(String[]::new)).param("id", workId).update();
+        }
+    }
+
+    /** Obra 18+ só de quem tem 18 anos ou mais com a idade confirmada pelo CPF. */
+    private void requireVerifiedAdult(UUID ownerId) {
+        if (users.age(ownerId).orElse(0) < 18 || !users.ageVerified(ownerId)) {
+            throw ApiException.unprocessable("shelf_adult_author_unverified",
+                    "Obras 18+ só podem ser publicadas por maiores de 18 anos com a idade confirmada pelo CPF.");
+        }
     }
 
     /** Os capítulos que entraram agora (não os republicados) viram aviso para quem segue o autor. */

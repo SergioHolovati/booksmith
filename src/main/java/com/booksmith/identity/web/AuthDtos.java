@@ -35,14 +35,15 @@ final class AuthDtos {
             @NotBlank @Pattern(regexp = PASSWORD_PATTERN, message = PASSWORD_MESSAGE) String password,
             @NotNull(message = "Informe a data de nascimento.") @Past LocalDate birthDate,
             @Size(max = 40) String inviteCode,
-            Boolean acceptTerms) {
+            Boolean acceptTerms,
+            @NotBlank(message = "Informe o CPF.") @Size(max = 20) String cpf) {
 
         AuthService.Registration toRegistration() {
             String effectiveUsername = username == null || username.isBlank()
                     ? email.substring(0, email.indexOf('@'))
                     : username;
             return new AuthService.Registration(firstName.trim(), lastName == null ? null : lastName.trim(),
-                    effectiveUsername, email, password, birthDate, inviteCode, acceptTerms);
+                    effectiveUsername, email, password, birthDate, inviteCode, acceptTerms, cpf);
         }
     }
 
@@ -72,6 +73,9 @@ final class AuthDtos {
             Boolean acceptTerms) {
     }
 
+    record DocumentRequest(@NotBlank(message = "Informe o CPF.") @Size(max = 20) String cpf) {
+    }
+
     record ResetPasswordRequest(
             @NotBlank String token,
             @NotBlank @Pattern(regexp = PASSWORD_PATTERN, message = PASSWORD_MESSAGE) String password) {
@@ -86,7 +90,8 @@ final class AuthDtos {
                     "Bearer",
                     session.token().expiresIn().toSeconds(),
                     new UserSummary(user.getId(), user.getUsername(), user.displayName(), user.isEmailVerified(),
-                            user.getBirthDate() == null, session.termsPending(), session.mfaPending()));
+                            user.getBirthDate() == null, user.getBirthDate() != null && user.getDocument() == null,
+                            session.termsPending(), session.mfaPending()));
         }
     }
 
@@ -96,6 +101,6 @@ final class AuthDtos {
      * (só consegue configurar o MFA). Resolvem-se nessa ordem.
      */
     record UserSummary(UUID id, String username, String displayName, boolean emailVerified, boolean profilePending,
-                       boolean termsPending, boolean mfaPending) {
+                       boolean documentPending, boolean termsPending, boolean mfaPending) {
     }
 }

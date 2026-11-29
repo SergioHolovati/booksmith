@@ -1,6 +1,7 @@
 package com.booksmith.shelf.web;
 
 import com.booksmith.identity.api.CurrentUser;
+import com.booksmith.shelf.internal.ShelfFeedback;
 import com.booksmith.shelf.internal.ShelfPublishing;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -8,12 +9,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 /** O autor publica o próprio livro na Estante, atualiza a ficha, republica capítulos e tira do ar. */
@@ -23,7 +27,7 @@ import java.util.UUID;
 class PublicationController {
 
     private final ShelfPublishing publishing;
-    private final com.booksmith.shelf.internal.ShelfFeedback feedback;
+    private final ShelfFeedback feedback;
     private final CurrentUser currentUser;
 
     /** 204 quando o livro ainda não foi publicado. */
@@ -34,10 +38,26 @@ class PublicationController {
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
-    /** Os comentários mais recentes dos leitores na obra inteira. */
+    /** Os comentários mais recentes dos leitores na obra inteira, ou só de um capítulo do editor ({@code chapter}). */
     @GetMapping("/comments")
-    java.util.List<com.booksmith.shelf.internal.ShelfFeedback.ReaderComment> comments(@PathVariable UUID bookId) {
-        return feedback.recent(currentUser.id(), bookId);
+    List<ShelfFeedback.ReaderComment> comments(@PathVariable UUID bookId,
+                                               @RequestParam(required = false) UUID chapter) {
+        return feedback.recent(currentUser.id(), bookId, chapter);
+    }
+
+    /** Quantos comentários novos (desde a última vez que o autor abriu): o selo do botão "Na Estante". */
+    record Unseen(int count) {
+    }
+
+    @GetMapping("/comments/unseen")
+    Unseen unseen(@PathVariable UUID bookId) {
+        return new Unseen(feedback.unseen(currentUser.id(), bookId));
+    }
+
+    @PostMapping("/comments/seen")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void seen(@PathVariable UUID bookId) {
+        feedback.markSeen(currentUser.id(), bookId);
     }
 
     @PutMapping

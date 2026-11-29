@@ -57,6 +57,18 @@ class ShelfAdminController {
         audit.record("shelf.dismiss", targetType + ":" + targetId, null);
     }
 
+    record RatingRequest(@jakarta.validation.constraints.NotBlank String rating) {
+    }
+
+    /** A classificação decidida pela equipe (vale mais que a revisão automática feita antes). */
+    @PostMapping("/works/{workId}/rating")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void rating(@PathVariable UUID workId, @RequestBody @Valid RatingRequest request) {
+        AuthenticatedStaff staff = currentStaff.require(StaffRole.MODERATOR);
+        moderation.setRating(workId, request.rating(), staff.id());
+        audit.record("shelf.rating", workId.toString(), request.rating());
+    }
+
     /** Devolver uma obra tirada do ar: só administrador. */
     @PostMapping("/works/{workId}/restore")
     @ResponseStatus(HttpStatus.NO_CONTENT)

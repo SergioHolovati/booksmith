@@ -50,7 +50,7 @@ class ShelfController {
                                        @RequestParam(required = false) List<String> excludeTags,
                                        @RequestParam(defaultValue = "recent") String sort) {
         return reading.browse(new ShelfReading.Filter(q, genre, fanfic, tag, maxRating, status, page, excludeTags,
-                sort));
+                sort), reader());
     }
 
     @GetMapping("/works/{slug}")
@@ -74,6 +74,14 @@ class ShelfController {
     }
 
     /** Prévia para WhatsApp, redes e buscadores (o Caddy manda só os robôs para cá). */
+    /** O sitemap da Estante (o Caddy serve em /sitemap.xml). */
+    @GetMapping(value = "/sitemap.xml", produces = "application/xml;charset=UTF-8")
+    org.springframework.http.ResponseEntity<String> sitemap() {
+        return org.springframework.http.ResponseEntity.ok()
+                .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofHours(1)).cachePublic())
+                .body(share.sitemap());
+    }
+
     @GetMapping(value = "/share", produces = "text/html;charset=UTF-8")
     org.springframework.http.ResponseEntity<String> share(@RequestParam String path) {
         return org.springframework.http.ResponseEntity.ok()
@@ -143,19 +151,29 @@ class ShelfController {
         return reading.following(currentUser.id());
     }
 
-    /** {@code chapterEmails}: e-mail de capítulo novo de quem a pessoa segue (ligado por padrão). */
-    record Preferences(boolean chapterEmails) {
+    /**
+     * {@code chapterEmails}: e-mail de capítulo novo de quem a pessoa segue; {@code commentEmails}: e-mail ao autor
+     * quando chegam comentários nas obras dele. Os dois ligados por padrão; no PUT, o que vier null fica como está.
+     */
+    record Preferences(Boolean chapterEmails, Boolean commentEmails) {
     }
 
     @GetMapping("/me/preferences")
     Preferences preferences() {
-        return new Preferences(notifier.chapterEmails(currentUser.id()));
+        UUID user = currentUser.id();
+        return new Preferences(notifier.chapterEmails(user), notifier.commentEmails(user));
     }
 
     @PutMapping("/me/preferences")
     Preferences savePreferences(@RequestBody Preferences request) {
-        notifier.setChapterEmails(currentUser.id(), request.chapterEmails());
-        return request;
+        UUID user = currentUser.id();
+        if (request.chapterEmails() != null) {
+            notifier.setChapterEmails(user, request.chapterEmails());
+        }
+        if (request.commentEmails() != null) {
+            notifier.setCommentEmails(user, request.commentEmails());
+        }
+        return preferences();
     }
 
     @PutMapping("/authors/{authorId}/follow")

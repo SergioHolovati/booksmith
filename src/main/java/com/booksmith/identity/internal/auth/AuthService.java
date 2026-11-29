@@ -60,6 +60,7 @@ public class AuthService {
     private final TermsService termsService;
     private final Turnstile turnstile;
     private final BreachedPasswords breachedPasswords;
+    private final com.booksmith.identity.internal.document.DocumentService documents;
     private final Clock clock;
 
     /**
@@ -189,6 +190,23 @@ public class AuthService {
         return session(user, tokenProvider.reissue(user, sessionId));
     }
 
+    /**
+     * O CPF de quem ainda não tem (conta antiga ou cadastro pelo Google): confere com a data de nascimento da conta e
+     * devolve um token novo na mesma sessão, já sem a pendência.
+     */
+    @Transactional
+    public Session attachDocument(UUID userId, String sessionId, String cpf) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> ApiException.unauthorized("Usuário não encontrado."));
+        if (user.getDocument() != null) {
+            throw ApiException.conflict("document_already_set", "O CPF já está na conta. Para trocar, fale com o suporte.",
+                    java.util.Map.of());
+        }
+        documents.attach(user, cpf);
+        log.info("CPF informado para userId: {}", userId);
+        return session(user, tokenProvider.reissue(user, sessionId));
+    }
+
     /** Versão nova dos termos: aceita e devolve um token novo na mesma sessão, já sem a pendência. */
     @Transactional
     public Session acceptTerms(UUID userId, String sessionId) {
@@ -216,6 +234,9 @@ public class AuthService {
         breachedPasswords.requireNotBreached(registration.password());
 
         String code = TokenHasher.randomCode(EMAIL_CODE_LENGTH);
+        User draft = User.builder().birthDate(registration.birthDate()).build();
+        // Por último: é a única conferência que custa (consulta na Receita)
+        documents.attach(draft, registration.cpf());
         User user = userRepository.save(User.builder()
                 .inviteCodeId(invite)
                 .firstName(registration.firstName())
@@ -224,6 +245,10 @@ public class AuthService {
                 .email(registration.email().trim())
                 .passwordHash(passwordEncoder.encode(registration.password()))
                 .birthDate(registration.birthDate())
+                .document(draft.getDocument())
+                .documentVerifiedAt(draft.getDocumentVerifiedAt())
+                .documentStatus(draft.getDocumentStatus())
+                .documentName(draft.getDocumentName())
                 .provider(AuthProvider.LOCAL)
                 .emailVerificationCodeHash(TokenHasher.sha256(code))
                 .emailVerificationExpiresAt(Instant.now(clock).plus(EMAIL_CODE_TTL))
@@ -331,17 +356,24 @@ public class AuthService {
     }
 
     /** {@code inviteCode}: obrigatório no beta fechado. {@code acceptTerms}: precisa ser {@code true}. */
+    /** {@code cpf}: obrigatório na API (29/11/2026); conferido com a data de nascimento antes de criar a conta. */
     public record Registration(String firstName, String lastName, String username, String email,
-                               String password, LocalDate birthDate, String inviteCode, Boolean acceptTerms) {
+                               String password, LocalDate birthDate, String inviteCode, Boolean acceptTerms,
+                               String cpf) {
 
         public Registration(String firstName, String lastName, String username, String email, String password,
                             LocalDate birthDate) {
-            this(firstName, lastName, username, email, password, birthDate, null, true);
+            this(firstName, lastName, username, email, password, birthDate, null, true, null);
         }
 
         public Registration(String firstName, String lastName, String username, String email, String password,
                             LocalDate birthDate, String inviteCode) {
-            this(firstName, lastName, username, email, password, birthDate, inviteCode, true);
+            this(firstName, lastName, username, email, password, birthDate, inviteCode, true, null);
+        }
+
+        public Registration(String firstName, String lastName, String username, String email, String password,
+                            LocalDate birthDate, String inviteCode, Boolean acceptTerms) {
+            this(firstName, lastName, username, email, password, birthDate, inviteCode, acceptTerms, null);
         }
     }
 
@@ -350,7 +382,7 @@ public class AuthService {
      * versão nova dos termos e ativar o MFA obrigatório.
      */
     private Session session(User user, IssuedToken token) {
-        boolean profileDone = user.getBirthDate() != null;
+        boolean profileDone = user.getBirthDate() != null && user.getDocument() != null;
         boolean termsPending = profileDone && termsService.pending(user);
         boolean mfaPending = profileDone && !termsPending && mfaService.setupPending(user.getId());
         return new Session(user, token, termsPending, mfaPending);

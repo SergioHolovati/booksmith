@@ -42,6 +42,13 @@ class ProfileController {
                 request.birthDate(), request.username(), request.acceptTerms()));
     }
 
+    /** O CPF de quem ainda não tem (verificação de idade): devolve o token novo, já sem a pendência. */
+    @PostMapping("/document")
+    AuthDtos.SessionResponse document(@RequestBody @Valid AuthDtos.DocumentRequest request) {
+        var user = currentUser.get();
+        return AuthDtos.SessionResponse.from(authService.attachDocument(user.id(), user.sessionId(), request.cpf()));
+    }
+
     /** Versão nova dos termos: o aceite devolve o token novo, já liberado. */
     @PostMapping("/accept-terms")
     AuthDtos.SessionResponse acceptTerms() {

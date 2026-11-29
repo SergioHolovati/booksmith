@@ -37,6 +37,11 @@ class JwtAuthenticationFilter extends OncePerRequestFilter {
                 forbid(response, PROFILE_INCOMPLETE);
                 return;
             }
+            if (verified.isPresent() && verified.get().documentPending() && !allowedWhileDocumentPending(request)) {
+                // Sem CPF (verificação de idade): até informar, só a tela do CPF
+                forbid(response, DOCUMENT_REQUIRED);
+                return;
+            }
             if (verified.isPresent() && verified.get().termsPending() && !allowedWhileTermsPending(request)) {
                 // Versão nova dos termos: até aceitar, só a tela de aceite
                 forbid(response, TERMS_OUTDATED);
@@ -56,6 +61,9 @@ class JwtAuthenticationFilter extends OncePerRequestFilter {
     // Corpos fixos (texto literal, nada da requisição entra neles)
     private static final String PROFILE_INCOMPLETE = """
             {"status":403,"title":"Forbidden","code":"profile_incomplete","detail":"Complete seu cadastro para continuar."}""";
+    private static final String DOCUMENT_REQUIRED = """
+            {"status":403,"title":"Forbidden","code":"document_required",\
+            "detail":"Informe seu CPF para continuar."}""";
     private static final String MFA_SETUP_REQUIRED = """
             {"status":403,"title":"Forbidden","code":"mfa_setup_required",\
             "detail":"Ative a verificação em duas etapas para continuar."}""";
@@ -74,6 +82,12 @@ class JwtAuthenticationFilter extends OncePerRequestFilter {
     static boolean allowedWhilePending(HttpServletRequest request) {
         String path = request.getRequestURI();
         return path.startsWith(AUTH_PREFIX) || path.equals("/api/v1/profile/complete");
+    }
+
+    /** Sem CPF: informar o CPF e as rotas de sessão (renovar, sair). */
+    static boolean allowedWhileDocumentPending(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return path.startsWith(AUTH_PREFIX) || path.equals("/api/v1/profile/document");
     }
 
     /** Com termos novos: aceitar, ler o próprio perfil e as rotas de sessão. */

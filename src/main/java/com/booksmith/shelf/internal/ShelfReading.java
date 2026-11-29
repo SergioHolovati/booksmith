@@ -20,7 +20,8 @@ import static com.booksmith.shelf.internal.ShelfPublishing.strings;
 /**
  * A leitura: vitrine, ficha da obra, capítulo e página do autor. Sem conta, só o que é público; com conta, também o
  * que é da pessoa (curtiu, segue, está na biblioteca, onde parou). Obra tirada pela moderação some para todos, menos
- * para o autor no painel de publicação.
+ * para o autor no painel de publicação. Classificação indicativa: cada pessoa só vê e abre obras da faixa da idade
+ * dela ({@link ShelfRules#maxRatingFor}); sem conta, até 12 anos. O autor sempre abre as próprias obras.
  */
 @Service
 public class ShelfReading {
@@ -85,6 +86,12 @@ public class ShelfReading {
 
     @Transactional(readOnly = true)
     public List<WorkCard> browse(Filter filter) {
+        return browse(filter, null);
+    }
+
+    /** A vitrine que {@code readerId} (null = sem conta) pode ver: nunca acima da faixa da idade. */
+    @Transactional(readOnly = true)
+    public List<WorkCard> browse(Filter filter, UUID readerId) {
         StringBuilder where = new StringBuilder("w.visibility = 'public' and w.removed_at is null");
         Map<String, Object> params = new HashMap<>();
         if (filter.query() != null && !filter.query().isBlank()) {
@@ -103,11 +110,13 @@ public class ShelfReading {
             where.append(" and w.tags @> array[:tag]::text[]");
             params.put("tag", filter.tag().strip().toLowerCase(java.util.Locale.ROOT));
         }
-        if (filter.maxRating() != null && ShelfRules.RATINGS.contains(filter.maxRating())) {
-            where.append(" and w.rating = any(:ratings)");
-            params.put("ratings", ShelfRules.RATINGS.subList(0, ShelfRules.RATINGS.indexOf(filter.maxRating()) + 1)
-                    .toArray(String[]::new));
+        String max = maxRating(readerId);
+        if (filter.maxRating() != null && ShelfRules.RATINGS.contains(filter.maxRating())
+                && ShelfRules.allowed(filter.maxRating(), max)) {
+            max = filter.maxRating();
         }
+        where.append(" and w.rating = any(:ratings)");
+        params.put("ratings", ShelfRules.ratingsUpTo(max).toArray(String[]::new));
         if (filter.status() != null && ShelfRules.STATUSES.contains(filter.status())) {
             where.append(" and w.status = :status");
             params.put("status", filter.status());
@@ -134,7 +143,7 @@ public class ShelfReading {
 
     @Transactional(readOnly = true)
     public WorkDetail work(String slug, UUID readerId) {
-        WorkCard card = visibleCard(slug);
+        WorkCard card = readableCard(slug, readerId);
         List<ChapterRef> chapters = jdbc.sql("""
                         select title, word_count, updated_at from shelf.chapters where work_id = :work order by position
                         """)
@@ -152,7 +161,7 @@ public class ShelfReading {
 
     @Transactional(readOnly = true)
     public ChapterView chapter(String slug, int number, UUID readerId) {
-        WorkCard card = visibleCard(slug);
+        WorkCard card = readableCard(slug, readerId);
         List<UUID> ids = chapterIds(card.id());
         if (number < 1 || number > ids.size()) {
             throw ApiException.notFound("shelf_chapter_not_found", "Capítulo não encontrado.");
@@ -174,10 +183,13 @@ public class ShelfReading {
                 .single();
     }
 
-    /** O id do capítulo publicado (número 1, 2…) de uma obra visível; 404 se não existe. */
+    /**
+     * O id do capítulo publicado (número 1, 2…) de uma obra que {@code readerId} pode ler; 404 se não existe, 403
+     * {@code shelf_age_restricted} se a obra está acima da faixa da idade.
+     */
     @Transactional(readOnly = true)
-    public UUID chapterId(String slug, int number) {
-        WorkCard card = visibleCard(slug);
+    public UUID chapterId(String slug, int number, UUID readerId) {
+        WorkCard card = readableCard(slug, readerId);
         List<UUID> ids = chapterIds(card.id());
         if (number < 1 || number > ids.size()) {
             throw ApiException.notFound("shelf_chapter_not_found", "Capítulo não encontrado.");
@@ -197,12 +209,37 @@ public class ShelfReading {
         return found.getFirst();
     }
 
+    /** A obra visível que {@code readerId} pode ler pela idade; o autor sempre lê a própria. */
+    @Transactional(readOnly = true)
+    public WorkCard readableCard(String slug, UUID readerId) {
+        WorkCard card = visibleCard(slug);
+        String max = maxRating(readerId);
+        if (!card.authorId().equals(readerId) && !ShelfRules.allowed(card.rating(), max)) {
+            throw new ApiException(org.springframework.http.HttpStatus.FORBIDDEN, "shelf_age_restricted",
+                    readerId == null
+                            ? "Esta obra é para maiores de %s anos. Entre na sua conta para ler.".formatted(card.rating())
+                            : "18".equals(card.rating()) && users.age(readerId).orElse(0) >= 18
+                            ? "Esta obra é para maiores de 18 anos. Para ler, sua idade precisa estar confirmada pelo CPF."
+                            : "Esta obra é indicada para maiores de %s anos.".formatted(card.rating()),
+                    Map.of("rating", card.rating(), "signedIn", readerId != null));
+        }
+        return card;
+    }
+
+    /** Até que classificação a pessoa lê (sem conta ou sem data de nascimento: até 12). */
+    String maxRating(UUID readerId) {
+        return readerId == null ? ShelfRules.ANONYMOUS_MAX
+                : ShelfRules.maxRatingFor(users.age(readerId).orElse(null), users.ageVerified(readerId));
+    }
+
     @Transactional(readOnly = true)
     public AuthorPage author(UUID authorId, UUID readerId) {
+        List<String> ratings = authorId.equals(readerId) ? ShelfRules.RATINGS
+                : ShelfRules.ratingsUpTo(maxRating(readerId));
         List<WorkCard> works = cards("select " + CARD_COLUMNS + " from shelf.works w where w.owner_id = :author"
-                + " and w.visibility = 'public' and w.removed_at is null"
+                + " and w.visibility = 'public' and w.removed_at is null and w.rating = any(:ratings)"
                 + " and exists (select 1 from shelf.chapters c where c.work_id = w.id) order by w.updated_at desc",
-                Map.of("author", authorId));
+                Map.of("author", authorId, "ratings", ratings.toArray(String[]::new)));
         String name = users.publicName(authorId)
                 .orElseThrow(() -> ApiException.notFound("shelf_author_not_found", "Autor não encontrado."));
         long followers = jdbc.sql("select count(*) from shelf.follows where author_id = :author")
@@ -218,7 +255,9 @@ public class ShelfReading {
     public List<WorkCard> library(UUID userId) {
         return cards("select " + CARD_COLUMNS + " from shelf.library b join shelf.works w on w.id = b.work_id"
                 + " where b.user_id = :user and w.removed_at is null"
-                + " order by coalesce(b.read_at, b.added_at) desc", Map.of("user", userId));
+                + " and (w.rating = any(:ratings) or w.owner_id = :user)"
+                + " order by coalesce(b.read_at, b.added_at) desc",
+                Map.of("user", userId, "ratings", ShelfRules.ratingsUpTo(maxRating(userId)).toArray(String[]::new)));
     }
 
     /** Novidades de quem a pessoa segue: obras atualizadas, da mais recente para a mais antiga. */
@@ -226,8 +265,10 @@ public class ShelfReading {
     public List<WorkCard> following(UUID userId) {
         return cards("select " + CARD_COLUMNS + " from shelf.follows f join shelf.works w on w.owner_id = f.author_id"
                 + " where f.follower_id = :user and w.visibility = 'public' and w.removed_at is null"
+                + " and w.rating = any(:ratings)"
                 + " and exists (select 1 from shelf.chapters c where c.work_id = w.id)"
-                + " order by w.updated_at desc limit 50", Map.of("user", userId));
+                + " order by w.updated_at desc limit 50",
+                Map.of("user", userId, "ratings", ShelfRules.ratingsUpTo(maxRating(userId)).toArray(String[]::new)));
     }
 
     List<UUID> chapterIds(UUID workId) {

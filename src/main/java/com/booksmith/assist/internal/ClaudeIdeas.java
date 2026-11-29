@@ -75,6 +75,13 @@ class ClaudeIdeas implements IdeaModel {
     }
 
     @Override
+    public List<Rating> ratings(Prompt prompt) {
+        List<Rating> ratings = new ArrayList<>();
+        ask(prompt, RatingList.class).forEach(list -> ratings.addAll(list.chapters()));
+        return ratings;
+    }
+
+    @Override
     public Answer answer(Prompt prompt) {
         return ask(prompt, Answer.class).stream().findFirst().orElse(new Answer("", List.of()));
     }

@@ -54,4 +54,13 @@ class ShelfNotifierTest {
         verify(email, times(2)).sendNotice(anyString(), eq("Capítulo novo: O Farol"), anyString());
         verify(email).sendNotice(eq("ana@example.com"), anyString(), anyString());
     }
+
+    @Test
+    void theCommentNoticeLinksToTheBookAndSaysHowToStop() {
+        String message = notifier.commentMessage("O Farol", "https://booksmith.com.br/books/b1/estante");
+        assertThat(message)
+                .contains("Leitores comentaram em \"O Farol\" na Estante.")
+                .contains("Ver os comentários: https://booksmith.com.br/books/b1/estante")
+                .contains("não mandamos outro aviso desta obra");
+    }
 }

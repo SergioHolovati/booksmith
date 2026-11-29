@@ -2,7 +2,10 @@ package com.booksmith.shelf.internal;
 
 import com.booksmith.common.error.ApiException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -18,12 +21,60 @@ public class ShelfShare {
     private static final Pattern WORK = Pattern.compile("^/estante/obra/([a-z0-9-]{1,80})(?:/(\\d{1,4}))?/?$");
     private static final int DESCRIPTION_MAX = 200;
 
+    static final int SITEMAP_MAX = 40_000;
+
     private final ShelfReading reading;
+    private final JdbcClient jdbc;
     private final String siteUrl;
 
-    ShelfShare(ShelfReading reading, @Value("${booksmith.security.frontend-url:http://localhost:4200}") String siteUrl) {
+    ShelfShare(ShelfReading reading, JdbcClient jdbc,
+               @Value("${booksmith.security.frontend-url:http://localhost:4200}") String siteUrl) {
         this.reading = reading;
+        this.jdbc = jdbc;
         this.siteUrl = siteUrl.replaceAll("/+$", "");
+    }
+
+    /**
+     * O sitemap.xml da Estante, para os buscadores: a vitrine, cada obra pública e cada capítulo dela (as não
+     * listadas e as tiradas do ar ficam de fora). As páginas que os buscadores abrem caem na prévia de {@link #page}.
+     */
+    @Transactional(readOnly = true)
+    public String sitemap() {
+        StringBuilder xml = new StringBuilder(4096)
+                .append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+                .append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
+        url(xml, siteUrl + "/estante", null);
+        jdbc.sql("""
+                        select w.slug, w.updated_at, c.position,
+                               (select count(*) from shelf.chapters o where o.work_id = w.id and o.position <= c.position) as number,
+                               c.updated_at as chapter_updated
+                          from shelf.works w
+                          left join shelf.chapters c on c.work_id = w.id
+                         where w.visibility = 'public' and w.removed_at is null and w.rating in ('L', '10', '12')
+                         order by w.updated_at desc, w.id, c.position
+                         limit :max
+                        """)
+                .param("max", SITEMAP_MAX)
+                .query((RowCallbackHandler) rs -> {
+                    String slug = rs.getString("slug");
+                    String base = siteUrl + "/estante/obra/" + slug;
+                    if (rs.getObject("position") == null || rs.getInt("number") == 1) {
+                        url(xml, base, rs.getTimestamp("updated_at"));
+                    }
+                    if (rs.getObject("position") != null) {
+                        url(xml, base + "/" + rs.getInt("number"), rs.getTimestamp("chapter_updated"));
+                    }
+                });
+        return xml.append("</urlset>\n").toString();
+    }
+
+    private static void url(StringBuilder xml, String loc, java.sql.Timestamp modified) {
+        xml.append("  <url><loc>").append(escape(loc)).append("</loc>");
+        if (modified != null) {
+            xml.append("<lastmod>").append(modified.toInstant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS))
+                    .append("</lastmod>");
+        }
+        xml.append("</url>\n");
     }
 
     /** O HTML da prévia do caminho ({@code /estante/obra/<slug>} ou {@code /estante/obra/<slug>/<n>}). */
@@ -35,7 +86,10 @@ public class ShelfShare {
         ShelfReading.WorkCard work = reading.visibleCard(m.group(1));
         String title = work.title();
         String description = work.synopsis();
-        if (m.group(2) != null) {
+        boolean restricted = !ShelfRules.allowed(work.rating(), ShelfRules.ANONYMOUS_MAX);
+        if (restricted) {
+            description = "Classificação: %s anos. Entre no Booksmith para ler.".formatted(work.rating());
+        } else if (m.group(2) != null) {
             int number = Integer.parseInt(m.group(2));
             ShelfReading.ChapterView chapter = reading.chapter(work.slug(), number, null);
             title = chapter.title() + " · " + work.title();

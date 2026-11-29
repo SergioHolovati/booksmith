@@ -14,7 +14,40 @@ import java.util.regex.Pattern;
 public final class ShelfRules {
 
     /** Classificação indicativa (Brasil). 18 fica de fora até haver verificação de idade. */
-    public static final List<String> RATINGS = List.of("L", "10", "12", "14", "16");
+    public static final List<String> RATINGS = List.of("L", "10", "12", "14", "16", "18");
+    /** Até onde lê quem não entrou na conta (não sabemos a idade). */
+    static final String ANONYMOUS_MAX = "12";
+
+    /**
+     * A classificação máxima que a pessoa pode ler pela idade do cadastro: sem conta ou sem data de nascimento, até
+     * {@link #ANONYMOUS_MAX}; com conta, a maior faixa que a idade alcança.
+     */
+    static String maxRatingFor(Integer age) {
+        return maxRatingFor(age, false);
+    }
+
+    /** 18 só com a idade confirmada pelo CPF ({@code verified}); sem confirmação, no máximo 16. */
+    static String maxRatingFor(Integer age, boolean verified) {
+        if (age == null) {
+            return ANONYMOUS_MAX;
+        }
+        String max = "L";
+        for (String rating : RATINGS) {
+            if (!"L".equals(rating) && age >= Integer.parseInt(rating)) {
+                max = rating;
+            }
+        }
+        return "18".equals(max) && !verified ? "16" : max;
+    }
+
+    /** As faixas de "L" até {@code max}, inclusive. */
+    static List<String> ratingsUpTo(String max) {
+        return RATINGS.subList(0, RATINGS.indexOf(max) + 1);
+    }
+
+    static boolean allowed(String rating, String max) {
+        return RATINGS.indexOf(rating) <= RATINGS.indexOf(max);
+    }
     /** Avisos de conteúdo, no modelo do AO3. */
     public static final Set<String> WARNINGS = Set.of("violence", "death", "self_harm", "abuse", "drugs",
             "sexual_content", "strong_language", "suicide", "eating_disorder");
@@ -42,10 +75,6 @@ public final class ShelfRules {
 
     static String rating(String value) {
         if (value == null || !RATINGS.contains(value)) {
-            if ("18".equals(value)) {
-                throw ApiException.unprocessable("shelf_adult_not_allowed",
-                        "Obras 18+ ainda não podem ser publicadas na Estante. A classificação vai até 16 anos.");
-            }
             throw ApiException.unprocessable("shelf_invalid_rating", "Escolha a classificação indicativa.");
         }
         return value;

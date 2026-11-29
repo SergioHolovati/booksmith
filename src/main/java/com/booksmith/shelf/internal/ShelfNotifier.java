@@ -19,9 +19,9 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
 /**
- * Aviso por e-mail de capítulo novo para quem segue o autor. Só obra pública; no máximo um aviso por obra a cada 12
- * horas (quem lança vários capítulos seguidos não enche a caixa de ninguém); quem desligou não recebe. Os e-mails
- * saem depois que a publicação foi gravada, fora da requisição do autor.
+ * Avisos por e-mail da Estante. Capítulo novo, para quem segue o autor: só obra pública; no máximo um aviso por obra
+ * a cada 12 horas (quem lança vários capítulos seguidos não enche a caixa de ninguém); quem desligou não recebe.
+ * Comentário novo, para o autor (ver {@link #commentAdded}). Os e-mails saem depois do commit, fora da requisição.
  */
 @Slf4j
 @Service
@@ -87,17 +87,7 @@ public class ShelfNotifier {
         if (claimed == 0) {
             return;
         }
-        Runnable send = () -> send(followers, added);
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    executor.execute(send);
-                }
-            });
-        } else {
-            executor.execute(send);
-        }
+        afterCommit(() -> send(followers, added));
     }
 
     void send(List<UUID> followers, NewChapters added) {
@@ -130,6 +120,92 @@ public class ShelfNotifier {
                 Você recebe este aviso porque segue %s na Estante. Para não receber mais, desligue em %s/estante/biblioteca."""
                 .formatted(added.authorName(), what, added.workTitle(), added.firstTitle(), siteUrl, added.slug(),
                         added.firstNumber(), added.authorName(), siteUrl);
+    }
+
+    /**
+     * Comentário novo numa obra: avisa o autor por e-mail, no máximo uma vez a cada 12 horas por obra e só se ele já
+     * viu os comentários desde o último aviso (quem não abriu não recebe outro). Não avisa comentário do próprio
+     * autor nem quem desligou o aviso. O e-mail sai depois do commit.
+     */
+    @Transactional
+    public void commentAdded(UUID chapterId, UUID commenterId) {
+        record Target(UUID workId, UUID ownerId, UUID bookId, String title) {
+        }
+        Target target = jdbc.sql("""
+                        select w.id, w.owner_id, w.book_id, w.title from shelf.chapters c
+                          join shelf.works w on w.id = c.work_id
+                         where c.id = :chapter
+                        """)
+                .param("chapter", chapterId)
+                .query((rs, n) -> new Target(rs.getObject("id", UUID.class), rs.getObject("owner_id", UUID.class),
+                        rs.getObject("book_id", UUID.class), rs.getString("title")))
+                .optional().orElse(null);
+        if (target == null || target.ownerId().equals(commenterId) || !commentEmails(target.ownerId())) {
+            return;
+        }
+        Instant now = Instant.now(clock);
+        int claimed = jdbc.sql("""
+                        update shelf.works set last_comment_notified_at = :now
+                         where id = :id and removed_at is null
+                           and (last_comment_notified_at is null
+                                or (last_comment_notified_at < :since
+                                    and comments_seen_at is not null and comments_seen_at > last_comment_notified_at))
+                        """)
+                .param("now", java.sql.Timestamp.from(now)).param("id", target.workId())
+                .param("since", java.sql.Timestamp.from(now.minus(INTERVAL)))
+                .update();
+        if (claimed == 0) {
+            return;
+        }
+        String link = siteUrl + "/books/" + target.bookId() + "/estante";
+        Runnable send = () -> {
+            try {
+                users.email(target.ownerId()).ifPresent(address -> email.sendNotice(address,
+                        "Comentários novos em " + target.title(), commentMessage(target.title(), link)));
+            } catch (RuntimeException e) {
+                log.warn("Aviso de comentário novo não saiu para userId {}: {}", target.ownerId(), e.getMessage());
+            }
+        };
+        afterCommit(send);
+    }
+
+    String commentMessage(String workTitle, String link) {
+        return """
+                Leitores comentaram em "%s" na Estante.
+
+                Ver os comentários: %s
+
+                Enquanto você não abrir os comentários, não mandamos outro aviso desta obra. \
+                Para não receber mais estes e-mails, desligue em %s."""
+                .formatted(workTitle, link, link);
+    }
+
+    private void afterCommit(Runnable send) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    executor.execute(send);
+                }
+            });
+        } else {
+            executor.execute(send);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public boolean commentEmails(UUID userId) {
+        return jdbc.sql("select comment_emails from shelf.preferences where user_id = :user")
+                .param("user", userId).query(Boolean.class).optional().orElse(true);
+    }
+
+    @Transactional
+    public void setCommentEmails(UUID userId, boolean enabled) {
+        jdbc.sql("""
+                        insert into shelf.preferences (user_id, comment_emails, updated_at) values (:user, :enabled, now())
+                        on conflict (user_id) do update set comment_emails = excluded.comment_emails, updated_at = now()
+                        """)
+                .param("user", userId).param("enabled", enabled).update();
     }
 
     @Transactional(readOnly = true)

@@ -65,7 +65,7 @@ class AuthServiceTest {
                     Duration.ofDays(30), "http://app.test", List.of()),
             new IdentityProperties(13),
             loginGuard, loginCodes, mfaService, inviteService, termsService, turnstile, breachedPasswords,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            mock(com.booksmith.identity.internal.document.DocumentService.class), Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void registerRejectsUsersBelowMinimumAge() {

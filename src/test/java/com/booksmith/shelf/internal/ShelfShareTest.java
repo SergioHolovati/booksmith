@@ -15,7 +15,7 @@ import static org.mockito.Mockito.when;
 class ShelfShareTest {
 
     private final ShelfReading reading = mock(ShelfReading.class);
-    private final ShelfShare share = new ShelfShare(reading, "https://booksmith.com.br/");
+    private final ShelfShare share = new ShelfShare(reading, null, "https://booksmith.com.br/");
 
     @Test
     void theWorkPreviewHasTitleSynopsisAndAbsoluteCover() {

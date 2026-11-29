@@ -12,10 +12,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ShelfRulesTest {
 
     @Test
-    void adultRatingIsNotAcceptedYet() {
+    void ratingsGoFromLTo18() {
         assertThat(ShelfRules.rating("14")).isEqualTo("14");
-        assertThatThrownBy(() -> ShelfRules.rating("18"))
-                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("shelf_adult_not_allowed"));
+        assertThat(ShelfRules.rating("18")).isEqualTo("18");
+        assertThatThrownBy(() -> ShelfRules.rating("BLOCKED"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("shelf_invalid_rating"));
         assertThatThrownBy(() -> ShelfRules.rating(null))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("shelf_invalid_rating"));
     }
@@ -57,5 +58,27 @@ class ShelfRulesTest {
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("shelf_comment_empty"));
         assertThatThrownBy(() -> ShelfRules.comment("x".repeat(2001)))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("shelf_comment_too_long"));
+    }
+
+    @Test
+    void eachAgeReadsUpToItsRatingAndAnonymousReadsUpTo12() {
+        assertThat(ShelfRules.maxRatingFor(null)).isEqualTo("12");
+        assertThat(ShelfRules.maxRatingFor(13)).isEqualTo("12");
+        assertThat(ShelfRules.maxRatingFor(14)).isEqualTo("14");
+        assertThat(ShelfRules.maxRatingFor(15)).isEqualTo("14");
+        assertThat(ShelfRules.maxRatingFor(16)).isEqualTo("16");
+        assertThat(ShelfRules.maxRatingFor(40)).isEqualTo("16");
+        assertThat(ShelfRules.maxRatingFor(40, true)).isEqualTo("18");
+        assertThat(ShelfRules.maxRatingFor(17, true)).isEqualTo("16");
+        assertThat(ShelfRules.maxRatingFor(9)).isEqualTo("L");
+        assertThat(ShelfRules.ratingsUpTo("12")).containsExactly("L", "10", "12");
+        assertThat(ShelfRules.allowed("14", "12")).isFalse();
+        assertThat(ShelfRules.allowed("10", "12")).isTrue();
+    }
+
+    @Test
+    void theAiReadsThePlainTextOfTheChapter() {
+        assertThat(ShelfRatingCheck.plainText("<h2>Um</h2><p class=\"blk blk-a\">Ela &amp; ele <em>riram</em>.</p><p>Fim</p>"))
+                .isEqualTo("Um\nEla & ele riram.\nFim");
     }
 }

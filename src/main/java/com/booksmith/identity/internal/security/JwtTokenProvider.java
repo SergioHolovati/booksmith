@@ -33,6 +33,8 @@ public class JwtTokenProvider {
     /** Pendência: {@code "profile"} na conta nova do Google (sem data de nascimento); {@code "mfa"} sem MFA. */
     static final String PENDING_CLAIM = "pending";
     static final String PENDING_PROFILE = "profile";
+    /** Conta sem CPF (antiga, ou do Google depois do cadastro): só informa o CPF. */
+    static final String PENDING_DOCUMENT = "document";
     /** Versão nova dos termos ainda não aceita: só pode aceitar. */
     static final String PENDING_TERMS = "terms";
     /** MFA obrigatório e a conta ainda sem método: só pode configurar o MFA. */
@@ -181,6 +183,9 @@ public class JwtTokenProvider {
         if (user.getBirthDate() == null) {
             return PENDING_PROFILE;
         }
+        if (user.getDocument() == null) {
+            return PENDING_DOCUMENT;
+        }
         if (termsService.pending(user)) {
             return PENDING_TERMS;
         }
@@ -233,6 +238,10 @@ public class JwtTokenProvider {
 
         public boolean profilePending() {
             return PENDING_PROFILE.equals(pending);
+        }
+
+        public boolean documentPending() {
+            return PENDING_DOCUMENT.equals(pending);
         }
 
         public boolean termsPending() {

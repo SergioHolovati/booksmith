@@ -147,6 +147,7 @@ class JwtTokenProviderTest {
     @Test
     void accountWithoutMfaIsPendingWhenMfaIsRequired() {
         user.setBirthDate(java.time.LocalDate.of(1990, 3, 4));
+        user.setDocument("40442820135");
         when(mfaService.setupPending(user.getId())).thenReturn(true);
 
         var verified = provider.verify(provider.issue(user, null).value()).orElseThrow();
@@ -162,6 +163,7 @@ class JwtTokenProviderTest {
     @Test
     void newTermsComeBeforeTheMfaAndAfterTheProfile() {
         user.setBirthDate(java.time.LocalDate.of(1990, 3, 4));
+        user.setDocument("40442820135");
         when(termsService.pending(user)).thenReturn(true);
         when(mfaService.setupPending(user.getId())).thenReturn(true);
 
@@ -169,6 +171,17 @@ class JwtTokenProviderTest {
 
         assertThat(verified.termsPending()).isTrue();
         assertThat(verified.mfaPending()).isFalse();
+    }
+
+    @Test
+    void theCpfComesAfterTheProfileAndBeforeTheTerms() {
+        user.setBirthDate(java.time.LocalDate.of(1990, 3, 4));
+        when(termsService.pending(user)).thenReturn(true);
+
+        var verified = provider.verify(provider.issue(user, null).value()).orElseThrow();
+
+        assertThat(verified.documentPending()).isTrue();
+        assertThat(verified.termsPending()).isFalse();
     }
 
     @Test

@@ -27,12 +27,14 @@ public class ShelfSocial {
     private final JdbcClient jdbc;
     private final ShelfReading reading;
     private final UserDirectory users;
+    private final ShelfNotifier notifier;
     private final Clock clock;
 
-    ShelfSocial(JdbcClient jdbc, ShelfReading reading, UserDirectory users, Clock clock) {
+    ShelfSocial(JdbcClient jdbc, ShelfReading reading, UserDirectory users, ShelfNotifier notifier, Clock clock) {
         this.jdbc = jdbc;
         this.reading = reading;
         this.users = users;
+        this.notifier = notifier;
         this.clock = clock;
     }
 
@@ -62,14 +64,14 @@ public class ShelfSocial {
 
     @Transactional
     public void addToLibrary(UUID userId, String slug) {
-        UUID work = reading.visibleCard(slug).id();
+        UUID work = reading.readableCard(slug, userId).id();
         jdbc.sql("insert into shelf.library (user_id, work_id) values (:user, :work) on conflict do nothing")
                 .param("user", userId).param("work", work).update();
     }
 
     @Transactional
     public void removeFromLibrary(UUID userId, String slug) {
-        UUID work = reading.visibleCard(slug).id();
+        UUID work = reading.readableCard(slug, userId).id();
         jdbc.sql("delete from shelf.library where user_id = :user and work_id = :work")
                 .param("user", userId).param("work", work).update();
     }
@@ -77,8 +79,8 @@ public class ShelfSocial {
     /** Onde a pessoa parou (capítulo e quanto dele, de 0 a 1). Guardar o ponto põe a obra na biblioteca. */
     @Transactional
     public void saveProgress(UUID userId, String slug, int number, double progress) {
-        UUID work = reading.visibleCard(slug).id();
-        UUID chapter = reading.chapterId(slug, number);
+        UUID work = reading.readableCard(slug, userId).id();
+        UUID chapter = reading.chapterId(slug, number, userId);
         double clamped = Math.clamp(progress, 0, 1);
         jdbc.sql("""
                         insert into shelf.library (user_id, work_id, last_chapter_id, progress, read_at)
@@ -94,14 +96,14 @@ public class ShelfSocial {
 
     @Transactional
     public void like(UUID userId, String slug, int number) {
-        UUID chapter = reading.chapterId(slug, number);
+        UUID chapter = reading.chapterId(slug, number, userId);
         jdbc.sql("insert into shelf.likes (user_id, chapter_id) values (:user, :chapter) on conflict do nothing")
                 .param("user", userId).param("chapter", chapter).update();
     }
 
     @Transactional
     public void unlike(UUID userId, String slug, int number) {
-        UUID chapter = reading.chapterId(slug, number);
+        UUID chapter = reading.chapterId(slug, number, userId);
         jdbc.sql("delete from shelf.likes where user_id = :user and chapter_id = :chapter")
                 .param("user", userId).param("chapter", chapter).update();
     }
@@ -109,7 +111,7 @@ public class ShelfSocial {
     /** Comentários do capítulo, do mais antigo para o mais novo; sem os apagados e os escondidos pela moderação. */
     @Transactional(readOnly = true)
     public List<Comment> comments(String slug, int number, UUID readerId) {
-        UUID chapter = reading.chapterId(slug, number);
+        UUID chapter = reading.chapterId(slug, number, readerId);
         Map<UUID, String> names = new HashMap<>();
         return jdbc.sql("""
                         select id, user_id, body, created_at, block_id from shelf.comments
@@ -135,7 +137,7 @@ public class ShelfSocial {
     /** {@code blockId}: o parágrafo comentado; precisa existir no capítulo publicado (422 {@code shelf_paragraph_not_found}). */
     @Transactional
     public Comment comment(UUID userId, String slug, int number, String body, String blockId) {
-        UUID chapter = reading.chapterId(slug, number);
+        UUID chapter = reading.chapterId(slug, number, userId);
         String text = ShelfRules.comment(body);
         String block = blockId == null || blockId.isBlank() ? null : blockId.strip();
         if (block != null) {
@@ -155,6 +157,7 @@ public class ShelfSocial {
                 .param("id", id).param("chapter", chapter).param("user", userId).param("body", text).param("block", block)
                 .param("now", java.sql.Timestamp.from(now))
                 .update();
+        notifier.commentAdded(chapter, userId);
         return new Comment(id, userId, users.publicName(userId).orElse(null), text, now, true, block);
     }
 
