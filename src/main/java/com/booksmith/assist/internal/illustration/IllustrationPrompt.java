@@ -37,6 +37,7 @@ final class IllustrationPrompt {
             Map.entry("ink", "ink and brush drawing, bold blacks, cross-hatching"),
             Map.entry("pencil", "graphite pencil drawing, soft shading"),
             Map.entry("anime", "anime illustration, expressive eyes, cel shading"),
+            Map.entry("render3d", "3D animated film style render, soft cinematic lighting"),
             Map.entry("cartoon", "cartoon illustration, simple shapes"),
             Map.entry("comic", "western comic book art, inked outlines"),
             Map.entry("childrens", "children's picture book illustration, warm and whimsical"),
@@ -87,6 +88,8 @@ final class IllustrationPrompt {
             "opening", new int[] {1216, 832},
             "vignette", new int[] {1024, 1024});
     static final int[] PORTRAIT_SIZE = {896, 1152};
+    /** Folha de referência: horizontal, ~1 MP (o preço do gerador sobe por megapixel). */
+    static final int[] SHEET_SIZE = {1344, 768};
     /** Capa 1:1,6 (1600 × 2560 do editor), abaixo de 1 MP. */
     static final int[] COVER_SIZE = {800, 1280};
 
@@ -120,6 +123,26 @@ final class IllustrationPrompt {
         parts.add(styleLine(style));
         addExtra(parts, extra);
         parts.add("single character, no text, no watermark");
+        return join(parts);
+    }
+
+    /**
+     * Folha de referência do personagem para a novela em vídeo: frente, três quartos, perfil e costas de corpo
+     * inteiro, mais três rostos (neutro, sorrindo, sério), no mesmo traje, fundo branco. Sempre vestido e sem pose
+     * sugestiva; personagem menor de idade ganha a regra de retrato adequado à idade.
+     */
+    static String sheet(Style style, Person person, boolean minor) {
+        List<String> parts = new ArrayList<>();
+        parts.add("Character reference sheet (model sheet) of " + describe(person));
+        parts.add("turnaround in one row: front view, three-quarter view, side view and back view, full body, "
+                + "same outfit and proportions in every view, standing neutral pose, arms relaxed");
+        parts.add("a second row with three head close-ups: neutral, smiling, serious");
+        parts.add(styleLine(new Style(style.art(), style.color(), style.palette(), style.detail(), "white")));
+        parts.add("fully clothed in everyday clothing, modest, non-sexualized, no nudity, no suggestive pose");
+        if (minor) {
+            parts.add("child-safe, age-appropriate depiction of a minor");
+        }
+        parts.add("no text, no labels, no watermark");
         return join(parts);
     }
 
@@ -279,6 +302,8 @@ final class IllustrationPrompt {
         fields.put("faceShape", "face");
         fields.put("height", "height");
         fields.put("build", "build");
+        fields.put("shoulders", "shoulders");
+        fields.put("torso", "chest");
         fields.put("marks", "");
         fields.put("marksDetail", "");
         fields.put("tattoos", "tattoos");

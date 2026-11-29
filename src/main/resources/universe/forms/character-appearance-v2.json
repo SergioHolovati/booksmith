@@ -176,6 +176,56 @@
           ]
         },
         {
+          "key": "shoulders",
+          "label": "Ombros",
+          "type": "choice",
+          "options": [
+            {
+              "value": "narrow",
+              "label": "Estreitos"
+            },
+            {
+              "value": "average",
+              "label": "Médios"
+            },
+            {
+              "value": "broad",
+              "label": "Largos"
+            },
+            {
+              "value": "sloped",
+              "label": "Caídos"
+            }
+          ]
+        },
+        {
+          "key": "torso",
+          "label": "Tórax",
+          "type": "choice",
+          "options": [
+            {
+              "value": "narrow",
+              "label": "Estreito"
+            },
+            {
+              "value": "average",
+              "label": "Médio"
+            },
+            {
+              "value": "broad",
+              "label": "Largo"
+            },
+            {
+              "value": "barrel",
+              "label": "Largo e cheio"
+            },
+            {
+              "value": "muscular",
+              "label": "Musculoso"
+            }
+          ]
+        },
+        {
           "key": "heritage",
           "label": "Origem / traços de família",
           "type": "text",
