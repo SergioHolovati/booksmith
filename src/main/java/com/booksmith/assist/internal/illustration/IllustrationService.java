@@ -40,6 +40,10 @@ public class IllustrationService {
     static final String PORTRAIT = "portrait";
     static final String SCENE = "scene";
     static final String COVER = "cover";
+    /** Folha de referência do personagem (novela em vídeo). */
+    static final String SHEET = "sheet";
+    /** Campos do corpo: na folha de referência, só as opções da lista (o texto livre fica de fora). */
+    static final java.util.Set<String> BODY_FIELDS = java.util.Set.of("build", "shoulders", "torso");
     static final Duration WINDOW = Duration.ofDays(7);
     static final Duration QUEUE_WAIT = Duration.ofMinutes(2);
 
@@ -146,6 +150,7 @@ public class IllustrationService {
             case PORTRAIT -> portraitPlan(request, universeId, style, characters);
             case SCENE -> scenePlan(request, universeId, style, characters);
             case COVER -> coverPlan(request, book, style, characters);
+            case SHEET -> sheetPlan(request, universeId, style, characters);
             default -> throw ApiException.unprocessable("illustration_invalid", "Escolha retrato, cena ou capa.");
         };
         // O formulário é conferido antes da cota: um pedido inválido diz o que está errado, não "limite da semana"
@@ -193,6 +198,33 @@ public class IllustrationService {
         int[] size = IllustrationPrompt.PORTRAIT_SIZE;
         return new Plan(PORTRAIT, prompt, size[0], size[1], references, List.of(character.id()),
                 "Retrato de " + character.name() + " (IA)", portraitFor);
+    }
+
+    private Plan sheetPlan(Request request, UUID universeId, IllustrationPrompt.Style style,
+                           Map<UUID, KnownEntity> characters) {
+        KnownEntity character = request.characterId() == null ? null : characters.get(request.characterId());
+        if (character == null) {
+            throw ApiException.unprocessable("illustration_invalid", "Escolha o personagem da folha de referência.");
+        }
+        var age = character.appearance().get("apparentAge");
+        boolean minor = age != null && ("child".equals(age.value()) || "teen".equals(age.value()));
+        String prompt = IllustrationPrompt.sheet(style, sheetPerson(character), minor);
+        List<String> references = universes.portraitReference(universeId, character.id()).stream().toList();
+        int[] size = IllustrationPrompt.SHEET_SIZE;
+        return new Plan(SHEET, prompt, size[0], size[1], references, List.of(character.id()),
+                "Folha de referência de " + character.name() + " (IA)", null);
+    }
+
+    /** Como {@link #person}, mas nos campos do corpo só valem as opções da lista (nada de texto livre). */
+    static IllustrationPrompt.Person sheetPerson(KnownEntity character) {
+        Map<String, String> traits = new LinkedHashMap<>(person(character).traits());
+        for (String field : BODY_FIELDS) {
+            var trait = character.appearance().get(field);
+            if (trait != null && (trait.label() == null || trait.label().equals(trait.value()))) {
+                traits.remove(field);
+            }
+        }
+        return new IllustrationPrompt.Person(character.name(), traits);
     }
 
     private Plan scenePlan(Request request, UUID universeId, IllustrationPrompt.Style style,
