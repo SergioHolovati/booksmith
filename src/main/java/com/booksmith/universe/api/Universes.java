@@ -48,6 +48,9 @@ public interface Universes {
      */
     java.util.Optional<String> portraitReference(UUID universeId, UUID entityId);
 
+    /** Uma imagem da biblioteca como referência para a IA: a URL pública (https) ou os bytes em base64. */
+    java.util.Optional<String> imageReference(UUID universeId, UUID imageId);
+
     /**
      * Guarda na biblioteca do universo uma imagem gerada por IA (marcada como IA), ligada aos personagens. Com
      * {@code portraitFor}, ela vira o retrato desse personagem. Confere o dono e os limites da biblioteca.

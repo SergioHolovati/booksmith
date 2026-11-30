@@ -85,17 +85,17 @@ class IllustrationServiceTest {
 
     private static IllustrationService.Request portrait(Boolean setAsPortrait) {
         return new IllustrationService.Request("portrait", UNIVERSE, LIA, null, null, null, "half", "smile",
-                "watercolor", true, "warm", "medium", "plain", null, setAsPortrait, null, null, null, null, null, null);
+                "watercolor", true, "warm", "medium", "plain", null, setAsPortrait, null, null, null, null, null, null, null);
     }
 
     private static IllustrationService.Request scene(List<UUID> who, UUID placeId, String text) {
         return new IllustrationService.Request("scene", UNIVERSE, null, who, text, "opening", null, null,
-                "ink", false, null, "rich", "scene", null, null, placeId, "storm", "tense", "low", null, null);
+                "ink", false, null, "rich", "scene", null, null, placeId, "storm", "tense", "low", null, null, null);
     }
 
     private static IllustrationService.Request cover(UUID bookId, String subject) {
         return new IllustrationService.Request("cover", null, null, List.of(LIA), null, null, null, null,
-                "digital", true, "cool", "rich", "scene", null, null, null, null, "mysterious", null, bookId, subject);
+                "digital", true, "cool", "rich", "scene", null, null, null, null, "mysterious", null, bookId, subject, null);
     }
 
     @Test
@@ -175,7 +175,7 @@ class IllustrationServiceTest {
     @Test
     void invalidOptionsUnknownPlacesAndOtherPeoplesCharactersAreRefusedBeforeGenerating() {
         var badStyle = new IllustrationService.Request("portrait", UNIVERSE, LIA, null, null, null, "half", "smile",
-                "photoreal", true, "warm", "medium", "plain", null, false, null, null, null, null, null, null);
+                "photoreal", true, "warm", "medium", "plain", null, false, null, null, null, null, null, null, null);
         assertThatThrownBy(() -> service.generate(OWNER, badStyle))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("illustration_invalid"));
         assertThatThrownBy(() -> service.generate(OWNER, scene(List.of(UUID.randomUUID()), null, "uma cena")))

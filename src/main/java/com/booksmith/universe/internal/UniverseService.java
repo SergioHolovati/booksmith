@@ -139,6 +139,17 @@ public class UniverseService implements Universes {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public java.util.Optional<String> imageReference(UUID universeId, UUID imageId) {
+        return imageRepository.findByIdAndDeletedAtIsNull(imageId)
+                .filter(image -> universeId.equals(image.getUniverseId()))
+                .flatMap(image -> image.getUrl().startsWith("https://")
+                        ? java.util.Optional.of(image.getUrl())
+                        : imageStorage.read(image.getUrl())
+                                .map(data -> java.util.Base64.getEncoder().encodeToString(data.bytes())));
+    }
+
+    @Override
     @Transactional
     public GeneratedImage addGeneratedImage(UUID ownerId, UUID universeId, byte[] bytes, String contentType,
                                             String caption, List<UUID> entityIds, UUID portraitFor) {

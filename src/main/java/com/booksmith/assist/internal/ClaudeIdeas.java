@@ -89,6 +89,13 @@ class ClaudeIdeas implements IdeaModel {
     }
 
     @Override
+    public List<ScriptEpisode> script(Prompt prompt) {
+        List<ScriptEpisode> episodes = new ArrayList<>();
+        ask(prompt, Script.class).forEach(s -> episodes.addAll(s.episodes()));
+        return episodes;
+    }
+
+    @Override
     public Answer answer(Prompt prompt) {
         return ask(prompt, Answer.class).stream().findFirst().orElse(new Answer("", List.of()));
     }
