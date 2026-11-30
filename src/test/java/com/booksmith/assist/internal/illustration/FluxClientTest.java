@@ -32,7 +32,7 @@ class FluxClientTest {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
         client = new FluxClient(builder, new IllustrationProperties("flux", 3, 2, Duration.ofSeconds(30),
-                new IllustrationProperties.Flux("chave", "flux-2-pro", "https://api.bfl.ai", 2), null, null), millis -> { });
+                new IllustrationProperties.Flux("chave", "flux-2-pro", "https://api.bfl.ai", 2, 4), null, null), millis -> { });
     }
 
     private void started() {
@@ -59,7 +59,7 @@ class FluxClientTest {
         server.expect(requestTo(SAMPLE)).andRespond(withSuccess(new byte[] {1, 2, 3}, MediaType.IMAGE_JPEG));
 
         var generated = client.generate("um farol", 1024, 1024,
-                List.of("https://booksmith.com.br/media/gallery/lia.jpg", "aGVsbG8="));
+                List.of("https://booksmith.com.br/media/gallery/lia.jpg", "aGVsbG8="), true);
 
         assertThat(generated.bytes()).containsExactly(1, 2, 3);
         assertThat(generated.costCredits()).isEqualTo(4.5);
@@ -73,7 +73,7 @@ class FluxClientTest {
                 MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> client.generate("um farol", 1024, 1024,
-                List.of("https://booksmith.com.br/media/gallery/lia.jpg", "aGVsbG8=")))
+                List.of("https://booksmith.com.br/media/gallery/lia.jpg", "aGVsbG8="), true))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("illustration_moderated"));
     }
 

@@ -26,7 +26,7 @@ class FakeImageModel implements ImageModel {
     }
 
     @Override
-    public Generated generate(String prompt, int width, int height, List<String> references) {
+    public Generated generate(String prompt, int width, int height, List<String> references, boolean minors) {
         int w = Math.max(16, width / 8);
         int h = Math.max(16, height / 8);
         BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);

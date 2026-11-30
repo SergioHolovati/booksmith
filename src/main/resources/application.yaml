@@ -188,6 +188,8 @@ booksmith:
       base-url: ${FLUX_BASE_URL:https://api.bfl.ai}
       # Filtro de conteúdo do gerador: 0 (mais rígido) a 7; 2 é o padrão do fornecedor (há menores de idade no app)
       safety-tolerance: ${FLUX_SAFETY_TOLERANCE:2}
+      # Sem criança nem adolescente na imagem: mais permissivo com violência (livro de terror); nudez continua barrada
+      mature-safety-tolerance: ${FLUX_SAFETY_TOLERANCE_MATURE:4}
   # Novela em vídeo: ids de conta separados por vírgula (vazio = todas). Sem a variável, vale a lista das ilustrações.
   novela:
     only-users: ${NOVELA_ONLY_USERS:${ILLUSTRATIONS_ONLY_USERS:}}

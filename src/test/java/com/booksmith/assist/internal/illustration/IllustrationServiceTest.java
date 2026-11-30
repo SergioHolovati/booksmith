@@ -22,6 +22,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -73,12 +74,12 @@ class IllustrationServiceTest {
                 new Universes.PlaceBrief(FAROL, "Farol de Vel", "building", "Farol de pedra na ponta do cais.")));
         when(universes.addGeneratedImage(eq(OWNER), eq(UNIVERSE), any(), anyString(), anyString(), anyList(), any()))
                 .thenAnswer(i -> new Universes.GeneratedImage(UUID.randomUUID(), "/media/x.jpg", i.getArgument(4)));
-        when(model.generate(anyString(), anyInt(), anyInt(), anyList()))
+        when(model.generate(anyString(), anyInt(), anyInt(), anyList(), anyBoolean()))
                 .thenReturn(new ImageModel.Generated(new byte[] {1}, "image/jpeg", 3.0));
         when(manuscripts.bookBrief(OWNER, BOOK)).thenReturn(Optional.of(
                 new Manuscripts.BookBrief(BOOK, "O Farol", "sinopse", UNIVERSE, false, true)));
         service = new IllustrationService(model, new IllustrationProperties("flux", 3, 2, Duration.ofSeconds(30),
-                new IllustrationProperties.Flux("chave", null, null, 2), null, null), generations, universes, manuscripts,
+                new IllustrationProperties.Flux("chave", null, null, 2, 4), null, null), generations, universes, manuscripts,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -103,7 +104,7 @@ class IllustrationServiceTest {
 
         verify(model).generate(argThat(p -> p.startsWith("half-body portrait of Lia (eyes verdes, hair ruivo), gentle smile.")
                         && !p.contains("Lealdade") && p.contains("watercolor")),
-                eq(896), eq(1152), eq(List.of("https://booksmith.com.br/media/lia.jpg")));
+                eq(896), eq(1152), eq(List.of("https://booksmith.com.br/media/lia.jpg")), eq(true));
         verify(universes).addGeneratedImage(eq(OWNER), eq(UNIVERSE), any(), eq("image/jpeg"), eq("Retrato de Lia (IA)"),
                 eq(List.of(LIA)), eq(LIA));
         assertThat(result.portrait()).isTrue();
@@ -119,7 +120,7 @@ class IllustrationServiceTest {
                         && p.contains("Setting: Farol de Vel, a building: Farol de pedra na ponta do cais.")
                         && p.contains("stormy, dramatic light. tense, suspenseful mood. low-angle shot")
                         && p.contains("black and white")),
-                eq(1216), eq(832), eq(List.of("https://booksmith.com.br/media/lia.jpg")));
+                eq(1216), eq(832), eq(List.of("https://booksmith.com.br/media/lia.jpg")), eq(true));
         verify(universes).addGeneratedImage(eq(OWNER), eq(UNIVERSE), any(), anyString(), eq("Lia e Tomás no farol (IA)"),
                 eq(List.of(LIA, TOMAS, FAROL)), eq(null));
         assertThat(result.portrait()).isFalse();
@@ -131,7 +132,7 @@ class IllustrationServiceTest {
 
         verify(model).generate(argThat(p -> p.startsWith("Book cover artwork: um farol solitário sob a tempestade. Characters: Lia (")
                         && p.contains("top third for the title") && p.endsWith("no text, no letters, no title, no watermark.")),
-                eq(800), eq(1280), eq(List.of("https://booksmith.com.br/media/lia.jpg")));
+                eq(800), eq(1280), eq(List.of("https://booksmith.com.br/media/lia.jpg")), eq(true));
         assertThat(result.caption()).isEqualTo("Arte da capa de O Farol (IA)");
     }
 
@@ -146,7 +147,7 @@ class IllustrationServiceTest {
         when(manuscripts.bookBrief(OWNER, other)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.generate(OWNER, cover(other, "farol")))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("book_not_found"));
-        verify(model, never()).generate(anyString(), anyInt(), anyInt(), anyList());
+        verify(model, never()).generate(anyString(), anyInt(), anyInt(), anyList(), anyBoolean());
     }
 
     @Test
@@ -162,7 +163,7 @@ class IllustrationServiceTest {
 
     @Test
     void aModeratedRequestIsRecordedButDoesNotCount() {
-        when(model.generate(anyString(), anyInt(), anyInt(), anyList())).thenThrow(FluxClient.moderated());
+        when(model.generate(anyString(), anyInt(), anyInt(), anyList(), anyBoolean())).thenThrow(FluxClient.moderated());
 
         assertThatThrownBy(() -> service.generate(OWNER, portrait(false)))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("illustration_moderated"));
@@ -181,7 +182,7 @@ class IllustrationServiceTest {
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("illustration_invalid"));
         assertThatThrownBy(() -> service.generate(OWNER, scene(List.of(), UUID.randomUUID(), "uma cena")))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("illustration_invalid"));
-        verify(model, never()).generate(anyString(), anyInt(), anyInt(), anyList());
+        verify(model, never()).generate(anyString(), anyInt(), anyInt(), anyList(), anyBoolean());
     }
 
     @Test
@@ -196,7 +197,7 @@ class IllustrationServiceTest {
 
     @Test
     void whileTestingOnlyTheListedAccountsGenerate() {
-        var props = new IllustrationProperties("flux", 3, 2, null, new IllustrationProperties.Flux("chave", null, null, 2),
+        var props = new IllustrationProperties("flux", 3, 2, null, new IllustrationProperties.Flux("chave", null, null, 2, 4),
                 java.util.Set.of(OWNER), java.util.Set.of(OWNER));
         var testing = new IllustrationService(model, props, generations, universes, manuscripts,
                 Clock.fixed(NOW, ZoneOffset.UTC));

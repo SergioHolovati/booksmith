@@ -27,13 +27,18 @@ public record IllustrationProperties(String provider, int weeklyLimit, int concu
             timeout = Duration.ofSeconds(120);
         }
         if (flux == null) {
-            flux = new Flux(null, null, null, 2);
+            flux = new Flux(null, null, null, 2, 4);
         }
         onlyUsers = onlyUsers == null ? java.util.Set.of() : java.util.Set.copyOf(onlyUsers);
         unlimitedUsers = unlimitedUsers == null ? java.util.Set.of() : java.util.Set.copyOf(unlimitedUsers);
     }
 
-    public record Flux(String apiKey, String model, String baseUrl, int safetyTolerance) {
+    /**
+     * @param safetyTolerance       filtro do gerador quando há criança ou adolescente (0 é o mais rígido)
+     * @param matureSafetyTolerance sem menores na imagem: mais permissivo com violência (terror)
+     */
+    public record Flux(String apiKey, String model, String baseUrl, int safetyTolerance,
+                       int matureSafetyTolerance) {
 
         public Flux {
             model = model == null || model.isBlank() ? "flux-2-pro" : model;

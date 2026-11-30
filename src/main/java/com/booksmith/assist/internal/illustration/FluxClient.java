@@ -68,13 +68,13 @@ class FluxClient implements ImageModel {
     }
 
     @Override
-    public Generated generate(String prompt, int width, int height, List<String> references) {
+    public Generated generate(String prompt, int width, int height, List<String> references, boolean minors) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("prompt", prompt);
         body.put("width", width);
         body.put("height", height);
         body.put("output_format", "jpeg");
-        body.put("safety_tolerance", flux.safetyTolerance());
+        body.put("safety_tolerance", minors ? flux.safetyTolerance() : flux.matureSafetyTolerance());
         // O pedido já vem completo e na ordem certa: sem o "melhoramento" automático, que inventa detalhes
         body.put("disable_pup", true);
         for (int i = 0; i < Math.min(references.size(), MAX_REFERENCES); i++) {
@@ -125,7 +125,10 @@ class FluxClient implements ImageModel {
                     return new Generated(download(status.path("result").path("sample").stringValue("")),
                             "image/jpeg", cost);
                 }
-                case "Request Moderated", "Content Moderated" -> throw moderated();
+                case "Request Moderated", "Content Moderated" -> {
+                    log.info("FLUX: {} (o filtro do gerador recusou)", state);
+                    throw moderated();
+                }
                 case "Error", "Failed", "Task not found", "No Card Generated" -> throw failed();
                 default -> {
                     // Pending, Reasoning, Generating: continua esperando
@@ -168,8 +171,9 @@ class FluxClient implements ImageModel {
 
     static ApiException moderated() {
         return ApiException.unprocessable("illustration_moderated",
-                "O filtro de conteúdo do gerador recusou este pedido. Mude a descrição (cenas de violência explícita, "
-                        + "nudez e personagens de outras obras costumam ser recusados). Nada foi descontado.");
+                "O filtro do gerador recusou este pedido; nada foi descontado. Para passar: descreva a violência sem "
+                        + "detalhar o ferimento (sem órgãos nem mutilação); com criança ou adolescente na cena, mostre o "
+                        + "perigo e o medo, não o machucado; tire nudez, sensualidade e personagens de outras obras.");
     }
 
     static ApiException failed() {

@@ -199,7 +199,7 @@ public class IllustrationService {
         UUID portraitFor = Boolean.TRUE.equals(request.setAsPortrait()) ? character.id() : null;
         int[] size = IllustrationPrompt.PORTRAIT_SIZE;
         return new Plan(PORTRAIT, prompt, size[0], size[1], references, List.of(character.id()),
-                "Retrato de " + character.name() + " (IA)", portraitFor);
+                "Retrato de " + character.name() + " (IA)", portraitFor, isMinor(character));
     }
 
     private Plan sheetPlan(Request request, UUID universeId, IllustrationPrompt.Style style,
@@ -208,13 +208,11 @@ public class IllustrationService {
         if (character == null) {
             throw ApiException.unprocessable("illustration_invalid", "Escolha o personagem da folha de referência.");
         }
-        var age = character.appearance().get("apparentAge");
-        boolean minor = age != null && ("child".equals(age.value()) || "teen".equals(age.value()));
-        String prompt = IllustrationPrompt.sheet(style, person(character), minor);
+        String prompt = IllustrationPrompt.sheet(style, person(character));
         List<String> references = universes.portraitReference(universeId, character.id()).stream().toList();
         int[] size = IllustrationPrompt.SHEET_SIZE;
         return new Plan(SHEET, prompt, size[0], size[1], references, List.of(character.id()),
-                "Folha de referência de " + character.name() + " (IA)", null);
+                "Folha de referência de " + character.name() + " (IA)", null, isMinor(character));
     }
 
     private Plan scenePlan(Request request, UUID universeId, IllustrationPrompt.Style style,
@@ -233,7 +231,7 @@ public class IllustrationService {
         if (request.placeId() != null) {
             entityIds.add(request.placeId());
         }
-        return new Plan(SCENE, prompt, size[0], size[1], cast.references(), entityIds, caption, null);
+        return new Plan(SCENE, prompt, size[0], size[1], cast.references(), entityIds, caption, null, cast.minors());
     }
 
     private Plan coverPlan(Request request, Manuscripts.BookBrief book, IllustrationPrompt.Style style,
@@ -243,7 +241,7 @@ public class IllustrationService {
                 request.mood(), request.extra());
         int[] size = IllustrationPrompt.COVER_SIZE;
         return new Plan(COVER, prompt, size[0], size[1], cast.references(), cast.ids(),
-                "Arte da capa de " + book.title() + " (IA)", null);
+                "Arte da capa de " + book.title() + " (IA)", null, cast.minors());
     }
 
     /** Os personagens escolhidos (até 4): descrição da ficha e o retrato de quem tem, como referência. */
@@ -263,7 +261,8 @@ public class IllustrationService {
             people.add(person(character));
             universes.portraitReference(universeId, id).ifPresent(references::add);
         }
-        return new Cast(ids, people, references);
+        boolean minors = ids.stream().map(characters::get).anyMatch(IllustrationService::isMinor);
+        return new Cast(ids, people, references, minors);
     }
 
     private Result run(UUID ownerId, UUID universeId, Plan plan) {
@@ -280,7 +279,7 @@ public class IllustrationService {
         long started = System.nanoTime();
         ImageModel.Generated generated;
         try {
-            generated = model.generate(plan.prompt(), plan.width(), plan.height(), plan.references());
+            generated = model.generate(plan.prompt(), plan.width(), plan.height(), plan.references(), plan.minors());
         } catch (ApiException e) {
             String status = "illustration_moderated".equals(e.getCode()) ? ImageGeneration.MODERATED : ImageGeneration.FAILED;
             record(ownerId, universeId, plan.kind(), status, null, null, started);
@@ -334,10 +333,18 @@ public class IllustrationService {
                 "Muita gente gerando ilustrações agora. Tente de novo em instantes; nada foi descontado.");
     }
 
-    private record Plan(String kind, String prompt, int width, int height, List<String> references,
-                        List<UUID> entityIds, String caption, UUID portraitFor) {
+    /** Criança ou adolescente pela ficha; sem idade aparente preenchida, conta como menor (o filtro mais rígido). */
+    static boolean isMinor(KnownEntity character) {
+        var age = character.appearance().get("apparentAge");
+        return age == null || "child".equals(age.value()) || "teen".equals(age.value());
     }
 
-    private record Cast(List<UUID> ids, List<IllustrationPrompt.Person> people, List<String> references) {
+    /** {@code minors}: há criança ou adolescente na imagem (filtro do gerador no mais rígido). */
+    private record Plan(String kind, String prompt, int width, int height, List<String> references,
+                        List<UUID> entityIds, String caption, UUID portraitFor, boolean minors) {
+    }
+
+    private record Cast(List<UUID> ids, List<IllustrationPrompt.Person> people, List<String> references,
+                        boolean minors) {
     }
 }
