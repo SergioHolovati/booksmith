@@ -84,7 +84,7 @@ def book(author, title, synopsis, chapters, publish):
         _, publication = call("GET", f"/books/{existing['id']}/publication", token=author["token"])
         print(f"  já existia: {title}")
         return existing["id"], publication, False
-    _, created = call("POST", "/books", {"title": title, "kind": "ORIGINAL", "synopsis": synopsis, "genre": "FICTION"},
+    _, created = call("POST", "/books", {"title": title, "kind": "ORIGINAL", "synopsis": synopsis, "genre": "FICTION", "ageRating": "12"},
                       author["token"])
     book_id = created["id"]
     ids = []

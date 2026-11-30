@@ -69,6 +69,7 @@ public class BookService {
                 .language(data.language() == null ? BookLanguage.DEFAULT : data.language())
                 .build();
         apply(book, data);
+        book.setAgeRating(requireRating(data.ageRating()));
         // O livro já nasce com os créditos, o "sobre o autor" e o colofão em modelo, para completar
         book.setPages(Manuscripts.BookPages.TEMPLATE);
         if (data.coverDataUrl() != null) {
@@ -89,6 +90,9 @@ public class BookService {
         validate(data);
         Book book = require(ownerId, bookId);
         apply(book, data);
+        if (data.ageRating() != null) {
+            book.setAgeRating(requireRating(data.ageRating()));
+        }
         if (data.status() != null) {
             book.setStatus(data.status());
         }
@@ -405,6 +409,28 @@ public class BookService {
                 .orElseThrow(() -> ApiException.notFound("book_not_found", "Livro não encontrado."));
     }
 
+    /** Faixas da classificação indicativa do livro (as mesmas da Estante). */
+    public static final java.util.Set<String> AGE_RATINGS = java.util.Set.of("L", "10", "12", "14", "16", "18");
+
+    /** Só a classificação: os livros de antes da V53 precisam escolher ao abrir. */
+    @Transactional
+    public Book updateAgeRating(UUID ownerId, UUID bookId, String ageRating) {
+        Book book = require(ownerId, bookId);
+        book.setAgeRating(requireRating(ageRating));
+        return book;
+    }
+
+    private static String requireRating(String ageRating) {
+        if (ageRating == null || ageRating.isBlank()) {
+            throw ApiException.unprocessable("book_rating_required",
+                    "Escolha a classificação indicativa do livro (de Livre a 18 anos).");
+        }
+        if (!AGE_RATINGS.contains(ageRating)) {
+            throw ApiException.unprocessable("book_rating_invalid", "Classificação inválida: use L, 10, 12, 14, 16 ou 18.");
+        }
+        return ageRating;
+    }
+
     private static void validate(BookData data) {
         if (data.kind() == BookKind.FANFIC && (data.fandom() == null || data.fandom().isBlank())) {
             throw ApiException.unprocessable("fandom_required", "Informe o fandom (obra original) da fanfic.");
@@ -425,9 +451,10 @@ public class BookService {
     /** {@code language} nulo: pt-BR na criação, sem alteração na edição. */
     /** {@code universeId}: só na criação; nulo cria um universo novo para o livro. */
     /** {@code genre} nulo: ficção na criação, sem alteração na edição. */
+    /** {@code ageRating}: obrigatória na criação; nula na edição, sem alteração. */
     public record BookData(String title, String synopsis, BookKind kind, String fandom, BookStatus status,
                            BookLanguage language,
-                           String coverDataUrl, UUID universeId, BookGenre genre) {
+                           String coverDataUrl, UUID universeId, BookGenre genre, String ageRating) {
     }
 
     /**
