@@ -14,7 +14,8 @@ import java.util.Set;
  * Validação dos formulários definidos por dados (montador de personagem, construtor de universo).
  * <p>
  * Tipos de campo: {@code choice} (uma opção), {@code multi} (várias), {@code color} (uma opção com amostra),
- * {@code scale} (inteiro entre {@code min} e {@code max}), {@code text} e {@code longtext}. Com
+ * {@code scale} (inteiro entre {@code min} e {@code max}), {@code meters} (medida em metros, guardada como
+ * {@code "1.78m"}), {@code text} e {@code longtext}. Com
  * {@code allowCustom}, além das opções vale um texto livre ("Outro").
  */
 final class FormFields {
@@ -23,6 +24,9 @@ final class FormFields {
     static final int MAX_TEXT = 200;
     static final int MAX_LONGTEXT = 2_000;
     static final int MAX_MULTI = 20;
+    /** "1,78", "1.78 m", "1.8m", "2": de 0,20 a 9,99 metros (há criaturas e gigantes). */
+    private static final java.util.regex.Pattern METERS =
+            java.util.regex.Pattern.compile("(\\d)(?:[.,](\\d{1,2}))?\\s*(?:m|metros?)?", java.util.regex.Pattern.CASE_INSENSITIVE);
 
     /** Erro de validação de um campo ({@code key} nulo: o objeto inteiro). */
     @FunctionalInterface
@@ -95,6 +99,7 @@ final class FormFields {
                 }
                 result.put(key, value.intValue());
             }
+            case "meters" -> result.put(key, meters(key, value, invalid));
             case "text", "longtext" -> {
                 if (!value.isString()) {
                     throw invalid.of(key, "envie um texto");
@@ -110,6 +115,21 @@ final class FormFields {
             }
             default -> throw new IllegalStateException("Tipo de campo desconhecido em " + key);
         }
+    }
+
+    /** A medida no formato guardado ({@code "1.78m"}) ou erro: o app manda o que a pessoa digitou. */
+    static String meters(String key, JsonNode value, Invalid invalid) {
+        String text = value.isNumber() ? value.asString() : value.isString() ? value.stringValue().strip() : "";
+        var match = METERS.matcher(text);
+        if (!match.matches()) {
+            throw invalid.of(key, "escreva a altura em metros, como 1,78");
+        }
+        String cents = match.group(2) == null ? "00" : (match.group(2) + "0").substring(0, 2);
+        String normalized = match.group(1) + "." + cents + "m";
+        if (normalized.compareTo("0.20m") < 0) {
+            throw invalid.of(key, "a altura vai de 0,20 a 9,99 metros");
+        }
+        return normalized;
     }
 
     /** Valor de uma opção: um dos {@code value} da definição ou, com {@code allowCustom}, um texto curto. */

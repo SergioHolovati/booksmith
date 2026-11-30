@@ -55,6 +55,9 @@ public class Book {
     @Column(nullable = false)
     private BookGenre genre = BookGenre.FICTION;
 
+    /** Classificação indicativa (V53): L, 10, 12, 14, 16 ou 18; null nos livros de antes, até o autor escolher. */
+    private String ageRating;
+
     private String fandom;
 
     /** Idioma em que o livro é escrito (corretor ortográfico, hifenização, leitores de tela). */

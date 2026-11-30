@@ -158,6 +158,17 @@ class BookController {
     record CoverPdfResponse(String coverUrl, CoverPdf coverPdf) {
     }
 
+    /** {@code ageRating}: L, 10, 12, 14, 16 ou 18. */
+    record AgeRatingRequest(String ageRating) {
+    }
+
+    /** Só a classificação indicativa (os livros criados antes dela precisam escolher). */
+    @PutMapping("/{bookId}/age-rating")
+    BookDetailResponse updateAgeRating(@PathVariable UUID bookId, @RequestBody AgeRatingRequest request) {
+        bookService.updateAgeRating(currentUser.id(), bookId, request.ageRating());
+        return BookDetailResponse.from(bookService.get(currentUser.id(), bookId));
+    }
+
     /** Diagramação do PDF: tamanho, letra, entrelinha, margens, abertura de capítulo e quebra de cena. */
     @PutMapping("/{bookId}/layout")
     BookLayout updateLayout(@PathVariable UUID bookId, @RequestBody LayoutRequest request) {

@@ -29,7 +29,7 @@ class NovelaServiceTest {
     void beardCountsOnlyForMasculineCharacters() {
         Map<String, String> full = new HashMap<>(Map.of("species", "human", "apparentAge", "adult", "gender", "masculine",
                 "skinTone", "medium", "eyeColor", "brown", "hairColor", "black", "hairLength", "short",
-                "build", "athletic", "clothingStyle", "casual"));
+                "build", "athletic", "clothingStyle", "casual", "height", "1.80m"));
         assertThat(NovelaService.missing(character(full))).containsExactly("Barba e bigode");
         full.put("facialHair", "stubble");
         assertThat(NovelaService.missing(character(full))).isEmpty();

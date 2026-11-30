@@ -216,6 +216,7 @@ public class NovelaService {
         fields.put("hairColor", "Cor do cabelo");
         fields.put("hairLength", "Comprimento do cabelo");
         fields.put("facialHair", "Barba e bigode");
+        fields.put("height", "Altura");
         fields.put("build", "Porte físico");
         return fields;
     }

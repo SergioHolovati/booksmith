@@ -122,17 +122,10 @@
         {
           "key": "height",
           "label": "Altura",
-          "type": "scale",
-          "min": 1,
-          "max": 5,
+          "type": "meters",
           "predicate": "height",
-          "labels": [
-            "Muito baixa",
-            "Baixa",
-            "Média",
-            "Alta",
-            "Muito alta"
-          ]
+          "placeholder": "Ex.: 1,78",
+          "help": "Em metros, de 0,20 a 9,99."
         },
         {
           "key": "build",
@@ -196,7 +189,8 @@
               "value": "sloped",
               "label": "Caídos"
             }
-          ]
+          ],
+          "allowCustom": true
         },
         {
           "key": "torso",
@@ -223,7 +217,8 @@
               "value": "muscular",
               "label": "Musculoso"
             }
-          ]
+          ],
+          "allowCustom": true
         },
         {
           "key": "heritage",
@@ -386,7 +381,8 @@
               "value": "small",
               "label": "Pequenos"
             }
-          ]
+          ],
+          "allowCustom": true
         },
         {
           "key": "faceShape",
@@ -417,7 +413,8 @@
               "value": "diamond",
               "label": "Diamante"
             }
-          ]
+          ],
+          "allowCustom": true
         },
         {
           "key": "jaw",
@@ -440,7 +437,8 @@
               "value": "square",
               "label": "Quadrado"
             }
-          ]
+          ],
+          "allowCustom": true
         },
         {
           "key": "cheekbones",
@@ -463,7 +461,8 @@
               "value": "full",
               "label": "Cheias"
             }
-          ]
+          ],
+          "allowCustom": true
         },
         {
           "key": "eyebrows",
@@ -494,7 +493,8 @@
               "value": "unibrow",
               "label": "Unidas"
             }
-          ]
+          ],
+          "allowCustom": true
         },
         {
           "key": "nose",
@@ -525,7 +525,8 @@
               "value": "flat",
               "label": "Achatado"
             }
-          ]
+          ],
+          "allowCustom": true
         },
         {
           "key": "lips",
@@ -548,7 +549,8 @@
               "value": "heart",
               "label": "Em forma de coração"
             }
-          ]
+          ],
+          "allowCustom": true
         },
         {
           "key": "teeth",
@@ -928,7 +930,8 @@
               "value": "coily",
               "label": "Crespo"
             }
-          ]
+          ],
+          "allowCustom": true
         },
         {
           "key": "hairLength",
@@ -968,7 +971,8 @@
               "value": "very_long",
               "label": "Muito longo"
             }
-          ]
+          ],
+          "allowCustom": true
         },
         {
           "key": "hairPart",
@@ -995,7 +999,8 @@
               "value": "bangs",
               "label": "Com franja"
             }
-          ]
+          ],
+          "allowCustom": true
         },
         {
           "key": "hairCare",
@@ -1070,7 +1075,8 @@
               "value": "long_beard",
               "label": "Barba longa"
             }
-          ]
+          ],
+          "allowCustom": true
         }
       ],
       "group": "appearance"
@@ -1104,7 +1110,8 @@
               "value": "graceful",
               "label": "Elegante"
             }
-          ]
+          ],
+          "allowCustom": true
         },
         {
           "key": "movement",

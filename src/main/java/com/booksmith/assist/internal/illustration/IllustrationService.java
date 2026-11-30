@@ -43,7 +43,6 @@ public class IllustrationService {
     /** Folha de referência do personagem (novela em vídeo). */
     static final String SHEET = "sheet";
     /** Campos do corpo: na folha de referência, só as opções da lista (o texto livre fica de fora). */
-    static final java.util.Set<String> BODY_FIELDS = java.util.Set.of("build", "shoulders", "torso");
     static final Duration WINDOW = Duration.ofDays(7);
     static final Duration QUEUE_WAIT = Duration.ofMinutes(2);
 
@@ -208,23 +207,11 @@ public class IllustrationService {
         }
         var age = character.appearance().get("apparentAge");
         boolean minor = age != null && ("child".equals(age.value()) || "teen".equals(age.value()));
-        String prompt = IllustrationPrompt.sheet(style, sheetPerson(character), minor);
+        String prompt = IllustrationPrompt.sheet(style, person(character), minor);
         List<String> references = universes.portraitReference(universeId, character.id()).stream().toList();
         int[] size = IllustrationPrompt.SHEET_SIZE;
         return new Plan(SHEET, prompt, size[0], size[1], references, List.of(character.id()),
                 "Folha de referência de " + character.name() + " (IA)", null);
-    }
-
-    /** Como {@link #person}, mas nos campos do corpo só valem as opções da lista (nada de texto livre). */
-    static IllustrationPrompt.Person sheetPerson(KnownEntity character) {
-        Map<String, String> traits = new LinkedHashMap<>(person(character).traits());
-        for (String field : BODY_FIELDS) {
-            var trait = character.appearance().get(field);
-            if (trait != null && (trait.label() == null || trait.label().equals(trait.value()))) {
-                traits.remove(field);
-            }
-        }
-        return new IllustrationPrompt.Person(character.name(), traits);
     }
 
     private Plan scenePlan(Request request, UUID universeId, IllustrationPrompt.Style style,
@@ -321,7 +308,10 @@ public class IllustrationService {
         return !"off".equals(properties.effectiveProvider());
     }
 
-    /** A aparência da ficha, campo → como a ficha mostra ("Verdes"); o prompt filtra e ordena. */
+    /**
+     * A aparência da ficha, campo → como a ficha mostra ("Verdes"); o prompt filtra e ordena. O texto livre (as partes
+     * do corpo podem ser escritas) passa antes pela {@link TraitCheck}.
+     */
     static IllustrationPrompt.Person person(KnownEntity character) {
         Map<String, String> traits = new LinkedHashMap<>();
         character.appearance().forEach((key, trait) -> {
@@ -330,6 +320,7 @@ public class IllustrationService {
                 traits.put(key, label.strip());
             }
         });
+        TraitCheck.requireSafe(character.name(), traits);
         return new IllustrationPrompt.Person(character.name(), traits);
     }
 

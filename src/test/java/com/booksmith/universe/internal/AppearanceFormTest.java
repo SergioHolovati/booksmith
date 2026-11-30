@@ -38,7 +38,7 @@ class AppearanceFormTest {
                 "marksDetail", "hairColor", "hairTexture", "hairLength", "hairStyle", "hairSecondary", "facialHair",
                 "posture", "physical", "fantasy", "clothingStyle", "outfit", "colors", "accessories", "signatureItem",
                 "notes");
-        var saved = form.normalize(mapper.readTree("{\"eyeColor\": \"green\", \"height\": 4, \"marks\": [\"freckles\"]}"),
+        var saved = form.normalize(mapper.readTree("{\"eyeColor\": \"green\", \"height\": \"1,78\", \"marks\": [\"freckles\"]}"),
                 mapper);
         assertThat(saved.size()).isEqualTo(3);
     }
@@ -57,7 +57,7 @@ class AppearanceFormTest {
 
     @Test
     void everyOptionValueIsUniqueWithinItsFieldAndEveryFieldHasAKnownType() {
-        Set<String> types = Set.of("choice", "multi", "color", "scale", "text", "longtext");
+        Set<String> types = Set.of("choice", "multi", "color", "scale", "meters", "text", "longtext");
         for (JsonNode tab : form.definition().get("tabs")) {
             for (JsonNode field : tab.get("fields")) {
                 assertThat(types).contains(field.get("type").stringValue());
@@ -75,22 +75,23 @@ class AppearanceFormTest {
     @Test
     void keepsValidValuesAndDropsEmptyOnes() {
         JsonNode values = json("""
-                {"eyeColor": "green", "hairColor": "  ruivo-fogo  ", "height": 4, "marks": ["freckles", "freckles", "Marca de queimadura"],
+                {"eyeColor": "green", "hairColor": "  ruivo-fogo  ", "height": "1.8 m", "marks": ["freckles", "freckles", "Marca de queimadura"],
                  "hairStyle": "  ", "notes": null, "outfit": "Casaco verde"}
                 """);
 
         JsonNode result = form.normalize(values, mapper);
 
         assertThat(result.toString()).isEqualTo(
-                "{\"eyeColor\":\"green\",\"hairColor\":\"ruivo-fogo\",\"height\":4,"
+                "{\"eyeColor\":\"green\",\"hairColor\":\"ruivo-fogo\",\"height\":\"1.80m\","
                         + "\"marks\":[\"freckles\",\"Marca de queimadura\"],\"outfit\":\"Casaco verde\"}");
     }
 
     @Test
     void rejectsUnknownFieldsOptionsAndRanges() {
         assertInvalid("{\"tailLength\": \"long\"}", "tailLength");
-        assertInvalid("{\"eyeShape\": \"triangular\"}", "eyeShape"); // sem allowCustom
-        assertInvalid("{\"height\": 9}", "height");
+        assertInvalid("{\"handedness\": \"triangular\"}", "handedness"); // sem allowCustom
+        assertInvalid("{\"height\": \"12\"}", "height");
+        assertInvalid("{\"height\": \"0,1\"}", "height");
         assertInvalid("{\"height\": \"alta\"}", "height");
         assertInvalid("{\"marks\": \"freckles\"}", "marks");
         assertInvalid("{\"eyeColor\": \"" + "x".repeat(81) + "\"}", "eyeColor");
@@ -100,7 +101,7 @@ class AppearanceFormTest {
     void summarizesTheMainTraitsInReadingOrder() {
         JsonNode values = json("""
                 {"species": "elf", "eyeColor": "green", "skinTone": "tan", "hairColor": "red", "hairTexture": "curly",
-                 "height": 5}
+                 "height": "1.70m"}
                 """);
 
         assertThat(form.summary(values)).isEqualTo("Elfo, olhos verdes, pele morena, cabelo ruivo, cacheado");
