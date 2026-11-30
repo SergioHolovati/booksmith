@@ -96,7 +96,11 @@ public class NovelaScriptService implements NovelaScripts {
             }
             out.append('\n');
         }
-        return out.append("\n<material>\n").append(text).append("\n</material>").toString();
+        out.append("\n<material>\n");
+        for (String line : text.split("\n", -1)) {
+            out.append(line).append('\n');
+        }
+        return out.append("</material>").toString();
     }
 
     /** O texto do livro em ordem, cada capítulo com a sua parte do orçamento (o começo de cada um). */
