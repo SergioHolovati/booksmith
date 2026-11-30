@@ -4,6 +4,10 @@ FROM ubuntu:26.04
 
 # APT_REFRESH muda a cada deploy (a data): esta camada não fica velha no cache e pega as correções do Ubuntu
 ARG APT_REFRESH=0
+# Espelho oficial do Brasil (os pacotes são os mesmos, assinados pela Ubuntu; o apt confere a assinatura): mais perto
+# do servidor e funcionou quando o archive.ubuntu.com ficou fora de alcance (30/11/2026)
+ARG UBUNTU_MIRROR=http://br.archive.ubuntu.com/ubuntu/
+RUN sed -i -e "s|http://archive.ubuntu.com/ubuntu/|$UBUNTU_MIRROR|g" -e "s|http://security.ubuntu.com/ubuntu/|$UBUNTU_MIRROR|g"         /etc/apt/sources.list.d/ubuntu.sources
 RUN echo "apt: $APT_REFRESH" && apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core python3 \
     && rm -rf /var/lib/apt/lists/*
