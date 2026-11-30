@@ -44,6 +44,31 @@ public interface IdeaModel {
     record RatingList(List<Rating> chapters) {
     }
 
+    /** Personagens do livro que ainda não têm ficha (saída estruturada). Falha → {@code ApiException} 503. */
+    List<FoundCharacter> characters(Prompt prompt);
+
+    /**
+     * Um personagem achado no texto.
+     *
+     * @param name       o nome principal (o mais usado no texto)
+     * @param aliases    outros nomes e apelidos que apareceram nos trechos (podem juntar dois candidatos)
+     * @param role       protagonist, antagonist, supporting ou minor
+     * @param age        a idade, se o texto disser; vazio se não
+     * @param occupation a ocupação, se o texto disser; vazio se não
+     * @param summary    quem é, em uma ou duas frases, só com o que está nos trechos
+     * @param appearance só o que os trechos dizem da aparência, campo do formulário → valor
+     */
+    record FoundCharacter(String name, List<String> aliases, String role, String age, String occupation,
+                          String summary, List<Trait> appearance) {
+    }
+
+    /** {@code field}: a chave do campo da aparência (eyeColor, hairColor…). */
+    record Trait(String field, String value) {
+    }
+
+    record CharacterList(List<FoundCharacter> characters) {
+    }
+
     /**
      * Instrução fixa ({@code system}), o pedido com os dados do autor ({@code user}) e a temperatura para o
      * modelo local (baixa na revisão, para não inventar; o Claude usa a dele).

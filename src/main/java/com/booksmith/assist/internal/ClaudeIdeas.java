@@ -82,6 +82,13 @@ class ClaudeIdeas implements IdeaModel {
     }
 
     @Override
+    public List<FoundCharacter> characters(Prompt prompt) {
+        List<FoundCharacter> found = new ArrayList<>();
+        ask(prompt, CharacterList.class).forEach(list -> found.addAll(list.characters()));
+        return found;
+    }
+
+    @Override
     public Answer answer(Prompt prompt) {
         return ask(prompt, Answer.class).stream().findFirst().orElse(new Answer("", List.of()));
     }

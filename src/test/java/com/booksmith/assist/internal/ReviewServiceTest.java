@@ -33,7 +33,7 @@ class ReviewServiceTest {
     private final Manuscripts manuscripts = mock(Manuscripts.class);
     private final Universes universes = mock(Universes.class);
     private final AiProperties properties = new AiProperties("anthropic", 10, 1,
-            new AiProperties.Anthropic("", "claude-opus-5-5"));
+            new AiProperties.Anthropic("", "claude-opus-5-5"), null);
     private final ReviewService service = new ReviewService(
             new AiUsage(model, properties, repository, runs, Clock.fixed(Instant.parse("2026-11-11T12:00:00Z"), ZoneOffset.UTC)),
             manuscripts, universes);

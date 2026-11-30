@@ -3,6 +3,7 @@ package com.booksmith.assist.web;
 import com.booksmith.assist.internal.AskService;
 import com.booksmith.assist.internal.AssistService;
 import com.booksmith.assist.internal.BookTextsService;
+import com.booksmith.assist.internal.CharacterSuggestionService;
 import com.booksmith.assist.internal.ReviewService;
 import com.booksmith.identity.api.CurrentUser;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,7 @@ class AssistController {
     private final ReviewService reviewService;
     private final AskService askService;
     private final BookTextsService bookTextsService;
+    private final CharacterSuggestionService characterSuggestions;
     private final CurrentUser currentUser;
 
     @GetMapping("/status")
@@ -77,5 +79,14 @@ class AssistController {
     @PostMapping("/ask")
     AskService.Result ask(@RequestBody AskService.Request request) {
         return askService.ask(currentUser.id(), request);
+    }
+
+    record CharactersRequest(UUID bookId) {
+    }
+
+    /** Personagens do livro que ainda não têm ficha: um uso de IA (se o filtro não achar ninguém novo, nenhum). */
+    @PostMapping("/characters")
+    CharacterSuggestionService.Result characters(@RequestBody CharactersRequest request) {
+        return characterSuggestions.suggest(currentUser.id(), request.bookId());
     }
 }
