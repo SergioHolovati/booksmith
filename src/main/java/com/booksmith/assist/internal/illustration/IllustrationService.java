@@ -87,12 +87,26 @@ public class IllustrationService {
      * @param shot          cena: {@code wide}, {@code medium}, {@code close}, {@code low}, {@code high}
      * @param subject       capa: o que ela mostra
      * @param setAsPortrait retrato: a imagem vira o retrato do personagem
+     * @param format        também no quadro da novela: {@code portraits} (o retrato de cada personagem como referência)
+     *                      ou {@code sheets} (as folhas de {@code referenceImageIds})
+     * @param editImageId   quadro da novela: o quadro anterior, que é ajustado conforme {@code extra} ("o que mudar")
+     *                      em vez de gerar do zero
      */
     public record Request(String kind, UUID universeId, UUID characterId, List<UUID> characterIds, String scene,
                           String format, String framing, String expression, String art, Boolean color, String palette,
                           String detail, String background, String extra, Boolean setAsPortrait, UUID placeId,
                           String timeOfDay, String mood, String shot, UUID bookId, String subject,
-                          List<UUID> referenceImageIds) {
+                          List<UUID> referenceImageIds, UUID editImageId) {
+
+        public Request(String kind, UUID universeId, UUID characterId, List<UUID> characterIds, String scene,
+                       String format, String framing, String expression, String art, Boolean color, String palette,
+                       String detail, String background, String extra, Boolean setAsPortrait, UUID placeId,
+                       String timeOfDay, String mood, String shot, UUID bookId, String subject,
+                       List<UUID> referenceImageIds) {
+            this(kind, universeId, characterId, characterIds, scene, format, framing, expression, art, color, palette,
+                    detail, background, extra, setAsPortrait, placeId, timeOfDay, mood, shot, bookId, subject,
+                    referenceImageIds, null);
+        }
     }
 
     /** {@code nextAt}: quando volta a haver vaga, se o limite acabou. */
@@ -226,15 +240,27 @@ public class IllustrationService {
     private Plan framePlan(Request request, UUID universeId, IllustrationPrompt.Style style,
                            Map<UUID, KnownEntity> characters) {
         Cast cast = cast(request.characterIds(), universeId, characters);
-        List<String> references = new ArrayList<>();
+        List<String> sheets = new ArrayList<>();
         for (UUID imageId : request.referenceImageIds() == null ? List.<UUID>of() : request.referenceImageIds()) {
-            universes.imageReference(universeId, imageId).ifPresent(references::add);
+            universes.imageReference(universeId, imageId).ifPresent(sheets::add);
         }
-        if (references.isEmpty()) {
-            references = cast.references();
+        // Retratos quando pedidos (e existirem); senão as folhas; sem folhas, os retratos
+        boolean portraits = ("portraits".equals(request.format()) && !cast.references().isEmpty()) || sheets.isEmpty();
+        List<String> references = new ArrayList<>(portraits ? cast.references() : sheets);
+        String look = portraits ? "faces and bodies exactly as in the character portraits"
+                : "characters exactly as in the reference sheets";
+        String change = request.extra() == null ? "" : request.extra().strip();
+        String prompt;
+        if (request.editImageId() != null && !change.isEmpty()) {
+            String previous = universes.imageReference(universeId, request.editImageId())
+                    .orElseThrow(() -> ApiException.unprocessable("novela_frame_missing",
+                            "O quadro anterior não está mais na galeria. Gere do zero."));
+            references.addFirst(previous);
+            prompt = IllustrationPrompt.frameEdit(style, request.scene(), change, cast.people(), look);
+        } else {
+            prompt = IllustrationPrompt.scene(style, request.scene(), null, cast.people(), null, null, null,
+                    "vertical cinematic film still, " + look);
         }
-        String prompt = IllustrationPrompt.scene(style, request.scene(), null, cast.people(), null, null, null,
-                "vertical cinematic film still, characters exactly as in the reference sheets");
         int[] size = IllustrationPrompt.FRAME_SIZE;
         return new Plan(FRAME, prompt, size[0], size[1], references, cast.ids(), "Quadro da novela (IA)", null,
                 cast.minors());

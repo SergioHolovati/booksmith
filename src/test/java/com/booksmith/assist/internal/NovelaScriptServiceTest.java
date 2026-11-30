@@ -49,7 +49,48 @@ class NovelaScriptServiceTest {
 
     @Test
     void theRequestListsTheCastWithAgesAndKeepsTheBookInsideTheMarks() {
-        String request = NovelaScriptService.request("O Farol", "anime", CAST, 3, "texto");
-        assertThat(request).contains("- Ben (Criança)", "Episódios: 3", "<material>\ntexto\n</material>");
+        String request = NovelaScriptService.request("O Farol", null, "anime", CAST, 3, "texto");
+        assertThat(request).contains("- Ben (Criança)", "Episódios: 3", "<material>\ntexto\n</material>")
+                .doesNotContain("Material: só");
+    }
+
+    @Test
+    void momentsKeepOnlyKnownChaptersAndCastNames() {
+        var one = new ChapterText(UUID.randomUUID(), 1, "O farol", List.of(new Block("a", "texto")));
+        var two = new ChapterText(UUID.randomUUID(), 2, "A tempestade", List.of(new Block("b", "texto")));
+        var found = new java.util.ArrayList<IdeaModel.FoundMoment>();
+        found.add(new IdeaModel.FoundMoment(2, "O barco sem luz", "Lia vê o barco.", "Lá de cima, viu um barco.",
+                List.of("Lia Moraes", "Dona Celeste")));
+        found.add(new IdeaModel.FoundMoment(9, "Capítulo que não existe", "x", "", List.of()));
+        found.add(new IdeaModel.FoundMoment(1, " ", "sem título", "", List.of()));
+
+        List<NovelaScripts.Moment> moments = NovelaScriptService.cleanMoments(found, CAST, List.of(one, two));
+
+        assertThat(moments).hasSize(1);
+        assertThat(moments.getFirst().chapterId()).isEqualTo(two.chapterId());
+        assertThat(moments.getFirst().chapterTitle()).isEqualTo("A tempestade");
+        assertThat(moments.getFirst().characterIds()).containsExactly(LIA);
+    }
+
+    @Test
+    void withASingleChapterEveryMomentBelongsToIt() {
+        var only = new ChapterText(UUID.randomUUID(), 7, "Sete", List.of(new Block("a", "texto")));
+        var found = List.of(new IdeaModel.FoundMoment(0, "A chegada", "Ben chega.", "", List.of("Ben")));
+        assertThat(NovelaScriptService.cleanMoments(found, CAST, List.of(only)).getFirst().chapterPosition())
+                .isEqualTo(7);
+    }
+
+    @Test
+    void theChosenMomentsAreNumberedForTheEpisodes() {
+        var moment = new NovelaScripts.Moment(UUID.randomUUID(), 3, "Três", "A fuga", "Ben foge.", "— Corre!",
+                List.of(BEN));
+        assertThat(NovelaScriptService.momentsMaterial(List.of(moment)))
+                .contains("## Momento 1 (Capítulo 3): A fuga", "Ben foge.", "Trecho: — Corre!");
+    }
+
+    @Test
+    void aChapterRequestSaysTheMaterialIsOnlyThatChapter() {
+        String request = NovelaScriptService.request("O Farol", "A tempestade", "anime", CAST, 2, "texto");
+        assertThat(request).contains("Material: só o capítulo \"A tempestade\"");
     }
 }

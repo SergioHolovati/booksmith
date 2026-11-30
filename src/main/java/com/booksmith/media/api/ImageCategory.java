@@ -5,7 +5,9 @@ public enum ImageCategory {
     BOOK_COVER("covers"),
     UNIVERSE_MAP("maps"),
     /** Biblioteca de imagens do universo: retratos, referências, lugares. */
-    GALLERY("gallery");
+    GALLERY("gallery"),
+    /** Cena da novela em vídeo: só na fila de revisão (o arquivo é um MP4, guardado pelo VideoStorage). */
+    NOVELA_VIDEO("videos");
 
     private final String keyPrefix;
 

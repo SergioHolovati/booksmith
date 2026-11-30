@@ -1,16 +1,35 @@
 package com.booksmith.media.api;
 
+import java.util.List;
 import java.util.UUID;
 
-/** Vídeos gerados (as cenas da novela), no mesmo armazenamento das imagens, servidos em /media/. */
+/** Vídeos gerados (as cenas e os filmes da novela), no mesmo armazenamento das imagens, servidos em /media/. */
 public interface VideoStorage {
 
     /**
-     * Guarda um MP4 e devolve a URL pública.
+     * Confere e guarda a cena de vídeo; devolve a URL pública. A moderação olha um quadro por segundo, como olha as
+     * imagens: nudez recusa (é vídeo gerado: zero sexualização); violência e símbolo de ódio entram e vão para a
+     * revisão do admin (livro de terror e de guerra têm essas cenas).
      *
-     * @throws com.booksmith.common.error.ApiException 422 {@code video_invalid} se não for MP4; {@code video_too_large}
+     * @throws com.booksmith.common.error.ApiException 422 {@code video_invalid} se não for MP4; {@code video_too_large};
+     *                                                 422 {@code video_blocked} se a moderação recusou; 503
+     *                                                 {@code video_tools_unavailable} se não deu para conferir agora
+     *                                                 (tentar de novo depois)
      */
     String store(UUID ownerId, byte[] mp4);
+
+    /** Uma cena do filme: o vídeo já guardado e a narração (vira legenda). */
+    record FilmScene(String videoUrl, String caption) {
+    }
+
+    /**
+     * Junta as cenas (já conferidas) num MP4 só, vertical, com a narração de cada uma em legenda, e guarda.
+     *
+     * @return a URL pública do filme
+     * @throws com.booksmith.common.error.ApiException 503 {@code video_tools_unavailable}; 502 {@code film_failed};
+     *                                                 422 {@code film_scene_missing} se uma cena não está mais guardada
+     */
+    String film(UUID ownerId, List<FilmScene> scenes);
 
     /** Remove o vídeo; falhas são registradas e não propagadas. */
     void delete(String url);

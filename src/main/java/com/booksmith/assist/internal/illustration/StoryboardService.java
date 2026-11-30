@@ -20,13 +20,19 @@ class StoryboardService implements Storyboards {
 
     @Override
     public Frame frame(UUID ownerId, UUID universeId, List<UUID> characterIds, List<UUID> sheetImageIds,
-                       String description, String style) {
+                       String description, String style, String reference, UUID editImageId, String change) {
         if (style == null || !CharacterSheets.STYLES.contains(style)) {
             throw ApiException.unprocessable("novela_invalid_style", "Escolha o estilo da novela.");
         }
+        String what = change == null ? "" : change.strip();
+        if (what.length() > 300) {
+            throw ApiException.unprocessable("novela_frame_change_invalid", "Diga o que mudar em até 300 caracteres.");
+        }
+        boolean edit = editImageId != null && !what.isEmpty();
         var request = new IllustrationService.Request(IllustrationService.FRAME, universeId, null, characterIds,
-                description, null, null, null, style, true, "vibrant", "rich", "scene", null, false, null,
-                null, null, null, null, null, sheetImageIds);
+                description, "portraits".equals(reference) ? "portraits" : "sheets", null, null, style, true,
+                "vibrant", "rich", "scene", edit ? what : null, false, null, null, null, null, null, null,
+                sheetImageIds, edit ? editImageId : null);
         IllustrationService.Result result = illustrations.generate(ownerId, request);
         return new Frame(result.imageId(), result.url());
     }

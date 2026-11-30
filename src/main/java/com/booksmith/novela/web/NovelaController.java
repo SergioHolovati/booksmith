@@ -69,13 +69,51 @@ class NovelaController {
         return studio.script(currentUser.id(), bookId);
     }
 
-    /** {@code episodes}: de 1 a 10. Reescreve o roteiro inteiro (gasta um uso de IA). */
-    record ScriptRequest(@NotNull Integer episodes) {
+    /**
+     * {@code episodes}: de 1 a 10. Sem {@code chapterId}, reescreve o roteiro inteiro; com ele, só os episódios daquele
+     * capítulo (gasta um uso de IA).
+     */
+    record ScriptRequest(Integer episodes, UUID chapterId, List<UUID> momentIds) {
     }
 
+    /** Com {@code momentIds}, um episódio por momento escolhido; senão, {@code episodes} do livro ou do capítulo. */
     @PostMapping(BASE + "/script")
-    NovelaStudio.Script writeScript(@PathVariable UUID bookId, @RequestBody @Valid ScriptRequest request) {
-        return studio.writeScript(currentUser.id(), bookId, request.episodes());
+    NovelaStudio.Script writeScript(@PathVariable UUID bookId, @RequestBody ScriptRequest request) {
+        if (request.momentIds() != null && !request.momentIds().isEmpty()) {
+            return studio.writeFromMoments(currentUser.id(), bookId, request.momentIds());
+        }
+        if (request.episodes() == null) {
+            throw com.booksmith.common.error.ApiException.unprocessable("novela_script_invalid",
+                    "Diga quantos episódios ou escolha os momentos.");
+        }
+        return studio.writeScript(currentUser.id(), bookId, request.episodes(), request.chapterId());
+    }
+
+    /** {@code chapterId}: só este capítulo; null = o livro inteiro. */
+    record MomentsRequest(UUID chapterId) {
+    }
+
+    /** A IA separa os momentos que rendem cena (gasta um uso de IA). */
+    @PostMapping(BASE + "/moments")
+    NovelaStudio.Script moments(@PathVariable UUID bookId, @RequestBody(required = false) MomentsRequest request) {
+        return studio.findMoments(currentUser.id(), bookId, request == null ? null : request.chapterId());
+    }
+
+    /** {@code sceneIds}: as cenas prontas, na ordem do filme (de 1 a 12). */
+    record FilmRequest(String title, @NotNull List<UUID> sceneIds) {
+    }
+
+    /** Monta o filme em segundo plano (202): consulte o roteiro até ele ficar pronto. */
+    @PostMapping(BASE + "/films")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.ACCEPTED)
+    NovelaStudio.Film film(@PathVariable UUID bookId, @RequestBody @Valid FilmRequest request) {
+        return studio.createFilm(currentUser.id(), bookId, request.title(), request.sceneIds());
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping(BASE + "/films/{filmId}")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    void deleteFilm(@PathVariable UUID bookId, @PathVariable UUID filmId) {
+        studio.deleteFilm(currentUser.id(), bookId, filmId);
     }
 
     record SceneRequest(String description, String narration, List<UUID> characterIds) {
@@ -88,10 +126,19 @@ class NovelaController {
                 request.characterIds());
     }
 
-    /** O quadro do storyboard (conta como ilustração). */
+    /**
+     * {@code reference}: {@code sheets} ou {@code portraits} (null = a da cena); {@code change}: o que mudar no quadro
+     * atual (vazio = gerar do zero).
+     */
+    record FrameRequest(String reference, String change) {
+    }
+
+    /** O quadro do storyboard (conta como ilustração). O corpo é opcional. */
     @PostMapping(BASE + "/scenes/{sceneId}/frame")
-    NovelaStudio.Scene frame(@PathVariable UUID bookId, @PathVariable UUID sceneId) {
-        return studio.frame(currentUser.id(), bookId, sceneId);
+    NovelaStudio.Scene frame(@PathVariable UUID bookId, @PathVariable UUID sceneId,
+                             @RequestBody(required = false) FrameRequest request) {
+        return studio.frame(currentUser.id(), bookId, sceneId, request == null ? null : request.reference(),
+                request == null ? null : request.change());
     }
 
     @PutMapping(BASE + "/scenes/{sceneId}/frame/approval")
