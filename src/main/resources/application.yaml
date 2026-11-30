@@ -180,9 +180,6 @@ booksmith:
     # Ids de conta separados por vírgula: só elas geram (vazio = todas). Para testar com o crédito do fornecedor.
     only-users: ${ILLUSTRATIONS_ONLY_USERS:}
     unlimited-users: ${UNLIMITED_USERS:}
-  # Novela em vídeo: ids de conta separados por vírgula (vazio = todas). Sem a variável, vale a lista das ilustrações.
-  novela:
-    only-users: ${NOVELA_ONLY_USERS:${ILLUSTRATIONS_ONLY_USERS:}}
     concurrency: ${ILLUSTRATIONS_CONCURRENCY:2}
     timeout: PT120S
     flux:
@@ -191,6 +188,9 @@ booksmith:
       base-url: ${FLUX_BASE_URL:https://api.bfl.ai}
       # Filtro de conteúdo do gerador: 0 (mais rígido) a 7; 2 é o padrão do fornecedor (há menores de idade no app)
       safety-tolerance: ${FLUX_SAFETY_TOLERANCE:2}
+  # Novela em vídeo: ids de conta separados por vírgula (vazio = todas). Sem a variável, vale a lista das ilustrações.
+  novela:
+    only-users: ${NOVELA_ONLY_USERS:${ILLUSTRATIONS_ONLY_USERS:}}
   mail:
     enabled: ${MAIL_ENABLED:true}
     resend-api-key: ${RESEND_API_KEY:}
