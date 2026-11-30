@@ -12,7 +12,9 @@ import tools.jackson.databind.JsonNode;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -59,12 +61,13 @@ class FalVideoClient implements VideoModel {
     }
 
     @Override
-    public Job submit(String prompt, String image) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("prompt", prompt);
-        body.put("image_url", image);
-        body.put("duration", String.valueOf(properties.seconds()));
-        body.put("negative_prompt", "blur, distort, low quality, text, watermark, nudity");
+    public boolean usesReferences() {
+        return properties.seedance();
+    }
+
+    @Override
+    public Job submit(Shot shot) {
+        Map<String, Object> body = body(shot);
         JsonNode started;
         try {
             started = http.post().uri("https://queue.fal.run/" + properties.model())
@@ -85,6 +88,30 @@ class FalVideoClient implements VideoModel {
         requireFalHost(job.statusUrl());
         requireFalHost(job.responseUrl());
         return job;
+    }
+
+    /**
+     * Seedance: o quadro e as referências vão em {@code image_urls} (o prompt cita {@code @Image1}…), vertical, com
+     * som. Kling e os outros de imagem para vídeo: só o quadro, em {@code image_url}.
+     */
+    Map<String, Object> body(Shot shot) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("prompt", shot.prompt());
+        body.put("duration", String.valueOf(properties.seconds()));
+        if (properties.seedance()) {
+            List<String> images = new ArrayList<>();
+            images.add(shot.frame());
+            images.addAll(shot.references() == null ? List.of() : shot.references());
+            body.put("image_urls", images);
+            body.put("task", "reference");
+            body.put("resolution", properties.resolution());
+            body.put("aspect_ratio", "9:16");
+            body.put("generate_audio", true);
+        } else {
+            body.put("image_url", shot.frame());
+            body.put("negative_prompt", "blur, distort, low quality, text, watermark, nudity");
+        }
+        return body;
     }
 
     @Override

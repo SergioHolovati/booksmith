@@ -39,7 +39,7 @@ class FakeVideoModel implements VideoModel {
     }
 
     @Override
-    public Job submit(String prompt, String image) {
+    public Job submit(Shot shot) {
         return new Job("fake://status", "fake://result");
     }
 

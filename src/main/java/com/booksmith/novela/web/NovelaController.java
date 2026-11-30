@@ -122,14 +122,15 @@ class NovelaController {
         studio.deleteFilm(currentUser.id(), bookId, filmId);
     }
 
-    record SceneRequest(String description, String narration, List<UUID> characterIds) {
+    /** {@code speakerId}: quem diz a narração (null = o narrador); {@code voice}: o tipo de voz. */
+    record SceneRequest(String description, String narration, List<UUID> characterIds, UUID speakerId, String voice) {
     }
 
     @PutMapping(BASE + "/scenes/{sceneId}")
     NovelaStudio.Scene editScene(@PathVariable UUID bookId, @PathVariable UUID sceneId,
                                  @RequestBody SceneRequest request) {
         return studio.editScene(currentUser.id(), bookId, sceneId, request.description(), request.narration(),
-                request.characterIds());
+                request.characterIds(), request.speakerId(), request.voice());
     }
 
     /**
