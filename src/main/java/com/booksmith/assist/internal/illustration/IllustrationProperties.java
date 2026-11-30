@@ -13,9 +13,12 @@ import java.time.Duration;
  * @param concurrency     gerações ao mesmo tempo, somando todas as pessoas
  * @param timeout         quanto esperar o fornecedor antes de desistir
  * @param flux            chave, modelo, endereço e o filtro de conteúdo (0 a 7; 0 é o mais rígido)
+ * @param onlyUsers       se preenchido, só essas contas (ids) geram; as outras veem a geração desligada. Serve para
+ *                        ligar no servidor e testar com o crédito do fornecedor antes de abrir para todos
  */
 @ConfigurationProperties("booksmith.illustrations")
-public record IllustrationProperties(String provider, int weeklyLimit, int concurrency, Duration timeout, Flux flux) {
+public record IllustrationProperties(String provider, int weeklyLimit, int concurrency, Duration timeout, Flux flux,
+                                     java.util.Set<java.util.UUID> onlyUsers) {
 
     public IllustrationProperties {
         if (timeout == null) {
@@ -24,6 +27,7 @@ public record IllustrationProperties(String provider, int weeklyLimit, int concu
         if (flux == null) {
             flux = new Flux(null, null, null, 2);
         }
+        onlyUsers = onlyUsers == null ? java.util.Set.of() : java.util.Set.copyOf(onlyUsers);
     }
 
     public record Flux(String apiKey, String model, String baseUrl, int safetyTolerance) {

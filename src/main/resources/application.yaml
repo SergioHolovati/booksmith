@@ -175,6 +175,11 @@ booksmith:
     provider: ${ILLUSTRATIONS_PROVIDER:flux}
     # Teto do servidor: o limite de cada pessoa vem do plano (Grátis 0, Escritor 4 e Autor 12 por semana)
     weekly-limit: ${ILLUSTRATIONS_WEEKLY_LIMIT:12}
+    # Ids de conta separados por vírgula: só elas geram (vazio = todas). Para testar com o crédito do fornecedor.
+    only-users: ${ILLUSTRATIONS_ONLY_USERS:}
+  # Novela em vídeo: ids de conta separados por vírgula (vazio = todas). Sem a variável, vale a lista das ilustrações.
+  novela:
+    only-users: ${NOVELA_ONLY_USERS:${ILLUSTRATIONS_ONLY_USERS:}}
     concurrency: ${ILLUSTRATIONS_CONCURRENCY:2}
     timeout: PT120S
     flux:

@@ -18,14 +18,25 @@ import java.util.UUID;
 
 /** A novela do livro: estilo, elenco e folhas de referência (só o autor do livro). */
 @RestController
-@RequestMapping("/api/v1/books/{bookId}/novela")
+@RequestMapping("/api/v1")
 @RequiredArgsConstructor
 class NovelaController {
+
+    private static final String BASE = "/books/{bookId}/novela";
 
     private final NovelaService novelas;
     private final CurrentUser currentUser;
 
-    @GetMapping
+    record Access(boolean enabled) {
+    }
+
+    /** Se a conta vê a novela (o app esconde o botão quando não). */
+    @GetMapping("/novela/access")
+    Access access() {
+        return new Access(novelas.available(currentUser.id()));
+    }
+
+    @GetMapping(BASE)
     NovelaService.Novela get(@PathVariable UUID bookId) {
         return novelas.get(currentUser.id(), bookId);
     }
@@ -34,13 +45,13 @@ class NovelaController {
     record StyleRequest(@NotBlank String style) {
     }
 
-    @PutMapping
+    @PutMapping(BASE)
     NovelaService.Novela setStyle(@PathVariable UUID bookId, @RequestBody @Valid StyleRequest request) {
         return novelas.setStyle(currentUser.id(), bookId, request.style());
     }
 
     /** Gera a folha de referência no estilo da novela (conta na cota semanal de ilustrações). */
-    @PostMapping("/cast/{characterId}/sheet")
+    @PostMapping(BASE + "/cast/{characterId}/sheet")
     NovelaService.CastMember sheet(@PathVariable UUID bookId, @PathVariable UUID characterId) {
         return novelas.generateSheet(currentUser.id(), bookId, characterId);
     }
@@ -48,7 +59,7 @@ class NovelaController {
     record ApproveRequest(@NotNull Boolean approved) {
     }
 
-    @PutMapping("/cast/{characterId}/approval")
+    @PutMapping(BASE + "/cast/{characterId}/approval")
     NovelaService.Novela approve(@PathVariable UUID bookId, @PathVariable UUID characterId,
                                  @RequestBody @Valid ApproveRequest request) {
         return novelas.approve(currentUser.id(), bookId, characterId, request.approved());

@@ -39,8 +39,11 @@ public class NovelaService {
     private final Universes universes;
     private final CharacterSheets sheets;
     private final Clock clock;
+    private final NovelaProperties properties;
 
-    NovelaService(JdbcClient jdbc, Manuscripts manuscripts, Universes universes, CharacterSheets sheets, Clock clock) {
+    NovelaService(JdbcClient jdbc, Manuscripts manuscripts, Universes universes, CharacterSheets sheets, Clock clock,
+                  NovelaProperties properties) {
+        this.properties = properties;
         this.jdbc = jdbc;
         this.manuscripts = manuscripts;
         this.universes = universes;
@@ -180,7 +183,15 @@ public class NovelaService {
         return gender != null && "masculine".equals(gender.value());
     }
 
+    /** A novela está aberta para esta conta (enquanto o {@code only-users} estiver preenchido, só para elas). */
+    public boolean available(UUID userId) {
+        return properties.allowed(userId);
+    }
+
     private Manuscripts.BookBrief book(UUID ownerId, UUID bookId) {
+        if (!available(ownerId)) {
+            throw ApiException.notFound("novela_not_available", "A novela em vídeo ainda não está aberta para a sua conta.");
+        }
         Manuscripts.BookBrief book = manuscripts.bookBrief(ownerId, bookId)
                 .orElseThrow(() -> ApiException.notFound("book_not_found", "Livro não encontrado."));
         if (book.fanfic()) {

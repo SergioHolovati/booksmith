@@ -78,7 +78,7 @@ class IllustrationServiceTest {
         when(manuscripts.bookBrief(OWNER, BOOK)).thenReturn(Optional.of(
                 new Manuscripts.BookBrief(BOOK, "O Farol", "sinopse", UNIVERSE, false, true)));
         service = new IllustrationService(model, new IllustrationProperties("flux", 3, 2, Duration.ofSeconds(30),
-                new IllustrationProperties.Flux("chave", null, null, 2)), generations, universes, manuscripts,
+                new IllustrationProperties.Flux("chave", null, null, 2), null), generations, universes, manuscripts,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -186,11 +186,25 @@ class IllustrationServiceTest {
 
     @Test
     void withoutAKeyItIsOff() {
-        var off = new IllustrationService(model, new IllustrationProperties("flux", 3, 2, null, null), generations,
+        var off = new IllustrationService(model, new IllustrationProperties("flux", 3, 2, null, null, null), generations,
                 universes, manuscripts, Clock.fixed(NOW, ZoneOffset.UTC));
 
         assertThat(off.status(OWNER).enabled()).isFalse();
         assertThatThrownBy(() -> off.generate(OWNER, portrait(false)))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("illustrations_disabled"));
+    }
+
+    @Test
+    void whileTestingOnlyTheListedAccountsGenerate() {
+        var props = new IllustrationProperties("flux", 3, 2, null, new IllustrationProperties.Flux("chave", null, null, 2),
+                java.util.Set.of(OWNER));
+        var testing = new IllustrationService(model, props, generations, universes, manuscripts,
+                Clock.fixed(NOW, ZoneOffset.UTC));
+        UUID other = UUID.randomUUID();
+
+        assertThat(testing.status(OWNER).enabled()).isTrue();
+        assertThat(testing.status(other).enabled()).isFalse();
+        assertThatThrownBy(() -> testing.generate(other, portrait(false)))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("illustrations_disabled"));
     }
 }

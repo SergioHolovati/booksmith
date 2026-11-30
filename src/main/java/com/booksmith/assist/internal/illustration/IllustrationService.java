@@ -112,7 +112,7 @@ public class IllustrationService {
         Instant oldest = counted.isEmpty() ? null : counted.getFirst().getCreatedAt();
         Instant nextAt = remaining > 0 || counted.isEmpty() ? null
                 : (oldest == null ? Instant.now(clock) : oldest).plus(WINDOW);
-        return new Status(enabled(), limit, remaining, nextAt);
+        return new Status(enabled(ownerId), limit, remaining, nextAt);
     }
 
     /** Ilustrações por semana, pelo plano da conta; o {@code weekly-limit} do servidor é só o teto. */
@@ -127,7 +127,7 @@ public class IllustrationService {
      *                      502/504 se o gerador falhar
      */
     public Result generate(UUID ownerId, Request request) {
-        if (!enabled()) {
+        if (!enabled(ownerId)) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "illustrations_disabled",
                     "As ilustrações com IA estão desligadas neste servidor.");
         }
@@ -304,8 +304,10 @@ public class IllustrationService {
                 cost, ownerId);
     }
 
-    private boolean enabled() {
-        return !"off".equals(properties.effectiveProvider());
+    /** Ligada no servidor e, enquanto o {@code only-users} estiver preenchido, só para essas contas. */
+    private boolean enabled(UUID ownerId) {
+        return !"off".equals(properties.effectiveProvider())
+                && (properties.onlyUsers().isEmpty() || properties.onlyUsers().contains(ownerId));
     }
 
     /**
