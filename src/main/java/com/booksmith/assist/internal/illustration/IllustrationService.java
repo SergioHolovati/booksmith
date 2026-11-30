@@ -117,6 +117,9 @@ public class IllustrationService {
 
     /** Ilustrações por semana, pelo plano da conta; o {@code weekly-limit} do servidor é só o teto. */
     int weeklyLimit(UUID ownerId) {
+        if (properties.unlimitedUsers().contains(ownerId)) {
+            return com.booksmith.assist.internal.AiProperties.UNLIMITED;
+        }
         return entitlements == null ? properties.weeklyLimit()
                 : Math.min(entitlements.limits(ownerId).illustrationsPerWeek(), properties.weeklyLimit());
     }

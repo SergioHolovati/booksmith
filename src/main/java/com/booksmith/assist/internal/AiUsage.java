@@ -68,6 +68,9 @@ public class AiUsage {
 
     /** Usos na janela, pelo plano da conta; o {@code daily-limit} do servidor é só o teto. */
     public int limit(UUID ownerId) {
+        if (properties.unlimitedUsers().contains(ownerId)) {
+            return AiProperties.UNLIMITED;
+        }
         return entitlements == null ? properties.dailyLimit()
                 : Math.min(entitlements.limits(ownerId).aiUses(), properties.dailyLimit());
     }

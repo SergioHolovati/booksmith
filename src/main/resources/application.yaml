@@ -165,6 +165,8 @@ booksmith:
     # Teto do servidor: o limite de cada pessoa vem do plano (Grátis 3 por semana, Escritor 3 e Autor 10 por dia)
     daily-limit: ${AI_DAILY_LIMIT:10}
     concurrency: ${AI_CONCURRENCY:4}
+    # Ids de conta sem limite de uso (separados por vírgula): a do dono, para testar
+    unlimited-users: ${UNLIMITED_USERS:}
     anthropic:
       api-key: ${ANTHROPIC_API_KEY:}
       # Haiku: o mais barato (~R$ 0,04 por revisão completa); trocar de modelo é só configurar
@@ -177,6 +179,7 @@ booksmith:
     weekly-limit: ${ILLUSTRATIONS_WEEKLY_LIMIT:12}
     # Ids de conta separados por vírgula: só elas geram (vazio = todas). Para testar com o crédito do fornecedor.
     only-users: ${ILLUSTRATIONS_ONLY_USERS:}
+    unlimited-users: ${UNLIMITED_USERS:}
   # Novela em vídeo: ids de conta separados por vírgula (vazio = todas). Sem a variável, vale a lista das ilustrações.
   novela:
     only-users: ${NOVELA_ONLY_USERS:${ILLUSTRATIONS_ONLY_USERS:}}

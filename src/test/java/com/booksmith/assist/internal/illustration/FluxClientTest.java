@@ -32,7 +32,7 @@ class FluxClientTest {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
         client = new FluxClient(builder, new IllustrationProperties("flux", 3, 2, Duration.ofSeconds(30),
-                new IllustrationProperties.Flux("chave", "flux-2-pro", "https://api.bfl.ai", 2), null), millis -> { });
+                new IllustrationProperties.Flux("chave", "flux-2-pro", "https://api.bfl.ai", 2), null, null), millis -> { });
     }
 
     private void started() {

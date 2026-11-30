@@ -36,7 +36,7 @@ class AssistServiceTest {
     private final Universes universes = mock(Universes.class);
     private final Manuscripts manuscripts = mock(Manuscripts.class);
     private final AiProperties properties = new AiProperties("anthropic", 3, 1,
-            new AiProperties.Anthropic("", "claude-opus-5-5"));
+            new AiProperties.Anthropic("", "claude-opus-5-5"), null);
     private final AssistService service = new AssistService(
             new AiUsage(model, properties, repository, runs, Clock.fixed(NOW, ZoneOffset.UTC)), universes, manuscripts);
 
