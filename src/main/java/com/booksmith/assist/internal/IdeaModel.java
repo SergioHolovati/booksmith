@@ -87,6 +87,20 @@ public interface IdeaModel {
     record Script(List<ScriptEpisode> episodes) {
     }
 
+    /** Os momentos do livro que rendem cena na novela (saída estruturada). Falha → {@code ApiException} 503. */
+    List<FoundMoment> moments(Prompt prompt);
+
+    /**
+     * @param chapter    o número do capítulo (como no material: "Capítulo N")
+     * @param excerpt    um trecho curto do livro, copiado, que mostra o momento
+     * @param characters os nomes do elenco que aparecem
+     */
+    record FoundMoment(int chapter, String title, String summary, String excerpt, List<String> characters) {
+    }
+
+    record MomentList(List<FoundMoment> moments) {
+    }
+
     /**
      * Instrução fixa ({@code system}), o pedido com os dados do autor ({@code user}) e a temperatura para o
      * modelo local (baixa na revisão, para não inventar; o Claude usa a dele).

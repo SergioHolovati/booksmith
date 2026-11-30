@@ -15,13 +15,42 @@ public interface NovelaScripts {
 
     /**
      * @param cast     os personagens que podem aparecer (nome → id), só os do elenco
-     * @param episodes de 1 a {@link #MAX_EPISODES}
-     * @throws com.booksmith.common.error.ApiException 429 sem cota de IA; 422 {@code book_empty}; 503 IA fora
+     * @param episodes  de 1 a {@link #MAX_EPISODES}
+     * @param chapterId só este capítulo vira roteiro; null = o livro inteiro
+     * @throws com.booksmith.common.error.ApiException 429 sem cota de IA; 422 {@code book_empty}; 404
+     *                                                 {@code chapter_not_found}; 503 IA fora
      */
-    List<Episode> write(UUID ownerId, UUID bookId, String style, List<CastMember> cast, int episodes);
+    List<Episode> write(UUID ownerId, UUID bookId, String style, List<CastMember> cast, int episodes, UUID chapterId);
 
     record CastMember(UUID id, String name, String apparentAge) {
     }
+
+    int MAX_MOMENTS = 30;
+
+    /**
+     * Pré-análise: a IA separa os momentos do livro (ou de um capítulo) que rendem cena na novela, na ordem. O autor
+     * escolhe quais viram roteiro. Gasta um uso de IA.
+     *
+     * @param cast      o elenco da novela (para marcar quem aparece)
+     * @param chapterId só este capítulo; null = o livro inteiro
+     * @throws com.booksmith.common.error.ApiException 429 sem cota; 422 {@code book_empty}; 404
+     *                                                 {@code chapter_not_found}; 503 IA fora
+     */
+    List<Moment> moments(UUID ownerId, UUID bookId, List<CastMember> cast, UUID chapterId);
+
+    /** Um momento do livro: o capítulo dele, o que acontece, um trecho e quem do elenco aparece. */
+    record Moment(UUID chapterId, int chapterPosition, String chapterTitle, String title, String summary,
+                  String excerpt, List<UUID> characterIds) {
+    }
+
+    /**
+     * Um episódio por momento escolhido, na ordem dada, escrito a partir do trecho e do capítulo de cada momento.
+     * Gasta um uso de IA.
+     *
+     * @param moments de 1 a {@link #MAX_EPISODES}
+     */
+    List<Episode> writeFromMoments(UUID ownerId, UUID bookId, String style, List<CastMember> cast,
+                                   List<Moment> moments);
 
     record Episode(String title, String synopsis, List<Scene> scenes) {
     }

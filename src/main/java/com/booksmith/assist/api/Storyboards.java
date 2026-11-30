@@ -11,10 +11,17 @@ public interface Storyboards {
 
     /**
      * @param sheetImageIds as folhas de referência aprovadas de quem aparece (referência de rosto e roupa)
+     * @param reference     {@code sheets} (as folhas) ou {@code portraits} (o retrato de cada personagem; sem
+     *                      retrato, as folhas)
+     * @param editImageId   o quadro atual, para ajustar em vez de gerar do zero (com {@code change}); pode ser null
+     * @param change        o que mudar no quadro atual (até 300 caracteres); vazio = gerar do zero
      * @throws com.booksmith.common.error.ApiException os mesmos erros das ilustrações (cota, moderação)
      */
     Frame frame(UUID ownerId, UUID universeId, List<UUID> characterIds, List<UUID> sheetImageIds, String description,
-                String style);
+                String style, String reference, UUID editImageId, String change);
+
+    /** As referências do quadro. */
+    java.util.Set<String> REFERENCES = java.util.Set.of("sheets", "portraits");
 
     record Frame(UUID imageId, String url) {
     }

@@ -77,6 +77,8 @@ services:
       JAVA_TOOL_OPTIONS: "-Xms256m -Xmx1024m -XX:+UseSerialGC"
       # PDF para gráfica: o Ghostscript no contêiner isolado
       PDFX_URL: http://pdfx:8085
+      # Vídeo da novela: o ffmpeg no contêiner isolado (quadros para a moderação e montagem dos filmes)
+      VIDEOTOOLS_URL: http://videotools:8086
       # Antivírus dos arquivos enviados
       CLAMAV_HOST: clamav
     depends_on:
@@ -101,6 +103,7 @@ services:
     networks:
       - default
       - pdfx
+      - videotools
       - scan
     logging: *logging
 
@@ -139,6 +142,32 @@ services:
       - no-new-privileges:true
     networks:
       - pdfx
+    deploy:
+      resources:
+        limits:
+          memory: 1536m
+          cpus: "1.5"
+          pids: 64
+    logging: *logging
+
+  # ---- Vídeo da novela: o ffmpeg isolado ----
+  # Mesmo isolamento do pdfx: só fala com a API (rede interna, sem internet), sem banco, Redis nem imagens; disco só
+  # de leitura (menos /tmp, em memória), sem privilégios, memória, CPU e processos limitados. Os vídeos vêm de fora
+  # (o gerador de vídeo): um arquivo com defeito não alcança o resto.
+  videotools:
+    build:
+      context: ..
+      dockerfile: docker/videotools/Dockerfile
+    image: booksmith-videotools:latest
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - videotools
     deploy:
       resources:
         limits:
@@ -313,6 +342,9 @@ networks:
   default:
   # Rede só da API com o pdfx: "internal" = sem rota para a internet
   pdfx:
+    internal: true
+  # Rede só da API com o videotools: também sem internet
+  videotools:
     internal: true
   # Rede só da API com o clamav
   scan:

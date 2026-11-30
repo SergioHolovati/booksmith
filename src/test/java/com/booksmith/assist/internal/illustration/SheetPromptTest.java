@@ -26,6 +26,16 @@ class SheetPromptTest {
     }
 
     @Test
+    void adjustingAFrameChangesOnlyWhatTheAuthorAskedAndKeepsTheRest() {
+        var style = new IllustrationPrompt.Style("anime", true, "vibrant", "rich", "scene");
+        String prompt = IllustrationPrompt.frameEdit(style, "Lia no alto do farol", "o lampião na mão esquerda",
+                List.of(new IllustrationPrompt.Person("Lia", Map.of())), "faces and bodies exactly as in the character portraits");
+        assertThat(prompt).startsWith("Edit the first reference image")
+                .contains("Change only this: o lampião na mão esquerda", "Keep everything else exactly the same",
+                        "character portraits", "Lia no alto do farol");
+    }
+
+    @Test
     void childrenTeensAndCharactersWithoutAnAgeGetTheStrictestFilter() {
         assertThat(IllustrationService.isMinor(character("child"))).isTrue();
         assertThat(IllustrationService.isMinor(character("teen"))).isTrue();

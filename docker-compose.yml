@@ -131,6 +131,21 @@ services:
       - "127.0.0.1:8081:8081"
     mem_limit: 1536m
 
+  videotools:
+    # Vídeo da novela: ffmpeg isolado (quadros para a moderação e montagem dos filmes), igual ao de produção.
+    build:
+      context: .
+      dockerfile: docker/videotools/Dockerfile
+    image: booksmith-videotools:latest
+    restart: always
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g
+    cap_drop: [ALL]
+    ports:
+      - "127.0.0.1:8086:8086"
+    mem_limit: 1536m
+
   clamav:
     # Antivírus dos arquivos enviados. Pesado (~1,3 GB de memória): desligado por padrão no notebook.
     # Suba com: docker compose --profile antivirus up -d clamav  (e rode a API com CLAMAV_HOST=localhost)

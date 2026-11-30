@@ -211,6 +211,8 @@ booksmith:
     secret-key: ${MEDIA_S3_SECRET_KEY:}
     public-base-url: ${MEDIA_PUBLIC_BASE_URL:https://media.booksmith.com.br}
     max-image-size: 5MB
+    # Vídeo da novela: o ffmpeg no contêiner isolado (quadros para a moderação e montagem dos filmes); vazio = sem
+    videotools-url: ${VIDEOTOOLS_URL:}
   # Antivírus dos arquivos enviados (contêiner "clamav" em produção); vazio = desligado (desenvolvimento)
   antivirus:
     host: ${CLAMAV_HOST:}
@@ -279,6 +281,8 @@ booksmith:
     secret-key: ${MEDIA_S3_SECRET_KEY:booksmith123}
     # Relativa: o dev server do app faz proxy de /media para o MinIO, então as imagens abrem também no celular
     public-base-url: ${MEDIA_PUBLIC_BASE_URL:/media}
+    # O contêiner videotools do docker-compose (docker compose up -d videotools)
+    videotools-url: ${VIDEOTOOLS_URL:http://localhost:8086}
 
 ---
 spring:

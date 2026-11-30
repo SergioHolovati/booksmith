@@ -96,6 +96,13 @@ class ClaudeIdeas implements IdeaModel {
     }
 
     @Override
+    public List<FoundMoment> moments(Prompt prompt) {
+        List<FoundMoment> moments = new ArrayList<>();
+        ask(prompt, MomentList.class).forEach(m -> moments.addAll(m.moments()));
+        return moments;
+    }
+
+    @Override
     public Answer answer(Prompt prompt) {
         return ask(prompt, Answer.class).stream().findFirst().orElse(new Answer("", List.of()));
     }

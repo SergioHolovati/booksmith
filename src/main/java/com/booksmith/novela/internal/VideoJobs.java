@@ -71,7 +71,14 @@ class VideoJobs {
                 try {
                     url = storage.store(job.ownerId(), result.bytes());
                 } catch (ApiException e) {
-                    finish(job.sceneId(), "failed", null, "O vídeo veio num formato que não dá para guardar. Tente de novo.");
+                    switch (e.getCode()) {
+                        // A moderação recusou: o autor muda a cena; o vídeo não foi guardado
+                        case "video_blocked" -> finish(job.sceneId(), "moderated", null, e.getMessage());
+                        // Não deu para conferir agora: fica na fila e tenta na próxima volta (até desistir)
+                        case "video_tools_unavailable" -> giveUpIfLate(job);
+                        default -> finish(job.sceneId(), "failed", null,
+                                "O vídeo veio num formato que não dá para guardar. Tente de novo.");
+                    }
                     return;
                 }
                 finish(job.sceneId(), "ready", url, null);
@@ -81,11 +88,13 @@ class VideoJobs {
                 finish(job.sceneId(), result.state(), null, result.error());
                 log.info("Vídeo da cena {}: {}", job.sceneId(), result.state());
             }
-            default -> {
-                if (job.requestedAt().plus(GIVE_UP).isBefore(Instant.now(clock))) {
-                    finish(job.sceneId(), "failed", null, "O gerador de vídeo demorou demais. Tente de novo.");
-                }
-            }
+            default -> giveUpIfLate(job);
+        }
+    }
+
+    private void giveUpIfLate(Pending job) {
+        if (job.requestedAt().plus(GIVE_UP).isBefore(Instant.now(clock))) {
+            finish(job.sceneId(), "failed", null, "O gerador de vídeo demorou demais. Tente de novo.");
         }
     }
 

@@ -174,6 +174,30 @@ final class IllustrationPrompt {
         return join(parts);
     }
 
+    /**
+     * O quadro da novela ajustado: a primeira referência é o quadro anterior e só muda o que o autor pediu. O resto
+     * (enquadramento, personagens, roupa, luz, estilo) fica como está: é o que dá precisão ao refazer.
+     */
+    static String frameEdit(Style style, String scene, String change, List<Person> people, String look) {
+        String text = required(scene, MAX_SCENE, "Descreva a cena que a ilustração deve mostrar.", "A descrição da cena");
+        String what = required(change, MAX_EXTRA, "Diga o que mudar no quadro.", "O que mudar");
+        List<String> parts = new ArrayList<>();
+        parts.add("Edit the first reference image (the current film frame). Change only this: " + what);
+        parts.add("Keep everything else exactly the same: composition, camera angle, framing, background, lighting, "
+                + "clothing and art style");
+        parts.add("Scene: " + text);
+        if (!people.isEmpty()) {
+            List<String> who = new ArrayList<>();
+            for (Person person : people) {
+                who.add(describe(person));
+            }
+            parts.add("Characters: " + String.join("; ", who) + " (" + look + ", from the other reference images)");
+        }
+        parts.add(styleLine(style));
+        parts.add("vertical cinematic film still, no text, no watermark");
+        return join(parts);
+    }
+
     /** A arte da capa, sem letras: o título e o autor entram depois, no editor de capa. */
     static String cover(Style style, String title, boolean fanfic, String subject, List<Person> people, String mood,
                         String extra) {

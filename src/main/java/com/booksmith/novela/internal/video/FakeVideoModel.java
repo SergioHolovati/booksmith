@@ -1,20 +1,26 @@
 package com.booksmith.novela.internal.video;
 
-import java.nio.charset.StandardCharsets;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 
-/** Vídeo de teste, sem custo (desenvolvimento e testes automáticos): pronto na primeira consulta. */
+/**
+ * Vídeo de teste, sem custo (desenvolvimento e testes automáticos): pronto na primeira consulta. É um MP4 de verdade
+ * (5 segundos, 11 KB, um degradê), para a moderação dos quadros e a montagem do filme funcionarem como em produção.
+ */
 class FakeVideoModel implements VideoModel {
 
-    /** O começo de um MP4 (caixa ftyp): o suficiente para o armazenamento aceitar; não toca. */
     private static final byte[] BYTES = mp4();
 
     private static byte[] mp4() {
-        byte[] box = new byte[24];
-        box[3] = 24;
-        System.arraycopy("ftypisom".getBytes(StandardCharsets.US_ASCII), 0, box, 4, 8);
-        box[14] = 2;
-        System.arraycopy("isommp41".getBytes(StandardCharsets.US_ASCII), 0, box, 16, 8);
-        return box;
+        try (InputStream in = FakeVideoModel.class.getResourceAsStream("/novela/fake-scene.mp4")) {
+            if (in == null) {
+                throw new IllegalStateException("novela/fake-scene.mp4 não encontrado");
+            }
+            return in.readAllBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Override

@@ -4,6 +4,7 @@ import com.booksmith.assist.api.NovelaScripts;
 import com.booksmith.assist.api.Storyboards;
 import com.booksmith.common.error.ApiException;
 import com.booksmith.manuscript.api.Manuscripts;
+import com.booksmith.media.api.VideoStorage;
 import com.booksmith.novela.internal.video.VideoModel;
 import com.booksmith.universe.api.Universes;
 import lombok.extern.slf4j.Slf4j;
@@ -42,12 +43,14 @@ public class NovelaStudio {
     private final Universes universes;
     private final Manuscripts manuscripts;
     private final VideoModel video;
+    private final VideoStorage videos;
     private final Clock clock;
     private final TransactionTemplate tx;
 
     NovelaStudio(JdbcClient jdbc, NovelaService novelas, NovelaScripts scripts, Storyboards storyboards,
-                 Universes universes, Manuscripts manuscripts, VideoModel video, Clock clock,
+                 Universes universes, Manuscripts manuscripts, VideoModel video, VideoStorage videos, Clock clock,
                  PlatformTransactionManager transactions) {
+        this.videos = videos;
         this.tx = new TransactionTemplate(transactions);
         this.jdbc = jdbc;
         this.novelas = novelas;
@@ -63,33 +66,113 @@ public class NovelaStudio {
      * @param frameUrl  o quadro atual (null se não gerado)
      * @param videoUrl  o vídeo pronto (null enquanto não)
      * @param videoState null, queued, ready, failed ou moderated
+     * @param frameReference de onde o quadro tira a cara dos personagens: {@code sheets} (folhas) ou {@code portraits}
      */
     public record Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
                         UUID frameImageId, String frameUrl, boolean frameApproved, String videoState, String videoUrl,
-                        String videoError) {
+                        String videoError, String frameReference) {
     }
 
-    public record Episode(UUID id, int number, String title, String synopsis, boolean approved, List<Scene> scenes) {
+    /** {@code chapterId}/{@code chapterTitle}: o capítulo de onde o episódio veio (null = roteiro do livro inteiro). */
+    public record Episode(UUID id, int number, String title, String synopsis, boolean approved, UUID chapterId,
+                          String chapterTitle, List<Scene> scenes) {
+    }
+
+    /**
+     * Um filme montado com as cenas prontas que o autor escolheu.
+     *
+     * @param status rendering, ready ou failed
+     */
+    public record Film(UUID id, String title, List<UUID> sceneIds, String status, String url, String error,
+                       Double seconds, Instant createdAt) {
     }
 
     /** {@code videoEnabled}: o servidor tem o gerador de vídeo ligado. */
-    public record Script(List<Episode> episodes, boolean videoEnabled, int sceneSeconds) {
+    public record Script(List<Episode> episodes, List<Film> films, List<Moment> moments, boolean videoEnabled,
+                         int sceneSeconds) {
     }
+
+    /** O máximo de cenas num filme (um minuto com cenas de 5 segundos). */
+    public static final int MAX_FILM_SCENES = 12;
+    /** Montagem sem resposta depois disso (a API reiniciou no meio) aparece como falha. */
+    static final java.time.Duration FILM_GIVE_UP = java.time.Duration.ofMinutes(10);
 
     @Transactional(readOnly = true)
     public Script script(UUID ownerId, UUID bookId) {
         novelas.get(ownerId, bookId);
         UUID novelaId = novelaId(bookId);
         return new Script(novelaId == null ? List.of() : episodes(novelaId, universeOf(ownerId, bookId)),
+                novelaId == null ? List.of() : films(novelaId), novelaId == null ? List.of() : moments(novelaId),
                 !"off".equals(video.provider()), video.seconds());
     }
 
     /**
      * Escreve (ou reescreve) o roteiro com a IA. Precisa do estilo e de pelo menos um personagem com a folha aprovada:
-     * só o elenco aprovado entra em cena. Reescrever apaga o roteiro anterior (quadros e vídeos ficam na galeria).
+     * só o elenco aprovado entra em cena. Do livro inteiro, reescrever apaga o roteiro anterior; de um capítulo, troca
+     * só os episódios daquele capítulo e mantém o resto, na ordem do livro (quadros e vídeos ficam na galeria).
+     *
+     * @param chapterId null = o livro inteiro
      */
-    public Script writeScript(UUID ownerId, UUID bookId, int episodes) {
+    public Script writeScript(UUID ownerId, UUID bookId, int episodes, UUID chapterId) {
         NovelaService.Novela novela = novelas.get(ownerId, bookId);
+        List<NovelaScripts.CastMember> cast = scriptCast(ownerId, bookId, novela);
+        List<NovelaScripts.Episode> written = scripts.write(ownerId, bookId, novela.style(), cast, episodes, chapterId);
+        Chapter chapter = chapterId == null ? null : chapter(ownerId, bookId, chapterId);
+        UUID novelaId = novelaId(bookId);
+        tx.executeWithoutResult(status -> {
+            if (chapter == null) {
+                jdbc.sql("delete from novela.episodes where novela_id = :novela").param("novela", novelaId).update();
+            } else {
+                jdbc.sql("delete from novela.episodes where novela_id = :novela and chapter_id = :chapter")
+                        .param("novela", novelaId).param("chapter", chapter.id()).update();
+            }
+            insertEpisodes(novelaId, written, written.stream().map(e -> new Source(chapter, null, null)).toList());
+        });
+        log.info("Roteiro da novela do livro {}{}: {} episódios", bookId, chapter == null ? "" : " (um capítulo)",
+                written.size());
+        return script(ownerId, bookId);
+    }
+
+    /**
+     * Um episódio por momento escolhido (na ordem dos momentos no livro). Escrever de novo um momento troca só o
+     * episódio dele; os outros ficam.
+     */
+    public Script writeFromMoments(UUID ownerId, UUID bookId, List<UUID> momentIds) {
+        NovelaService.Novela novela = novelas.get(ownerId, bookId);
+        List<NovelaScripts.CastMember> cast = scriptCast(ownerId, bookId, novela);
+        UUID novelaId = novelaId(bookId);
+        List<UUID> ids = momentIds == null ? List.of() : momentIds.stream().distinct().toList();
+        if (novelaId == null || ids.isEmpty() || ids.size() > NovelaScripts.MAX_EPISODES) {
+            throw ApiException.unprocessable("novela_script_invalid",
+                    "Escolha de 1 a %d momentos.".formatted(NovelaScripts.MAX_EPISODES));
+        }
+        List<Moment> chosen = moments(novelaId).stream().filter(m -> ids.contains(m.id())).toList();
+        if (chosen.size() != ids.size()) {
+            throw ApiException.unprocessable("novela_moment_not_found",
+                    "Um dos momentos escolhidos não existe mais. Separe os momentos de novo.");
+        }
+        List<NovelaScripts.Moment> input = chosen.stream().map(m -> new NovelaScripts.Moment(m.chapterId(),
+                m.chapterPosition() == null ? 0 : m.chapterPosition(), m.chapterTitle(), m.title(), m.summary(),
+                m.excerpt(), m.characterIds())).toList();
+        List<NovelaScripts.Episode> written = scripts.writeFromMoments(ownerId, bookId, novela.style(), cast, input);
+        List<Source> sources = new ArrayList<>();
+        for (int i = 0; i < written.size(); i++) {
+            Moment m = chosen.get(i);
+            Chapter chapter = m.chapterId() == null ? null
+                    : new Chapter(m.chapterId(), m.chapterPosition() == null ? 0 : m.chapterPosition(), m.chapterTitle());
+            sources.add(new Source(chapter, m.id(), m.position()));
+        }
+        tx.executeWithoutResult(status -> {
+            jdbc.sql("delete from novela.episodes where novela_id = :novela and moment_id = any(:ids)")
+                    .param("novela", novelaId).param("ids", ids.toArray(new UUID[0])).update();
+            insertEpisodes(novelaId, written, sources);
+        });
+        log.info("Roteiro da novela do livro {} a partir de {} momentos", bookId, written.size());
+        return script(ownerId, bookId);
+    }
+
+    /** O elenco aprovado (com a idade aparente), exigindo o estilo e pelo menos um aprovado. */
+    private List<NovelaScripts.CastMember> scriptCast(UUID ownerId, UUID bookId, NovelaService.Novela novela) {
         if (novela.style() == null) {
             throw ApiException.unprocessable("novela_style_required", "Escolha primeiro o estilo da novela.");
         }
@@ -99,27 +182,45 @@ public class NovelaStudio {
                     "Aprove a folha de referência de pelo menos um personagem antes do roteiro.");
         }
         Map<UUID, String> ages = ages(bookId, ownerId);
-        List<NovelaScripts.CastMember> cast = approved.stream()
+        return approved.stream()
                 .map(m -> new NovelaScripts.CastMember(m.characterId(), m.name(), ages.get(m.characterId()))).toList();
-        List<NovelaScripts.Episode> written = scripts.write(ownerId, bookId, novela.style(), cast, episodes);
-        UUID novelaId = novelaId(bookId);
-        tx.executeWithoutResult(status -> saveScript(novelaId, written));
-        log.info("Roteiro da novela do livro {}: {} episódios", bookId, written.size());
-        return script(ownerId, bookId);
     }
 
-    private void saveScript(UUID novelaId, List<NovelaScripts.Episode> written) {
+    record Chapter(UUID id, int position, String title) {
+    }
+
+    /** De onde o episódio veio: o capítulo (null = livro inteiro) e o momento (null = sem momento). */
+    record Source(Chapter chapter, UUID momentId, Integer momentPosition) {
+    }
+
+    private Chapter chapter(UUID ownerId, UUID bookId, UUID chapterId) {
+        return manuscripts.bookText(ownerId, bookId).chapters().stream().filter(c -> c.chapterId().equals(chapterId))
+                .findFirst().map(c -> new Chapter(c.chapterId(), c.position(), c.title()))
+                .orElseThrow(() -> ApiException.notFound("chapter_not_found", "Capítulo não encontrado."));
+    }
+
+    private void insertEpisodes(UUID novelaId, List<NovelaScripts.Episode> written, List<Source> sources) {
         Timestamp now = now();
-        jdbc.sql("delete from novela.episodes where novela_id = :novela").param("novela", novelaId).update();
-        int number = 1;
-        for (NovelaScripts.Episode episode : written) {
+        // Números provisórios, longe dos que existem; no fim todos são renumerados na ordem do livro
+        int number = 100_001;
+        for (int i = 0; i < written.size(); i++) {
+            NovelaScripts.Episode episode = written.get(i);
+            Source source = sources.get(i);
+            Chapter chapter = source.chapter();
             UUID episodeId = UUID.randomUUID();
             jdbc.sql("""
-                            insert into novela.episodes (id, novela_id, number, title, synopsis, created_at, updated_at)
-                            values (:id, :novela, :number, :title, :synopsis, :now, :now)
+                            insert into novela.episodes (id, novela_id, number, title, synopsis, chapter_id,
+                                                         chapter_position, chapter_title, moment_id, moment_position,
+                                                         created_at, updated_at)
+                            values (:id, :novela, :number, :title, :synopsis, :chapter, :position, :chapterTitle,
+                                    :moment, :momentPosition, :now, :now)
                             """)
                     .param("id", episodeId).param("novela", novelaId).param("number", number++)
-                    .param("title", episode.title().isBlank() ? "Episódio " + (number - 1) : episode.title())
+                    .param("chapter", chapter == null ? null : chapter.id())
+                    .param("position", chapter == null ? null : chapter.position())
+                    .param("chapterTitle", chapter == null ? null : chapter.title())
+                    .param("moment", source.momentId()).param("momentPosition", source.momentPosition())
+                    .param("title", episode.title().isBlank() ? "Episódio" : episode.title())
                     .param("synopsis", episode.synopsis()).param("now", now).update();
             int position = 1;
             for (NovelaScripts.Scene scene : episode.scenes()) {
@@ -133,6 +234,90 @@ public class NovelaStudio {
                         .param("characters", scene.characterIds().toArray(new UUID[0])).param("now", now).update();
             }
         }
+        renumber(novelaId);
+    }
+
+    /**
+     * 1, 2, 3… na ordem do livro: o roteiro do livro inteiro primeiro, depois os capítulos pela posição e, dentro do
+     * capítulo, pela ordem dos momentos.
+     */
+    private void renumber(UUID novelaId) {
+        jdbc.sql("update novela.episodes set number = -number where novela_id = :novela").param("novela", novelaId)
+                .update();
+        jdbc.sql("""
+                        update novela.episodes e set number = r.n
+                          from (select id, row_number() over (order by chapter_position nulls first,
+                                                                       moment_position nulls first, number desc) as n
+                                  from novela.episodes where novela_id = :novela) r
+                         where e.id = r.id
+                        """)
+                .param("novela", novelaId).update();
+    }
+
+    // ===== momentos =====
+
+    /**
+     * Um momento do livro que a IA separou; {@code used}: já tem episódio escrito a partir dele.
+     */
+    public record Moment(UUID id, UUID chapterId, Integer chapterPosition, String chapterTitle, int position,
+                         String title, String summary, String excerpt, List<UUID> characterIds, boolean used) {
+    }
+
+    /**
+     * A IA separa os momentos do livro (ou do capítulo) que rendem cena. Separar de novo troca os momentos daquele
+     * capítulo (ou todos, no livro inteiro); episódios já escritos ficam. Gasta um uso de IA.
+     */
+    public Script findMoments(UUID ownerId, UUID bookId, UUID chapterId) {
+        NovelaService.Novela novela = novelas.get(ownerId, bookId);
+        Map<UUID, String> ages = ages(bookId, ownerId);
+        List<NovelaScripts.CastMember> cast = novela.cast().stream()
+                .map(m -> new NovelaScripts.CastMember(m.characterId(), m.name(), ages.get(m.characterId()))).toList();
+        List<NovelaScripts.Moment> found = scripts.moments(ownerId, bookId, cast, chapterId);
+        UUID novelaId = novelaId(bookId);
+        if (novelaId == null) {
+            throw ApiException.unprocessable("novela_style_required", "Escolha primeiro o estilo da novela.");
+        }
+        tx.executeWithoutResult(status -> {
+            if (chapterId == null) {
+                jdbc.sql("delete from novela.moments where novela_id = :novela").param("novela", novelaId).update();
+            } else {
+                jdbc.sql("delete from novela.moments where novela_id = :novela and chapter_id = :chapter")
+                        .param("novela", novelaId).param("chapter", chapterId).update();
+            }
+            int position = 1;
+            for (NovelaScripts.Moment m : found) {
+                jdbc.sql("""
+                                insert into novela.moments (id, novela_id, chapter_id, chapter_position, chapter_title,
+                                                            position, title, summary, excerpt, character_ids, created_at)
+                                values (:id, :novela, :chapter, :chapterPosition, :chapterTitle, :position, :title,
+                                        :summary, :excerpt, :characters, :now)
+                                """)
+                        .param("id", UUID.randomUUID()).param("novela", novelaId).param("chapter", m.chapterId())
+                        .param("chapterPosition", m.chapterPosition()).param("chapterTitle", m.chapterTitle())
+                        .param("position", position++).param("title", m.title()).param("summary", m.summary())
+                        .param("excerpt", m.excerpt()).param("characters", m.characterIds().toArray(new UUID[0]))
+                        .param("now", now()).update();
+            }
+        });
+        log.info("Momentos da novela do livro {}{}: {}", bookId, chapterId == null ? "" : " (um capítulo)", found.size());
+        return script(ownerId, bookId);
+    }
+
+    private List<Moment> moments(UUID novelaId) {
+        return jdbc.sql("""
+                        select m.id, m.chapter_id, m.chapter_position, m.chapter_title, m.position, m.title, m.summary,
+                               m.excerpt, m.character_ids,
+                               exists(select 1 from novela.episodes e where e.moment_id = m.id) as used
+                          from novela.moments m
+                         where m.novela_id = :novela
+                         order by m.chapter_position nulls first, m.position
+                        """)
+                .param("novela", novelaId)
+                .query((rs, i) -> new Moment(rs.getObject("id", UUID.class), rs.getObject("chapter_id", UUID.class),
+                        (Integer) rs.getObject("chapter_position"), rs.getString("chapter_title"), rs.getInt("position"),
+                        rs.getString("title"), rs.getString("summary"), rs.getString("excerpt"),
+                        uuids(rs.getArray("character_ids")), rs.getBoolean("used")))
+                .list();
     }
 
     /** O autor reescreve a cena. Mudar a descrição ou quem aparece desaprova o quadro (ele não mostra mais a cena). */
@@ -163,10 +348,23 @@ public class NovelaStudio {
         return scene(ownerId, bookId, sceneId);
     }
 
-    /** O quadro da cena (conta como ilustração). Gerar de novo volta a esperar a aprovação. */
-    public Scene frame(UUID ownerId, UUID bookId, UUID sceneId) {
+    /**
+     * O quadro da cena (conta como ilustração). Gerar de novo volta a esperar a aprovação.
+     *
+     * @param reference {@code sheets} ou {@code portraits}; null = a escolha guardada da cena
+     * @param change    o que mudar no quadro atual (ajusta em vez de gerar do zero); vazio = do zero
+     */
+    public Scene frame(UUID ownerId, UUID bookId, UUID sceneId, String reference, String change) {
         NovelaService.Novela novela = novelas.get(ownerId, bookId);
         Scene scene = scene(ownerId, bookId, sceneId);
+        if (reference != null && !Storyboards.REFERENCES.contains(reference)) {
+            throw ApiException.unprocessable("novela_frame_reference_invalid", "Escolha folha ou retrato.");
+        }
+        String chosen = reference == null ? scene.frameReference() : reference;
+        String what = change == null ? "" : change.strip();
+        if (!what.isEmpty() && scene.frameImageId() == null) {
+            throw ApiException.unprocessable("novela_frame_missing", "Gere o quadro antes de pedir uma mudança nele.");
+        }
         Map<UUID, NovelaService.CastMember> cast = new LinkedHashMap<>();
         novela.cast().forEach(m -> cast.put(m.characterId(), m));
         List<UUID> sheets = scene.characterIds().stream().map(cast::get)
@@ -174,9 +372,14 @@ public class NovelaStudio {
                 .map(NovelaService.CastMember::sheetImageId).toList();
         UUID universeId = universeOf(ownerId, bookId);
         Storyboards.Frame frame = storyboards.frame(ownerId, universeId, scene.characterIds(), sheets,
-                scene.description(), novela.style());
-        jdbc.sql("update novela.scenes set frame_image_id = :image, frame_approved_at = null, updated_at = :now where id = :id")
-                .param("image", frame.imageId()).param("now", now()).param("id", sceneId).update();
+                scene.description(), novela.style(), chosen, what.isEmpty() ? null : scene.frameImageId(), what);
+        jdbc.sql("""
+                        update novela.scenes set frame_image_id = :image, frame_approved_at = null,
+                               frame_reference = :reference, updated_at = :now
+                         where id = :id
+                        """)
+                .param("image", frame.imageId()).param("reference", chosen).param("now", now()).param("id", sceneId)
+                .update();
         return scene(ownerId, bookId, sceneId);
     }
 
@@ -226,31 +429,158 @@ public class NovelaStudio {
                 + "cinematic lighting, no text on screen.";
     }
 
+    // ===== filmes =====
+
+    /**
+     * Monta um filme com as cenas prontas escolhidas, na ordem dada (de qualquer episódio). A montagem roda em segundo
+     * plano no ffmpeg isolado (não gasta com o fornecedor de vídeo); consulte o roteiro até ficar pronto.
+     *
+     * @param title vazio = "Filme" com a data
+     */
+    public Film createFilm(UUID ownerId, UUID bookId, String title, List<UUID> sceneIds) {
+        novelas.get(ownerId, bookId);
+        UUID novelaId = novelaId(bookId);
+        List<UUID> ids = sceneIds == null ? List.of() : sceneIds.stream().distinct().toList();
+        if (novelaId == null || ids.isEmpty() || ids.size() > MAX_FILM_SCENES) {
+            throw ApiException.unprocessable("film_scenes_invalid",
+                    "Escolha de 1 a %d cenas com o vídeo pronto.".formatted(MAX_FILM_SCENES));
+        }
+        Map<UUID, Object[]> ready = new LinkedHashMap<>();
+        jdbc.sql("""
+                        select s.id, s.video_url, s.narration, s.video_seconds
+                          from novela.scenes s join novela.episodes e on e.id = s.episode_id
+                         where e.novela_id = :novela and s.id = any(:ids) and s.video_status = 'ready'
+                           and s.video_url is not null
+                        """)
+                .param("novela", novelaId).param("ids", ids.toArray(new UUID[0]))
+                .query((rs, i) -> new Object[]{rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
+                        rs.getObject(4) == null ? video.seconds() : rs.getInt(4)})
+                .list().forEach(row -> ready.put((UUID) row[0], row));
+        if (ready.size() != ids.size()) {
+            throw ApiException.unprocessable("film_scenes_invalid",
+                    "Só entram no filme cenas desta novela com o vídeo pronto.");
+        }
+        Boolean busy = jdbc.sql("""
+                        select exists(select 1 from novela.films where novela_id = :novela and status = 'rendering'
+                                         and updated_at > :limit)
+                        """)
+                .param("novela", novelaId).param("limit", Timestamp.from(Instant.now(clock).minus(FILM_GIVE_UP)))
+                .query(Boolean.class).single();
+        if (Boolean.TRUE.equals(busy)) {
+            throw ApiException.conflict("film_running", "Já tem um filme sendo montado. Espere ele ficar pronto.", Map.of());
+        }
+        List<VideoStorage.FilmScene> scenes = ids.stream()
+                .map(id -> new VideoStorage.FilmScene((String) ready.get(id)[1], (String) ready.get(id)[2])).toList();
+        double seconds = ids.stream().mapToDouble(id -> ((Number) ready.get(id)[3]).doubleValue()).sum();
+        String name = title == null || title.isBlank() ? "Filme de " + java.time.format.DateTimeFormatter
+                .ofPattern("dd/MM HH:mm").withZone(java.time.ZoneId.of("America/Sao_Paulo")).format(Instant.now(clock))
+                : title.strip();
+        if (name.length() > 80) {
+            name = name.substring(0, 80);
+        }
+        UUID filmId = UUID.randomUUID();
+        jdbc.sql("""
+                        insert into novela.films (id, novela_id, title, scene_ids, status, seconds, created_at, updated_at)
+                        values (:id, :novela, :title, :scenes, 'rendering', :seconds, :now, :now)
+                        """)
+                .param("id", filmId).param("novela", novelaId).param("title", name)
+                .param("scenes", ids.toArray(new UUID[0])).param("seconds", seconds).param("now", now()).update();
+        Thread.ofVirtual().name("film-" + filmId).start(() -> render(ownerId, filmId, scenes));
+        log.info("Filme {} pedido: {} cenas, {} s", filmId, ids.size(), seconds);
+        return film(novelaId, filmId);
+    }
+
+    private void render(UUID ownerId, UUID filmId, List<VideoStorage.FilmScene> scenes) {
+        String url = null;
+        String error = null;
+        try {
+            url = videos.film(ownerId, scenes);
+        } catch (ApiException e) {
+            error = e.getMessage();
+        } catch (RuntimeException e) {
+            log.error("Filme {}: a montagem falhou", filmId, e);
+            error = "Não deu para montar o filme agora. Tente de novo.";
+        }
+        jdbc.sql("""
+                        update novela.films set status = :status, url = :url, error = :error, updated_at = :now
+                         where id = :id
+                        """)
+                .param("status", url == null ? "failed" : "ready").param("url", url).param("error", error)
+                .param("now", now()).param("id", filmId).update();
+        log.info("Filme {}: {}", filmId, url == null ? "falhou" : "pronto");
+    }
+
+    /** Apaga o filme (e o arquivo). As cenas continuam. */
+    @Transactional
+    public void deleteFilm(UUID ownerId, UUID bookId, UUID filmId) {
+        novelas.get(ownerId, bookId);
+        UUID novelaId = novelaId(bookId);
+        Film film = novelaId == null ? null : film(novelaId, filmId);
+        if (film == null) {
+            throw ApiException.notFound("film_not_found", "Filme não encontrado.");
+        }
+        jdbc.sql("delete from novela.films where id = :id").param("id", filmId).update();
+        if (film.url() != null) {
+            videos.delete(film.url());
+        }
+    }
+
+    private static final String FILM_SELECT = """
+            select id, title, scene_ids, status, url, error, seconds, created_at, updated_at from novela.films""";
+
+    private List<Film> films(UUID novelaId) {
+        return jdbc.sql(FILM_SELECT + " where novela_id = :novela order by created_at desc limit 30")
+                .param("novela", novelaId).query((rs, i) -> filmOf(rs)).list();
+    }
+
+    private Film film(UUID novelaId, UUID filmId) {
+        return jdbc.sql(FILM_SELECT + " where novela_id = :novela and id = :id")
+                .param("novela", novelaId).param("id", filmId).query((rs, i) -> filmOf(rs)).optional().orElse(null);
+    }
+
+    private Film filmOf(ResultSet rs) throws SQLException {
+        String status = rs.getString("status");
+        String error = rs.getString("error");
+        // Montagem que ficou sem resposta (a API reiniciou no meio): falhou
+        if ("rendering".equals(status)
+                && rs.getTimestamp("updated_at").toInstant().plus(FILM_GIVE_UP).isBefore(Instant.now(clock))) {
+            status = "failed";
+            error = "A montagem foi interrompida. Tente de novo.";
+        }
+        java.math.BigDecimal seconds = rs.getBigDecimal("seconds");
+        return new Film(rs.getObject("id", UUID.class), rs.getString("title"), uuids(rs.getArray("scene_ids")), status,
+                rs.getString("url"), error, seconds == null ? null : seconds.doubleValue(),
+                rs.getTimestamp("created_at").toInstant());
+    }
+
     // ===== leitura =====
 
     private List<Episode> episodes(UUID novelaId, UUID universeId) {
         Map<UUID, String> sheetUrls = new LinkedHashMap<>();
         List<Episode> episodes = new ArrayList<>();
         List<Object[]> rows = jdbc.sql("""
-                        select id, number, title, synopsis, approved_at from novela.episodes
+                        select id, number, title, synopsis, approved_at, chapter_id, chapter_title
+                          from novela.episodes
                          where novela_id = :novela order by number
                         """)
                 .param("novela", novelaId)
                 .query((rs, i) -> new Object[]{rs.getObject("id", UUID.class), rs.getInt("number"),
-                        rs.getString("title"), rs.getString("synopsis"), rs.getTimestamp("approved_at")})
+                        rs.getString("title"), rs.getString("synopsis"), rs.getTimestamp("approved_at"),
+                        rs.getObject("chapter_id", UUID.class), rs.getString("chapter_title")})
                 .list();
         for (Object[] row : rows) {
             UUID id = (UUID) row[0];
             List<Scene> scenes = jdbc.sql(SCENE_SELECT + " where s.episode_id = :episode order by s.position")
                     .param("episode", id).query((rs, i) -> sceneOf(rs, universeId, sheetUrls)).list();
-            episodes.add(new Episode(id, (int) row[1], (String) row[2], (String) row[3], row[4] != null, scenes));
+            episodes.add(new Episode(id, (int) row[1], (String) row[2], (String) row[3], row[4] != null,
+                    (UUID) row[5], (String) row[6], scenes));
         }
         return episodes;
     }
 
     private static final String SCENE_SELECT = """
             select s.id, s.position, s.description, s.narration, s.character_ids, s.frame_image_id, s.frame_approved_at,
-                   s.video_status, s.video_url, s.video_error
+                   s.video_status, s.video_url, s.video_error, s.frame_reference
               from novela.scenes s""";
 
     private Scene sceneOf(ResultSet rs, UUID universeId, Map<UUID, String> cache) throws SQLException {
@@ -260,7 +590,8 @@ public class NovelaStudio {
         return new Scene(rs.getObject("id", UUID.class), rs.getInt("position"), rs.getString("description"),
                 rs.getString("narration"), uuids(rs.getArray("character_ids")), frameUrl == null ? null : frame,
                 frameUrl, frameUrl != null && rs.getTimestamp("frame_approved_at") != null,
-                rs.getString("video_status"), rs.getString("video_url"), rs.getString("video_error"));
+                rs.getString("video_status"), rs.getString("video_url"), rs.getString("video_error"),
+                rs.getString("frame_reference"));
     }
 
     private static List<UUID> uuids(Array array) throws SQLException {
