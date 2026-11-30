@@ -69,6 +69,24 @@ public interface IdeaModel {
     record CharacterList(List<FoundCharacter> characters) {
     }
 
+    /** O roteiro da novela em vídeo (saída estruturada). Falha → {@code ApiException} 503. */
+    List<ScriptEpisode> script(Prompt prompt);
+
+    /** Um episódio: título curto, sinopse em uma frase e as cenas de 5 segundos, na ordem. */
+    record ScriptEpisode(String title, String synopsis, List<ScriptScene> scenes) {
+    }
+
+    /**
+     * @param description o que a câmera mostra, um momento só
+     * @param narration   a fala ou narração da cena (vira legenda)
+     * @param characters  os nomes do elenco que aparecem
+     */
+    record ScriptScene(String description, String narration, List<String> characters) {
+    }
+
+    record Script(List<ScriptEpisode> episodes) {
+    }
+
     /**
      * Instrução fixa ({@code system}), o pedido com os dados do autor ({@code user}) e a temperatura para o
      * modelo local (baixa na revisão, para não inventar; o Claude usa a dele).

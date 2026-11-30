@@ -23,7 +23,7 @@ class CharacterSheetService implements CharacterSheets {
         }
         var request = new IllustrationService.Request(IllustrationService.SHEET, universeId, characterId, null, null,
                 null, null, null, style, true, "vibrant", "rich", "white", null, false, null,
-                null, null, null, null, null);
+                null, null, null, null, null, null);
         IllustrationService.Result result = illustrations.generate(ownerId, request);
         return new Sheet(result.imageId(), result.url());
     }

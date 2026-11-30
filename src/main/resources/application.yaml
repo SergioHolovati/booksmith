@@ -193,6 +193,12 @@ booksmith:
   # Novela em vídeo: ids de conta separados por vírgula (vazio = todas). Sem a variável, vale a lista das ilustrações.
   novela:
     only-users: ${NOVELA_ONLY_USERS:${ILLUSTRATIONS_ONLY_USERS:}}
+    # Vídeo das cenas: fal (Kling, Seedance, Veo pela mesma API), fake (teste, sem custo) ou off. Sem FAL_KEY, off.
+    video:
+      provider: ${NOVELA_VIDEO_PROVIDER:fal}
+      api-key: ${FAL_KEY:}
+      model: ${FAL_VIDEO_MODEL:fal-ai/kling-video/v2.1/standard/image-to-video}
+      seconds: ${NOVELA_SCENE_SECONDS:5}
   mail:
     enabled: ${MAIL_ENABLED:true}
     resend-api-key: ${RESEND_API_KEY:}
@@ -262,6 +268,9 @@ booksmith:
   # Em desenvolvimento e nos testes, imagem de teste sem custo (para usar o FLUX de verdade: ILLUSTRATIONS_PROVIDER=flux)
   illustrations:
     provider: ${ILLUSTRATIONS_PROVIDER:fake}
+  novela:
+    video:
+      provider: ${NOVELA_VIDEO_PROVIDER:fake}
   media:
     bucket: ${MEDIA_BUCKET:booksmith}
     region: ${AWS_REGION:us-east-1}

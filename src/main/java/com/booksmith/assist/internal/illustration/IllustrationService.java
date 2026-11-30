@@ -42,6 +42,8 @@ public class IllustrationService {
     static final String COVER = "cover";
     /** Folha de referência do personagem (novela em vídeo). */
     static final String SHEET = "sheet";
+    /** Quadro do storyboard da novela: a cena em pé (9:16), com as folhas aprovadas como referência. */
+    static final String FRAME = "frame";
     /** Campos do corpo: na folha de referência, só as opções da lista (o texto livre fica de fora). */
     static final Duration WINDOW = Duration.ofDays(7);
     static final Duration QUEUE_WAIT = Duration.ofMinutes(2);
@@ -89,7 +91,8 @@ public class IllustrationService {
     public record Request(String kind, UUID universeId, UUID characterId, List<UUID> characterIds, String scene,
                           String format, String framing, String expression, String art, Boolean color, String palette,
                           String detail, String background, String extra, Boolean setAsPortrait, UUID placeId,
-                          String timeOfDay, String mood, String shot, UUID bookId, String subject) {
+                          String timeOfDay, String mood, String shot, UUID bookId, String subject,
+                          List<UUID> referenceImageIds) {
     }
 
     /** {@code nextAt}: quando volta a haver vaga, se o limite acabou. */
@@ -153,6 +156,7 @@ public class IllustrationService {
             case SCENE -> scenePlan(request, universeId, style, characters);
             case COVER -> coverPlan(request, book, style, characters);
             case SHEET -> sheetPlan(request, universeId, style, characters);
+            case FRAME -> framePlan(request, universeId, style, characters);
             default -> throw ApiException.unprocessable("illustration_invalid", "Escolha retrato, cena ou capa.");
         };
         // O formulário é conferido antes da cota: um pedido inválido diz o que está errado, não "limite da semana"
@@ -213,6 +217,27 @@ public class IllustrationService {
         int[] size = IllustrationPrompt.SHEET_SIZE;
         return new Plan(SHEET, prompt, size[0], size[1], references, List.of(character.id()),
                 "Folha de referência de " + character.name() + " (IA)", null, isMinor(character));
+    }
+
+    /**
+     * O quadro de uma cena da novela: em pé, como um fotograma, com as folhas de referência aprovadas (no lugar dos
+     * retratos) para o rosto e a roupa saírem iguais em todas as cenas.
+     */
+    private Plan framePlan(Request request, UUID universeId, IllustrationPrompt.Style style,
+                           Map<UUID, KnownEntity> characters) {
+        Cast cast = cast(request.characterIds(), universeId, characters);
+        List<String> references = new ArrayList<>();
+        for (UUID imageId : request.referenceImageIds() == null ? List.<UUID>of() : request.referenceImageIds()) {
+            universes.imageReference(universeId, imageId).ifPresent(references::add);
+        }
+        if (references.isEmpty()) {
+            references = cast.references();
+        }
+        String prompt = IllustrationPrompt.scene(style, request.scene(), null, cast.people(), null, null, null,
+                "vertical cinematic film still, characters exactly as in the reference sheets");
+        int[] size = IllustrationPrompt.FRAME_SIZE;
+        return new Plan(FRAME, prompt, size[0], size[1], references, cast.ids(), "Quadro da novela (IA)", null,
+                cast.minors());
     }
 
     private Plan scenePlan(Request request, UUID universeId, IllustrationPrompt.Style style,

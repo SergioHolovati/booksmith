@@ -90,6 +90,8 @@ final class IllustrationPrompt {
     static final int[] PORTRAIT_SIZE = {896, 1152};
     /** Folha de referência: horizontal, ~1 MP (o preço do gerador sobe por megapixel). */
     static final int[] SHEET_SIZE = {1344, 768};
+    /** Quadro da novela: em pé, perto de 9:16 (o vídeo sai vertical a partir dele). */
+    static final int[] FRAME_SIZE = {768, 1344};
     /** Capa 1:1,6 (1600 × 2560 do editor), abaixo de 1 MP. */
     static final int[] COVER_SIZE = {800, 1280};
 
