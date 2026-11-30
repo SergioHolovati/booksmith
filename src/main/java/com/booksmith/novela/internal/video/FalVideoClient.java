@@ -73,7 +73,7 @@ class FalVideoClient implements VideoModel {
                     .body(body).retrieve().body(JsonNode.class);
         } catch (HttpClientErrorException e) {
             log.warn("fal.ai recusou o pedido de vídeo: {} {}", e.getStatusCode(), e.getResponseBodyAsString());
-            throw e.getStatusCode().value() == 422 ? moderated() : failed().causedBy(e);
+            throw (e.getStatusCode().value() == 422 ? moderated() : failed()).causedBy(e);
         } catch (RestClientException e) {
             log.warn("fal.ai falhou ao receber o pedido de vídeo: {}", e.getMessage());
             throw failed().causedBy(e);
