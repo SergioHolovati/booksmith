@@ -397,8 +397,19 @@ public class NovelaStudio {
 
     /** Manda o quadro aprovado para virar vídeo; o {@link VideoJobs} acompanha até ficar pronto. */
     public Scene requestVideo(UUID ownerId, UUID bookId, UUID sceneId) {
+        return requestVideo(ownerId, bookId, sceneId, null);
+    }
+
+    /**
+     * @param change ao refazer: o que mudar no movimento (até 300 caracteres); vai no pedido ao gerador de vídeo
+     */
+    public Scene requestVideo(UUID ownerId, UUID bookId, UUID sceneId, String change) {
         novelas.get(ownerId, bookId);
         Scene scene = scene(ownerId, bookId, sceneId);
+        String what = change == null ? "" : change.strip();
+        if (what.length() > 300) {
+            throw ApiException.unprocessable("novela_video_change_invalid", "Diga o que mudar em até 300 caracteres.");
+        }
         if (!scene.frameApproved()) {
             throw ApiException.unprocessable("novela_frame_not_approved",
                     "Aprove o quadro da cena antes do vídeo: é dele que o vídeo sai.");
@@ -410,7 +421,7 @@ public class NovelaStudio {
         String image = universes.imageReference(universeId, scene.frameImageId())
                 .map(ref -> ref.startsWith("https://") ? ref : "data:image/jpeg;base64," + ref)
                 .orElseThrow(() -> ApiException.unprocessable("novela_frame_missing", "O quadro não está mais na galeria."));
-        VideoModel.Job job = video.submit(motionPrompt(scene), image);
+        VideoModel.Job job = video.submit(motionPrompt(scene, what), image);
         jdbc.sql("""
                         update novela.scenes set video_status = 'queued', video_status_url = :status,
                                video_response_url = :response, video_error = null, video_requested_at = :now,
@@ -424,9 +435,10 @@ public class NovelaStudio {
     }
 
     /** O movimento da cena: a descrição do autor e um pedido de câmera calma, sem texto na tela. */
-    static String motionPrompt(Scene scene) {
-        return scene.description() + " Smooth natural motion, subtle camera movement, consistent characters, "
+    static String motionPrompt(Scene scene, String change) {
+        String base = scene.description() + " Smooth natural motion, subtle camera movement, consistent characters, "
                 + "cinematic lighting, no text on screen.";
+        return change == null || change.isBlank() ? base : base + " Important change from the previous attempt: " + change;
     }
 
     // ===== filmes =====

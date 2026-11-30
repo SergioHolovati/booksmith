@@ -31,8 +31,8 @@ class StoryboardService implements Storyboards {
         boolean edit = editImageId != null && !what.isEmpty();
         var request = new IllustrationService.Request(IllustrationService.FRAME, universeId, null, characterIds,
                 description, "portraits".equals(reference) ? "portraits" : "sheets", null, null, style, true,
-                "vibrant", "rich", "scene", edit ? what : null, false, null, null, null, null, null, null,
-                sheetImageIds, edit ? editImageId : null);
+                "vibrant", "rich", "scene", null, false, null, null, null, null, null, null,
+                sheetImageIds, edit ? editImageId : null, edit ? what : null);
         IllustrationService.Result result = illustrations.generate(ownerId, request);
         return new Frame(result.imageId(), result.url());
     }

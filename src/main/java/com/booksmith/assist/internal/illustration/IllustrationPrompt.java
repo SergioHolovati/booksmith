@@ -198,6 +198,16 @@ final class IllustrationPrompt {
         return join(parts);
     }
 
+    /**
+     * Ajuste de uma imagem já gerada (retrato, cena, capa, folha): a primeira referência é a imagem atual e só muda o
+     * que o autor pediu; o pedido original vem depois, como contexto.
+     */
+    static String adjust(String change, String original) {
+        return "Edit the first reference image. Change only this: " + change + ". Keep everything else exactly the "
+                + "same: composition, pose, framing, faces, clothing, colors, lighting and art style. "
+                + "Original request, for context: " + original;
+    }
+
     /** A arte da capa, sem letras: o título e o autor entram depois, no editor de capa. */
     static String cover(Style style, String title, boolean fanfic, String subject, List<Person> people, String mood,
                         String extra) {

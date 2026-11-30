@@ -19,6 +19,15 @@ public interface CharacterSheets {
      */
     Sheet generate(UUID ownerId, UUID universeId, UUID characterId, String style);
 
+    /**
+     * Ajusta a folha atual: ela vai como referência e só muda o que o autor pediu (o resto fica igual). Sem o que
+     * mudar, gera do zero.
+     *
+     * @param currentImageId a folha atual; pode ser null
+     * @param change         o que mudar (até 300 caracteres)
+     */
+    Sheet generate(UUID ownerId, UUID universeId, UUID characterId, String style, UUID currentImageId, String change);
+
     record Sheet(UUID imageId, String url) {
     }
 }

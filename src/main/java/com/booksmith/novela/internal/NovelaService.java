@@ -112,8 +112,10 @@ public class NovelaService {
      * Gera a folha de referência no estilo da novela (conta na cota de ilustrações) e a deixa esperando a aprovação.
      * A ficha precisa estar completa: sem ela, o personagem muda de cara a cada cena. Sem transação: a geração leva
      * segundos e não deve prender uma conexão do banco; a gravação no fim é um comando só.
+     *
+     * @param change o que mudar na folha atual (ela vai como referência e o resto fica igual); vazio = do zero
      */
-    public CastMember generateSheet(UUID ownerId, UUID bookId, UUID characterId) {
+    public CastMember generateSheet(UUID ownerId, UUID bookId, UUID characterId, String change) {
         Manuscripts.BookBrief book = book(ownerId, bookId);
         UUID novela = novelaId(bookId).orElseThrow(() -> ApiException.unprocessable("novela_style_required",
                 "Escolha primeiro o estilo da novela."));
@@ -125,7 +127,12 @@ public class NovelaService {
         }
         String style = jdbc.sql("select style from novela.novelas where id = :id").param("id", novela)
                 .query(String.class).single();
-        CharacterSheets.Sheet sheet = sheets.generate(ownerId, book.universeId(), characterId, style);
+        UUID current = change == null || change.isBlank() ? null : jdbc.sql("""
+                        select sheet_image_id from novela.cast_members
+                         where novela_id = :novela and character_id = :character
+                        """)
+                .param("novela", novela).param("character", characterId).query(UUID.class).optional().orElse(null);
+        CharacterSheets.Sheet sheet = sheets.generate(ownerId, book.universeId(), characterId, style, current, change);
         jdbc.sql("""
                         insert into novela.cast_members (novela_id, character_id, sheet_image_id, approved_at, updated_at)
                         values (:novela, :character, :sheet, null, :now)

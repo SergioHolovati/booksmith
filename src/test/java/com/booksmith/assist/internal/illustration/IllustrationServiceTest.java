@@ -113,6 +113,38 @@ class IllustrationServiceTest {
     }
 
     @Test
+    void redoingWithWhatToChangeSendsTheCurrentImageFirstAndAsksToChangeOnlyThat() {
+        UUID current = UUID.randomUUID();
+        when(universes.imageReference(UNIVERSE, current)).thenReturn(Optional.of("https://booksmith.com.br/media/atual.jpg"));
+        var p = portrait(false);
+        var request = new IllustrationService.Request(p.kind(), p.universeId(), p.characterId(), p.characterIds(),
+                p.scene(), p.format(), p.framing(), p.expression(), p.art(), p.color(), p.palette(), p.detail(),
+                p.background(), p.extra(), p.setAsPortrait(), p.placeId(), p.timeOfDay(), p.mood(), p.shot(), p.bookId(),
+                p.subject(), p.referenceImageIds(), current, "cabelo preso num rabo de cavalo");
+
+        service.generate(OWNER, request);
+
+        verify(model).generate(argThat(prompt -> prompt.startsWith("Edit the first reference image. Change only this: "
+                        + "cabelo preso num rabo de cavalo.") && prompt.contains("Original request, for context: half-body")),
+                eq(896), eq(1152), eq(List.of("https://booksmith.com.br/media/atual.jpg", "https://booksmith.com.br/media/lia.jpg")),
+                eq(true));
+    }
+
+    @Test
+    void aChangeWithBlockedWordsIsRefusedBeforeGenerating() {
+        var p = portrait(false);
+        var request = new IllustrationService.Request(p.kind(), p.universeId(), p.characterId(), p.characterIds(),
+                p.scene(), p.format(), p.framing(), p.expression(), p.art(), p.color(), p.palette(), p.detail(),
+                p.background(), p.extra(), p.setAsPortrait(), p.placeId(), p.timeOfDay(), p.mood(), p.shot(), p.bookId(),
+                p.subject(), p.referenceImageIds(), UUID.randomUUID(), "sem roupa");
+
+        assertThatThrownBy(() -> service.generate(OWNER, request))
+                .isInstanceOfSatisfying(ApiException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("illustration_change_blocked"));
+        verify(model, never()).generate(anyString(), anyInt(), anyInt(), anyList(), anyBoolean());
+    }
+
+    @Test
     void sceneSendsThePlaceThePortraitsLightMoodShotAndFormat() {
         var result = service.generate(OWNER, scene(List.of(LIA, TOMAS), FAROL, "Lia e Tomás no farol"));
 

@@ -54,9 +54,15 @@ class NovelaController {
     }
 
     /** Gera a folha de referência no estilo da novela (conta na cota semanal de ilustrações). */
+    /** {@code change}: o que mudar na folha atual (vazio = gerar do zero). */
+    record SheetRequest(String change) {
+    }
+
+    /** A folha de referência; o corpo é opcional. */
     @PostMapping(BASE + "/cast/{characterId}/sheet")
-    NovelaService.CastMember sheet(@PathVariable UUID bookId, @PathVariable UUID characterId) {
-        return novelas.generateSheet(currentUser.id(), bookId, characterId);
+    NovelaService.CastMember sheet(@PathVariable UUID bookId, @PathVariable UUID characterId,
+                                   @RequestBody(required = false) SheetRequest request) {
+        return novelas.generateSheet(currentUser.id(), bookId, characterId, request == null ? null : request.change());
     }
 
     record ApproveRequest(@NotNull Boolean approved) {
@@ -148,9 +154,14 @@ class NovelaController {
     }
 
     /** Pede o vídeo da cena a partir do quadro aprovado; fica pronto em alguns minutos (consulte o roteiro). */
+    /** {@code change}: ao refazer, o que mudar no movimento. */
+    record VideoRequest(String change) {
+    }
+
     @PostMapping(BASE + "/scenes/{sceneId}/video")
-    NovelaStudio.Scene video(@PathVariable UUID bookId, @PathVariable UUID sceneId) {
-        return studio.requestVideo(currentUser.id(), bookId, sceneId);
+    NovelaStudio.Scene video(@PathVariable UUID bookId, @PathVariable UUID sceneId,
+                             @RequestBody(required = false) VideoRequest request) {
+        return studio.requestVideo(currentUser.id(), bookId, sceneId, request == null ? null : request.change());
     }
 
     @PutMapping(BASE + "/cast/{characterId}/approval")
