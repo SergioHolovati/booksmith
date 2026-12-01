@@ -28,6 +28,7 @@ class NovelaController {
 
     private final NovelaService novelas;
     private final NovelaStudio studio;
+    private final com.booksmith.novela.internal.VideoKeys keys;
     private final CurrentUser currentUser;
 
     record Access(boolean enabled) {
@@ -37,6 +38,28 @@ class NovelaController {
     @GetMapping("/novela/access")
     Access access() {
         return new Access(novelas.available(currentUser.id()));
+    }
+
+    /** De onde sai o crédito do vídeo: a chave da fal.ai do autor ou o do Booksmith; e o saldo, se der para ler. */
+    @GetMapping("/novela/video-key")
+    com.booksmith.novela.internal.VideoKeys.Status videoKey() {
+        novelas.requireAvailable(currentUser.id());
+        return keys.status(currentUser.id());
+    }
+
+    record VideoKeyRequest(@NotBlank String key) {
+    }
+
+    @PutMapping("/novela/video-key")
+    com.booksmith.novela.internal.VideoKeys.Status saveVideoKey(@RequestBody @Valid VideoKeyRequest request) {
+        novelas.requireAvailable(currentUser.id());
+        return keys.save(currentUser.id(), request.key());
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/novela/video-key")
+    com.booksmith.novela.internal.VideoKeys.Status removeVideoKey() {
+        novelas.requireAvailable(currentUser.id());
+        return keys.remove(currentUser.id());
     }
 
     @GetMapping(BASE)

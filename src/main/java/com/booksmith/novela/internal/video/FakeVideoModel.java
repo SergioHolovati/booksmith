@@ -43,6 +43,12 @@ class FakeVideoModel implements VideoModel {
         return new Job("fake://status", "fake://result");
     }
 
+    /** Sem fornecedor de verdade: qualquer chave no formato serve (para testar o cadastro). */
+    @Override
+    public KeyCheck verifyKey(String apiKey) {
+        return KeyCheck.VALID;
+    }
+
     @Override
     public Check check(Job job) {
         return new Check("ready", BYTES.clone(), null);

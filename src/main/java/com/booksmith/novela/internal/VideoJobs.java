@@ -28,22 +28,30 @@ class VideoJobs {
     private final JdbcClient jdbc;
     private final VideoModel video;
     private final VideoStorage storage;
+    private final VideoKeys keys;
     private final Clock clock;
 
-    VideoJobs(JdbcClient jdbc, VideoModel video, VideoStorage storage, Clock clock) {
+    VideoJobs(JdbcClient jdbc, VideoModel video, VideoStorage storage, VideoKeys keys, Clock clock) {
+        this.keys = keys;
         this.jdbc = jdbc;
         this.video = video;
         this.storage = storage;
         this.clock = clock;
     }
 
-    record Pending(UUID sceneId, UUID ownerId, String statusUrl, String responseUrl, Instant requestedAt) {
+    record Pending(UUID sceneId, UUID ownerId, String statusUrl, String responseUrl, Instant requestedAt,
+                   boolean ownKey) {
+
+        Pending(UUID sceneId, UUID ownerId, String statusUrl, String responseUrl, Instant requestedAt) {
+            this(sceneId, ownerId, statusUrl, responseUrl, requestedAt, false);
+        }
     }
 
     @Scheduled(fixedDelay = 15_000, initialDelay = 20_000)
     void poll() {
         List<Pending> pending = jdbc.sql("""
-                        select s.id, n.owner_id, s.video_status_url, s.video_response_url, s.video_requested_at
+                        select s.id, n.owner_id, s.video_status_url, s.video_response_url, s.video_requested_at,
+                               s.video_own_key
                           from novela.scenes s
                           join novela.episodes e on e.id = s.episode_id
                           join novela.novelas n on n.id = e.novela_id
@@ -52,7 +60,7 @@ class VideoJobs {
                          limit 20
                         """)
                 .query((rs, i) -> new Pending(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
-                        rs.getString(4), rs.getTimestamp(5).toInstant()))
+                        rs.getString(4), rs.getTimestamp(5).toInstant(), rs.getBoolean(6)))
                 .list();
         for (Pending job : pending) {
             try {
@@ -64,7 +72,16 @@ class VideoJobs {
     }
 
     void check(Pending job) {
-        VideoModel.Check result = video.check(new VideoModel.Job(job.statusUrl(), job.responseUrl()));
+        String apiKey = null;
+        if (job.ownKey()) {
+            apiKey = keys.ownKey(job.ownerId()).orElse(null);
+            if (apiKey == null) {
+                finish(job.sceneId(), "failed", null,
+                        "A sua chave da fal.ai foi removida antes de o vídeo ficar pronto. Cadastre de novo e refaça.");
+                return;
+            }
+        }
+        VideoModel.Check result = video.check(new VideoModel.Job(job.statusUrl(), job.responseUrl(), apiKey));
         switch (result.state()) {
             case "ready" -> {
                 String url;

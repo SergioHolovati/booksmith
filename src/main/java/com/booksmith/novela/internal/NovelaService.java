@@ -195,6 +195,13 @@ public class NovelaService {
         return properties.allowed(userId);
     }
 
+    /** @throws ApiException 404 se a novela não está aberta para esta conta */
+    public void requireAvailable(UUID userId) {
+        if (!available(userId)) {
+            throw ApiException.notFound("novela_not_available", "A novela em vídeo ainda não está aberta para a sua conta.");
+        }
+    }
+
     private Manuscripts.BookBrief book(UUID ownerId, UUID bookId) {
         if (!available(ownerId)) {
             throw ApiException.notFound("novela_not_available", "A novela em vídeo ainda não está aberta para a sua conta.");
