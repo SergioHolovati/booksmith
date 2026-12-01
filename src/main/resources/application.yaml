@@ -210,6 +210,8 @@ booksmith:
       min-credit: ${NOVELA_VIDEO_MIN_CREDIT:3}
       # Contas (ids) que geram vídeo com o crédito do Booksmith; as outras cadastram a própria chave da fal.ai
       house-users: ${NOVELA_VIDEO_HOUSE_USERS:${UNLIMITED_USERS:}}
+      # Quanto o modelo cobra por segundo de vídeo (US$), para a aba Custos do backoffice (Seedance 2.5 em 720p)
+      usd-per-second: ${NOVELA_VIDEO_USD_PER_SECOND:0.48}
   mail:
     enabled: ${MAIL_ENABLED:true}
     resend-api-key: ${RESEND_API_KEY:}

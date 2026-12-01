@@ -18,7 +18,7 @@ import java.util.Locale;
 class IdeaModelConfig {
 
     @Bean
-    IdeaModel ideaModel(AiProperties properties) {
+    IdeaModel ideaModel(AiProperties properties, com.booksmith.common.costs.CostLedger ledger) {
         String provider = properties.provider() == null ? "off" : properties.provider().toLowerCase(Locale.ROOT);
         return switch (provider) {
             case "anthropic" -> {
@@ -27,7 +27,7 @@ class IdeaModelConfig {
                     log.warn("IA desligada: booksmith.ai.provider=anthropic, mas ANTHROPIC_API_KEY está vazia");
                     yield new Disabled();
                 }
-                yield new ClaudeIdeas(properties.anthropic());
+                yield new ClaudeIdeas(properties.anthropic(), ledger);
             }
             case "off" -> new Disabled();
             default -> throw new IllegalStateException("booksmith.ai.provider desconhecido: " + provider);

@@ -145,9 +145,11 @@ public class AiUsage {
         }
         T result;
         long started = System.nanoTime();
+        AiCallContext.open(ownerId);
         try {
             result = call.get();
         } finally {
+            AiCallContext.close();
             gate.release();
         }
         int durationMs = (int) TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);

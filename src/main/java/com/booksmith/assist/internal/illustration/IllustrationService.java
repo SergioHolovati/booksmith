@@ -57,6 +57,13 @@ public class IllustrationService {
     /** O plano de cada conta (null nos testes: vale o limite do servidor). */
     private final Entitlements entitlements;
     private final Semaphore gate;
+    /** O custo de cada imagem no livro-caixa (null nos testes). */
+    private com.booksmith.common.costs.CostLedger ledger;
+
+    @Autowired(required = false)
+    void setLedger(com.booksmith.common.costs.CostLedger ledger) {
+        this.ledger = ledger;
+    }
 
     IllustrationService(ImageModel model, IllustrationProperties properties, ImageGenerationRepository generations,
                         Universes universes, Manuscripts manuscripts, Clock clock) {
@@ -376,6 +383,10 @@ public class IllustrationService {
                 .build());
         log.info("Ilustração {} {} em {} ms ({}, {} créditos) para userId: {}", kind, status, durationMs, model.model(),
                 cost, ownerId);
+        // 1 crédito da BFL = US$ 0,01
+        if (ledger != null && cost != null && cost > 0) {
+            ledger.record("bfl", model.model(), kind, ownerId, cost, "credits", cost * 0.01, false);
+        }
     }
 
     /** Ligada no servidor e, enquanto o {@code only-users} estiver preenchido, só para essas contas. */

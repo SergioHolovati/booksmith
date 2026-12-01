@@ -31,6 +31,20 @@ class VideoJobs {
     private final VideoKeys keys;
     private final Clock clock;
 
+    /** O custo de cada vídeo no livro-caixa (null nos testes). */
+    private com.booksmith.common.costs.CostLedger ledger;
+    private double usdPerSecond = 0.48;
+    private String model = "?";
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setLedger(com.booksmith.common.costs.CostLedger ledger,
+                   @org.springframework.beans.factory.annotation.Value("${booksmith.novela.video.usd-per-second:0.48}") double usdPerSecond,
+                   com.booksmith.novela.internal.video.VideoProperties properties) {
+        this.ledger = ledger;
+        this.usdPerSecond = usdPerSecond;
+        this.model = properties.model();
+    }
+
     VideoJobs(JdbcClient jdbc, VideoModel video, VideoStorage storage, VideoKeys keys, Clock clock) {
         this.keys = keys;
         this.jdbc = jdbc;
@@ -84,6 +98,8 @@ class VideoJobs {
         VideoModel.Check result = video.check(new VideoModel.Job(job.statusUrl(), job.responseUrl(), apiKey));
         switch (result.state()) {
             case "ready" -> {
+                // A fal.ai cobra ao gerar, mesmo se a nossa moderação recusar depois
+                charge(job);
                 String url;
                 try {
                     url = storage.store(job.ownerId(), result.bytes());
@@ -106,6 +122,18 @@ class VideoJobs {
                 log.info("Vídeo da cena {}: {}", job.sceneId(), result.state());
             }
             default -> giveUpIfLate(job);
+        }
+    }
+
+    private void charge(Pending job) {
+        // O gerador de teste (ambiente local) não custa nada
+        if (ledger == null || "fake".equals(video.provider())) {
+            return;
+        }
+        int seconds = jdbc.sql("select coalesce(video_seconds, 0) from novela.scenes where id = :id")
+                .param("id", job.sceneId()).query(Integer.class).optional().orElse(0);
+        if (seconds > 0) {
+            ledger.record("fal", model, "video", job.ownerId(), seconds, "seconds", seconds * usdPerSecond, job.ownKey());
         }
     }
 

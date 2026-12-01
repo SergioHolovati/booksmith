@@ -7,6 +7,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ClaudeIdeasTest {
 
     @Test
+    void eachCallIsChargedUnderTheUseTheCostsTabShows() {
+        org.assertj.core.api.Assertions.assertThat(ClaudeIdeas.kindOf(IdeaModel.Answer.class)).isEqualTo("ask");
+        org.assertj.core.api.Assertions.assertThat(ClaudeIdeas.kindOf(String.class)).isEqualTo("String");
+    }
+
+    @Test
     void onlyModelsWithServerFallbackGetTheFallbackField() {
         assertThat(ClaudeIdeas.supportsFallback("claude-opus-5-5")).isTrue();
         assertThat(ClaudeIdeas.supportsFallback("claude-sonnet-5-5")).isTrue();

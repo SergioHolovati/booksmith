@@ -30,8 +30,15 @@ class ClaudeIdeas implements IdeaModel {
     private final AnthropicClient client;
     private final String model;
     private final String scriptModel;
+    /** Onde vai o custo de cada chamada (null nos testes). */
+    private final com.booksmith.common.costs.CostLedger ledger;
 
     ClaudeIdeas(AiProperties.Anthropic config) {
+        this(config, null);
+    }
+
+    ClaudeIdeas(AiProperties.Anthropic config, com.booksmith.common.costs.CostLedger ledger) {
+        this.ledger = ledger;
         if (config.apiKey() == null || config.apiKey().isBlank()) {
             throw new IllegalStateException("booksmith.ai.provider=anthropic exige ANTHROPIC_API_KEY");
         }
@@ -145,6 +152,8 @@ class ClaudeIdeas implements IdeaModel {
             // Os tokens de cada pedido, para medir o custo real (entrada, saída com o raciocínio, cache lido)
             log.info("Claude {}: {} tokens de entrada, {} de saída, {} do cache", message.model().asString(),
                     usage.inputTokens(), usage.outputTokens(), usage.cacheReadInputTokens().orElse(0L));
+            charge(message.model().asString(), kindOf(type), usage.inputTokens(), usage.outputTokens(),
+                    usage.cacheReadInputTokens().orElse(0L), usage.cacheCreationInputTokens().orElse(0L));
             if (message.stopReason().map(StopReason.REFUSAL::equals).orElse(false)) {
                 throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "ai_refused",
                         "A IA não quis responder a este pedido. Tente com outras palavras.");
@@ -158,5 +167,29 @@ class ClaudeIdeas implements IdeaModel {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "ai_unavailable",
                     "A IA está indisponível agora. Tente de novo em instantes.").causedBy(e);
         }
+    }
+
+    /** O uso, pelo formato pedido: o que a aba Custos mostra. */
+    static String kindOf(Class<?> type) {
+        return switch (type.getSimpleName()) {
+            case "IdeaList" -> "ideas";
+            case "FindingList" -> "review";
+            case "RatingList" -> "rating";
+            case "CharacterList" -> "characters";
+            case "Script" -> "script";
+            case "MomentList" -> "moments";
+            case "Answer" -> "ask";
+            default -> type.getSimpleName();
+        };
+    }
+
+    /** O custo da chamada no livro-caixa, na conta de quem pediu ({@link AiCallContext}). */
+    private void charge(String answeredBy, String kind, long input, long output, long cacheRead, long cacheWrite) {
+        if (ledger == null) {
+            return;
+        }
+        double usd = com.booksmith.common.costs.ClaudePrices.usd(answeredBy, input, output, cacheRead, cacheWrite);
+        ledger.record("anthropic", answeredBy, kind, AiCallContext.owner(), input + output + cacheRead + cacheWrite,
+                "tokens", usd, false);
     }
 }
