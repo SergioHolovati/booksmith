@@ -39,6 +39,7 @@ class StaffAuthController {
     private final StaffAuthService auth;
     private final CurrentStaff currentStaff;
     private final StaffProperties properties;
+    private final com.booksmith.identity.internal.staff.StaffMediaCookie mediaCookie;
 
     record LoginRequest(String email, String password) {
     }
@@ -73,6 +74,7 @@ class StaffAuthController {
     SessionResponse verify(@RequestBody VerifyRequest request, HttpServletResponse response) {
         StaffAuthService.Session session = auth.verify(request.challenge(), request.code());
         response.addHeader(HttpHeaders.SET_COOKIE, cookie(session.refreshToken(), COOKIE_TTL));
+        mediaCookie.write(response, session.accessToken());
         return new SessionResponse(session.accessToken());
     }
 
@@ -81,6 +83,7 @@ class StaffAuthController {
                             HttpServletResponse response) {
         StaffAuthService.Session session = auth.refresh(refreshToken);
         response.addHeader(HttpHeaders.SET_COOKIE, cookie(session.refreshToken(), COOKIE_TTL));
+        mediaCookie.write(response, session.accessToken());
         return new SessionResponse(session.accessToken());
     }
 
@@ -91,6 +94,7 @@ class StaffAuthController {
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
         auth.logout(refreshToken, header != null && header.startsWith("Bearer ") ? header.substring(7) : null);
         response.addHeader(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO));
+        mediaCookie.clear(response);
     }
 
     /** POST (e não GET com o token no caminho): o token do convite não vai parar em log de acesso. */

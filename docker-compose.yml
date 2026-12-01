@@ -56,7 +56,7 @@ services:
       retries: 10
 
   minio-setup:
-    # Cria o bucket e libera leitura pública (só em desenvolvimento)
+    # Cria o bucket, fechado: nada é público. Só a API lê, com a credencial (ela confere quem pode ver cada arquivo)
     image: minio/mc:latest
     depends_on:
       minio:
@@ -65,7 +65,7 @@ services:
       /bin/sh -c "
       mc alias set local http://minio:9000 booksmith booksmith123 &&
       mc mb --ignore-existing local/booksmith &&
-      mc anonymous set download local/booksmith
+      mc anonymous set none local/booksmith
       "
 
   backup-db:

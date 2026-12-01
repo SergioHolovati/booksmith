@@ -38,6 +38,7 @@ class AuthController {
     private final AuthService authService;
     private final com.booksmith.identity.internal.invite.InviteService inviteService;
     private final SessionCookie sessionCookie;
+    private final com.booksmith.identity.internal.security.MediaCookie mediaCookie;
     private final com.booksmith.identity.internal.terms.TermsService termsService;
     private final com.booksmith.identity.internal.auth.Turnstile turnstile;
 
@@ -132,6 +133,7 @@ class AuthController {
                 ? authorization.substring(BEARER.length()) : null;
         authService.logout(refreshToken, accessToken);
         sessionCookie.clear(response);
+        mediaCookie.clear(response);
     }
 
     @PostMapping("/forgot-password")
@@ -148,6 +150,7 @@ class AuthController {
 
     private SessionResponse started(AuthService.Session session, HttpServletResponse response) {
         sessionCookie.write(response, session.token().refreshToken());
+        mediaCookie.write(response, session.token().value());
         return SessionResponse.from(session);
     }
 }

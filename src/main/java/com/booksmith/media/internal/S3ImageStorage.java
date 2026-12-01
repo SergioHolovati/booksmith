@@ -61,7 +61,7 @@ class S3ImageStorage implements ImageStorage {
         }
 
         // Chave única por upload: evita cache desatualizado na CDN ao trocar a imagem
-        String key = "%s/%s/%s.%s".formatted(category.keyPrefix(), ownerId, UUID.randomUUID(), format.extension);
+        String key = MediaKeys.of(ownerId, category.keyPrefix(), format.extension);
 
         s3Client.putObject(
                 PutObjectRequest.builder()

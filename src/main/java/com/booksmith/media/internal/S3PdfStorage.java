@@ -16,7 +16,7 @@ import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
 
-/** PDFs em {@code documents/<dono>/<id>.pdf}, no bucket das imagens. */
+/** PDFs em {@code <dono>/documents/<id>.pdf}, no bucket das imagens. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -39,7 +39,7 @@ class S3PdfStorage implements PdfStorage {
         if (pdf.length > MAX_BYTES) {
             throw ApiException.unprocessable("pdf_too_large", "O PDF passa de 15 MB.");
         }
-        String key = "documents/%s/%s.pdf".formatted(ownerId, UUID.randomUUID());
+        String key = MediaKeys.of(ownerId, MediaKeys.DOCUMENTS, "pdf");
         s3Client.putObject(PutObjectRequest.builder()
                         .bucket(properties.bucket())
                         .key(key)
@@ -77,9 +77,13 @@ class S3PdfStorage implements PdfStorage {
         }
     }
 
-    /** Só PDFs deste armazenamento (pasta documents/). */
+    /** Só PDFs deste armazenamento (pasta documents/ de alguém). */
     private String key(String url) {
-        String prefix = properties.publicBaseUrl() + "/documents/";
-        return url == null || !url.startsWith(prefix) ? null : url.substring(properties.publicBaseUrl().length() + 1);
+        String prefix = properties.publicBaseUrl() + "/";
+        if (url == null || !url.startsWith(prefix)) {
+            return null;
+        }
+        String key = url.substring(prefix.length());
+        return MediaKeys.isType(key, MediaKeys.DOCUMENTS) ? key : null;
     }
 }

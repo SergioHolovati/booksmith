@@ -29,6 +29,8 @@ import java.util.UUID;
 class StaffTokens {
 
     static final String ISSUER = "booksmith-staff";
+    /** O cookie de mídia do backoffice: outro emissor, não serve como token de acesso. */
+    private static final String MEDIA_ISSUER = "booksmith-staff-media";
     static final Duration ACCESS_TTL = Duration.ofMinutes(15);
     static final Duration SESSION_TTL = Duration.ofHours(12);
     private static final Duration REFRESH_GRACE = Duration.ofSeconds(30);
@@ -68,6 +70,30 @@ class StaffTokens {
             }
             return Optional.of(new AuthenticatedStaff(UUID.fromString(jwt.getSubject()), jwt.getClaim("email").asString(),
                     jwt.getClaim("name").asString(), StaffRole.valueOf(jwt.getClaim("role").asString()), sessionId));
+        } catch (JWTVerificationException | IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** O token do cookie de mídia para a sessão de um token de acesso válido (mesma duração da sessão). */
+    Optional<String> mediaToken(String accessToken) {
+        return verify(accessToken).map(staff -> JWT.create()
+                .withIssuer(MEDIA_ISSUER)
+                .withSubject(staff.id().toString())
+                .withClaim("sid", staff.sessionId())
+                .withExpiresAt(Instant.now(clock).plus(SESSION_TTL))
+                .sign(algorithm));
+    }
+
+    /** De quem é o cookie de mídia; vazio se inválido, vencido ou a sessão acabou. */
+    Optional<UUID> mediaViewer(String mediaToken) {
+        if (mediaToken == null || mediaToken.isBlank() || mediaToken.length() > 2000) {
+            return Optional.empty();
+        }
+        try {
+            DecodedJWT jwt = JWT.require(algorithm).withIssuer(MEDIA_ISSUER).build().verify(mediaToken);
+            return Boolean.TRUE.equals(redis.hasKey(SESSION + jwt.getClaim("sid").asString()))
+                    ? Optional.of(UUID.fromString(jwt.getSubject())) : Optional.empty();
         } catch (JWTVerificationException | IllegalArgumentException e) {
             return Optional.empty();
         }

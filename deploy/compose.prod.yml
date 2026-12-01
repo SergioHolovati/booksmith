@@ -228,7 +228,9 @@ services:
     logging: *logging
 
   minio-setup:
-    # Cria o bucket das imagens com leitura pública (as imagens são servidas pelo Caddy em /media)
+    # Cria o bucket das imagens, fechado: nada é público. Só a API lê, com a credencial, e confere quem pode ver cada
+    # arquivo (/media passa por ela). Até 01/12/2026 a política "download" deixava qualquer um listar e baixar tudo,
+    # inclusive os PDFs dos livros
     image: minio/mc:latest
     pull_policy: never
     restart: "no"
@@ -239,7 +241,7 @@ services:
       /bin/sh -c "
       mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD &&
       mc mb --ignore-existing local/$$MEDIA_BUCKET &&
-      mc anonymous set download local/$$MEDIA_BUCKET
+      mc anonymous set none local/$$MEDIA_BUCKET
       "
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}

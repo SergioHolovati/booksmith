@@ -29,6 +29,10 @@ import java.util.UUID;
 public class JwtTokenProvider {
 
     private static final String ISSUER = "booksmith";
+    /** O token do cookie de mídia: outro emissor, então não serve como token de acesso (nem o contrário). */
+    private static final String MEDIA_ISSUER = "booksmith-media";
+    /** O cookie de mídia é renovado a cada renovação da sessão (a cada hora com o app aberto). */
+    public static final Duration MEDIA_TTL = Duration.ofHours(24);
     private static final String SESSION_CLAIM = "sid";
     /** Pendência: {@code "profile"} na conta nova do Google (sem data de nascimento); {@code "mfa"} sem MFA. */
     static final String PENDING_CLAIM = "pending";
@@ -88,6 +92,40 @@ public class JwtTokenProvider {
                     jwt.getClaim("name").asString(),
                     jwt.getClaim(SESSION_CLAIM).asString()),
                     jwt.getClaim(PENDING_CLAIM).asString()));
+        } catch (JWTVerificationException | IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * O token do cookie de mídia para a mesma pessoa e sessão de um token de acesso válido. Vazio se o token de acesso
+     * não vale.
+     */
+    public Optional<String> mediaToken(String accessToken) {
+        if (accessToken == null || accessToken.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            DecodedJWT access = verifier(0).verify(accessToken);
+            return Optional.of(JWT.create()
+                    .withIssuer(MEDIA_ISSUER)
+                    .withSubject(access.getSubject())
+                    .withClaim(SESSION_CLAIM, access.getClaim(SESSION_CLAIM).asString())
+                    .withExpiresAt(Instant.now().plus(MEDIA_TTL))
+                    .sign(algorithm));
+        } catch (JWTVerificationException | IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** De quem é o cookie de mídia; vazio se inválido, vencido ou a sessão dele acabou (logout, aparelho removido). */
+    public Optional<UUID> mediaViewer(String mediaToken) {
+        if (mediaToken == null || mediaToken.isBlank() || mediaToken.length() > 2000) {
+            return Optional.empty();
+        }
+        try {
+            DecodedJWT jwt = JWT.require(algorithm).withIssuer(MEDIA_ISSUER).build().verify(mediaToken);
+            return isSessionActive(jwt) ? Optional.of(UUID.fromString(jwt.getSubject())) : Optional.empty();
         } catch (JWTVerificationException | IllegalArgumentException e) {
             return Optional.empty();
         }

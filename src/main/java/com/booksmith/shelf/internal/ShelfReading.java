@@ -129,7 +129,8 @@ public class ShelfReading {
             params.put("hidden", hidden.toArray(String[]::new));
         }
         params.put("limit", PAGE_SIZE);
-        params.put("offset", Math.max(0, filter.page()) * PAGE_SIZE);
+        // Teto na página: um número enorme estouraria o int e viraria OFFSET negativo (erro 500)
+        params.put("offset", Math.clamp(filter.page(), 0, 10_000) * PAGE_SIZE);
         // Só obras com pelo menos um capítulo publicado
         where.append(" and exists (select 1 from shelf.chapters c where c.work_id = w.id)");
         String order = "popular".equals(filter.sort())

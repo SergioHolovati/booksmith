@@ -126,16 +126,23 @@ public class UniverseService implements Universes {
         return new MergeResult(List.copyOf(duplicates));
     }
 
+    /**
+     * A imagem para mandar ao gerador (BFL, fal): os bytes, em base64, quando ela é nossa (o bucket não abre para fora,
+     * então o fornecedor não consegue baixar pela URL); a URL só quando a imagem é de fora.
+     */
+    private java.util.Optional<String> reference(String url) {
+        java.util.Optional<String> bytes = imageStorage.read(url)
+                .map(data -> java.util.Base64.getEncoder().encodeToString(data.bytes()));
+        return bytes.isPresent() || !url.startsWith("https://") ? bytes : java.util.Optional.of(url);
+    }
+
     @Override
     @Transactional(readOnly = true)
     public java.util.Optional<String> portraitReference(UUID universeId, UUID entityId) {
         return entityRepository.findById(entityId)
                 .filter(e -> e.getDeletedAt() == null && e.getUniverseId().equals(universeId) && e.getPortraitId() != null)
                 .flatMap(e -> imageRepository.findByIdAndDeletedAtIsNull(e.getPortraitId()))
-                .flatMap(image -> image.getUrl().startsWith("https://")
-                        ? java.util.Optional.of(image.getUrl())
-                        : imageStorage.read(image.getUrl())
-                                .map(data -> java.util.Base64.getEncoder().encodeToString(data.bytes())));
+                .flatMap(image -> reference(image.getUrl()));
     }
 
     @Override
@@ -143,10 +150,7 @@ public class UniverseService implements Universes {
     public java.util.Optional<String> imageReference(UUID universeId, UUID imageId) {
         return imageRepository.findByIdAndDeletedAtIsNull(imageId)
                 .filter(image -> universeId.equals(image.getUniverseId()))
-                .flatMap(image -> image.getUrl().startsWith("https://")
-                        ? java.util.Optional.of(image.getUrl())
-                        : imageStorage.read(image.getUrl())
-                                .map(data -> java.util.Base64.getEncoder().encodeToString(data.bytes())));
+                .flatMap(image -> reference(image.getUrl()));
     }
 
     @Override

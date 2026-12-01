@@ -20,7 +20,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
-/** MP4 em {@code videos/<dono>/<id>.mp4}, no bucket das imagens. */
+/** MP4 em {@code <dono>/videos/<id>.mp4}, no bucket das imagens. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -141,7 +141,7 @@ class S3VideoStorage implements VideoStorage {
     }
 
     private String put(UUID ownerId, byte[] mp4) {
-        String key = "videos/%s/%s.mp4".formatted(ownerId, UUID.randomUUID());
+        String key = MediaKeys.of(ownerId, MediaKeys.VIDEOS, "mp4");
         s3Client.putObject(PutObjectRequest.builder()
                         .bucket(properties.bucket())
                         .key(key)
@@ -153,13 +153,13 @@ class S3VideoStorage implements VideoStorage {
 
     /** O vídeo guardado por nós; vazio se a URL não é daqui ou o arquivo sumiu. */
     private java.util.Optional<byte[]> read(String url) {
-        String prefix = properties.publicBaseUrl() + "/videos/";
-        if (url == null || !url.startsWith(prefix) || url.contains("..")) {
+        String key = key(url);
+        if (key == null) {
             return java.util.Optional.empty();
         }
         try {
             return java.util.Optional.of(s3Client.getObjectAsBytes(GetObjectRequest.builder().bucket(properties.bucket())
-                    .key(url.substring(properties.publicBaseUrl().length() + 1)).build()).asByteArray());
+                    .key(key).build()).asByteArray());
         } catch (RuntimeException e) {
             log.warn("Não deu para ler o vídeo {}: {}", url, e.getMessage());
             return java.util.Optional.empty();
@@ -168,15 +168,24 @@ class S3VideoStorage implements VideoStorage {
 
     @Override
     public void delete(String url) {
-        String prefix = properties.publicBaseUrl() + "/videos/";
-        if (url == null || !url.startsWith(prefix)) {
+        String key = key(url);
+        if (key == null) {
             return;
         }
         try {
-            s3Client.deleteObject(DeleteObjectRequest.builder().bucket(properties.bucket())
-                    .key(url.substring(properties.publicBaseUrl().length() + 1)).build());
+            s3Client.deleteObject(DeleteObjectRequest.builder().bucket(properties.bucket()).key(key).build());
         } catch (RuntimeException e) {
             log.error("Erro ao remover o vídeo {}", url, e);
         }
+    }
+
+    /** Só vídeos deste armazenamento (pasta videos/ de alguém). */
+    private String key(String url) {
+        String prefix = properties.publicBaseUrl() + "/";
+        if (url == null || !url.startsWith(prefix)) {
+            return null;
+        }
+        String key = url.substring(prefix.length());
+        return MediaKeys.isType(key, MediaKeys.VIDEOS) ? key : null;
     }
 }
