@@ -204,6 +204,12 @@ booksmith:
       model: ${FAL_VIDEO_MODEL:bytedance/seedance-2.5/us/reference-to-video}
       seconds: ${NOVELA_SCENE_SECONDS:5}
       resolution: ${NOVELA_VIDEO_RESOLUTION:720p}
+      # Chave do fal.ai só de leitura (preset READONLY ou BILLING): com ela, a API confere o saldo antes de cada vídeo
+      # e pausa a geração abaixo do mínimo (US$). Sem ela, pausa só quando o fal.ai recusar por falta de crédito.
+      billing-key: ${FAL_BILLING_KEY:}
+      min-credit: ${NOVELA_VIDEO_MIN_CREDIT:3}
+      # Contas (ids) que geram vídeo com o crédito do Booksmith; as outras cadastram a própria chave da fal.ai
+      house-users: ${NOVELA_VIDEO_HOUSE_USERS:${UNLIMITED_USERS:}}
   mail:
     enabled: ${MAIL_ENABLED:true}
     resend-api-key: ${RESEND_API_KEY:}

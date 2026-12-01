@@ -26,16 +26,139 @@ import java.util.Map;
 @Slf4j
 class FalVideoClient implements VideoModel {
 
+    /** O saldo consultado vale por este tempo (a tela do roteiro pergunta a cada 10 segundos). */
+    static final Duration BALANCE_TTL = Duration.ofMinutes(2);
+    /** Depois de o fal.ai recusar por falta de crédito, não tenta de novo por este tempo. */
+    static final Duration REFUSED_PAUSE = Duration.ofMinutes(15);
+
     private final RestClient http;
     private final VideoProperties properties;
+    private final java.time.Clock clock;
+    /** O estado do crédito de cada chave (a nossa e a de cada autor), pela impressão digital da chave. */
+    private final Map<String, Credit> credits = new java.util.concurrent.ConcurrentHashMap<>();
 
-    FalVideoClient(VideoProperties properties) {
-        this(RestClient.builder().requestFactory(timeouts()), properties);
+    /** O que se sabe do crédito de uma chave. */
+    private static final class Credit {
+        private java.time.Instant pausedUntil;
+        private java.time.Instant checkedAt;
+        private boolean low;
     }
 
-    FalVideoClient(RestClient.Builder builder, VideoProperties properties) {
+    FalVideoClient(VideoProperties properties) {
+        this(RestClient.builder().requestFactory(timeouts()), properties, java.time.Clock.systemUTC());
+    }
+
+    FalVideoClient(RestClient.Builder builder, VideoProperties properties, java.time.Clock clock) {
         this.http = builder.build();
         this.properties = properties;
+        this.clock = clock;
+    }
+
+    /**
+     * Sem crédito: o fal.ai recusou por saldo há pouco, ou o saldo (com a chave só de leitura) está abaixo do mínimo.
+     * Recarregar libera sozinho: o saldo é consultado de novo a cada {@link #BALANCE_TTL}.
+     */
+    @Override
+    public boolean outOfCredit(String apiKey) {
+        Credit credit = credits.computeIfAbsent(fingerprint(apiKey), k -> new Credit());
+        synchronized (credit) {
+            java.time.Instant now = clock.instant();
+            if (credit.pausedUntil != null && now.isBefore(credit.pausedUntil)) {
+                return true;
+            }
+            // A nossa conta: só com a chave de leitura do saldo; a do autor: a própria chave (se o preset deixar)
+            String reader = apiKey == null ? properties.billingKey() : apiKey;
+            if (reader == null || reader.isBlank()) {
+                return false;
+            }
+            if (credit.checkedAt != null && now.isBefore(credit.checkedAt.plus(BALANCE_TTL))) {
+                return credit.low;
+            }
+            Double balance = balance(reader);
+            credit.checkedAt = now;
+            boolean low = balance != null && balance < (apiKey == null ? properties.minCredit() : OWN_MIN_CREDIT);
+            if (low && !credit.low) {
+                log.warn("fal.ai ({}): saldo de US$ {} abaixo do mínimo; geração de vídeo pausada",
+                        apiKey == null ? "Booksmith" : "chave do autor", balance);
+            }
+            credit.low = low;
+            return low;
+        }
+    }
+
+    /** Com a chave do autor, pausa só quando o saldo dele não paga mais nada. */
+    static final double OWN_MIN_CREDIT = 0.5;
+
+    @Override
+    public Double balance(String apiKey) {
+        String reader = apiKey == null ? properties.billingKey() : apiKey;
+        return reader == null || reader.isBlank() ? null : balanceWith(reader);
+    }
+
+    /** O saldo da conta no fal.ai (US$); null se não deu para consultar (aí não bloqueia por isso). */
+    private Double balanceWith(String key) {
+        try {
+            JsonNode billing = http.get().uri("https://api.fal.ai/v1/account/billing?expand=credits")
+                    .header("Authorization", "Key " + key).accept(MediaType.APPLICATION_JSON)
+                    .retrieve().body(JsonNode.class);
+            JsonNode value = billing == null ? null : billing.path("credits").path("current_balance");
+            return value == null || !value.isNumber() ? null : value.doubleValue();
+        } catch (RestClientException e) {
+            log.info("fal.ai: o saldo não está disponível para esta chave: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Consulta que não gasta nada: o status de um pedido que não existe. Chave aceita = 404; recusada = 401/403 (403
+     * por saldo esgotado ainda é uma chave válida).
+     */
+    @Override
+    public KeyCheck verifyKey(String apiKey) {
+        try {
+            http.get().uri("https://queue.fal.run/fal-ai/fast-sdxl/requests/00000000-0000-0000-0000-000000000000/status")
+                    .header("Authorization", "Key " + apiKey).accept(MediaType.APPLICATION_JSON).retrieve().toBodilessEntity();
+            return KeyCheck.VALID;
+        } catch (HttpClientErrorException e) {
+            int code = e.getStatusCode().value();
+            if (code == 404) {
+                return KeyCheck.VALID;
+            }
+            if (code == 401 || (code == 403 && !creditRefusal(e))) {
+                return KeyCheck.INVALID;
+            }
+            return code == 403 ? KeyCheck.VALID : KeyCheck.UNKNOWN;
+        } catch (RestClientException e) {
+            return KeyCheck.UNKNOWN;
+        }
+    }
+
+    private String keyOf(String apiKey) {
+        return apiKey == null ? properties.apiKey() : apiKey;
+    }
+
+    /** Para guardar o estado de cada chave sem guardar a chave. */
+    private static String fingerprint(String apiKey) {
+        if (apiKey == null) {
+            return "booksmith";
+        }
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(apiKey.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(hash);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** O fal.ai recusa com 402, ou 403 "User is locked. Reason: Exhausted balance". */
+    static boolean creditRefusal(HttpClientErrorException e) {
+        if (e.getStatusCode().value() == 402) {
+            return true;
+        }
+        String body = e.getResponseBodyAsString().toLowerCase(Locale.ROOT);
+        return e.getStatusCode().value() == 403
+                && (body.contains("balance") || body.contains("locked") || body.contains("credit"));
     }
 
     private static SimpleClientHttpRequestFactory timeouts() {
@@ -71,11 +194,22 @@ class FalVideoClient implements VideoModel {
         JsonNode started;
         try {
             started = http.post().uri("https://queue.fal.run/" + properties.model())
-                    .header("Authorization", "Key " + properties.apiKey())
+                    .header("Authorization", "Key " + keyOf(shot.apiKey()))
                     .contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON)
                     .body(body).retrieve().body(JsonNode.class);
         } catch (HttpClientErrorException e) {
             log.warn("fal.ai recusou o pedido de vídeo: {} {}", e.getStatusCode(), e.getResponseBodyAsString());
+            if (creditRefusal(e)) {
+                Credit credit = credits.computeIfAbsent(fingerprint(shot.apiKey()), k -> new Credit());
+                synchronized (credit) {
+                    credit.pausedUntil = clock.instant().plus(REFUSED_PAUSE);
+                }
+                throw (shot.apiKey() == null ? VideoModel.noCredit() : VideoModel.noOwnCredit()).causedBy(e);
+            }
+            if (shot.apiKey() != null && e.getStatusCode().value() == 401) {
+                throw ApiException.unprocessable("video_own_key_invalid",
+                        "A fal.ai não aceitou a sua chave. Confira ou troque a chave na página da novela.").causedBy(e);
+            }
             throw (e.getStatusCode().value() == 422 ? moderated() : failed()).causedBy(e);
         } catch (RestClientException e) {
             log.warn("fal.ai falhou ao receber o pedido de vídeo: {}", e.getMessage());
@@ -84,7 +218,8 @@ class FalVideoClient implements VideoModel {
         if (started == null || !started.hasNonNull("status_url") || !started.hasNonNull("response_url")) {
             throw failed();
         }
-        Job job = new Job(started.get("status_url").stringValue(), started.get("response_url").stringValue());
+        Job job = new Job(started.get("status_url").stringValue(), started.get("response_url").stringValue(),
+                shot.apiKey());
         requireFalHost(job.statusUrl());
         requireFalHost(job.responseUrl());
         return job;
@@ -119,7 +254,7 @@ class FalVideoClient implements VideoModel {
         requireFalHost(job.statusUrl());
         JsonNode status;
         try {
-            status = http.get().uri(URI.create(job.statusUrl())).header("Authorization", "Key " + properties.apiKey())
+            status = http.get().uri(URI.create(job.statusUrl())).header("Authorization", "Key " + keyOf(job.apiKey()))
                     .accept(MediaType.APPLICATION_JSON).retrieve().body(JsonNode.class);
         } catch (RestClientException e) {
             log.warn("fal.ai: falha ao consultar o vídeo: {}", e.getMessage());
@@ -136,7 +271,7 @@ class FalVideoClient implements VideoModel {
         JsonNode result;
         try {
             requireFalHost(job.responseUrl());
-            result = http.get().uri(URI.create(job.responseUrl())).header("Authorization", "Key " + properties.apiKey())
+            result = http.get().uri(URI.create(job.responseUrl())).header("Authorization", "Key " + keyOf(job.apiKey()))
                     .accept(MediaType.APPLICATION_JSON).retrieve().body(JsonNode.class);
         } catch (HttpClientErrorException e) {
             String detail = e.getResponseBodyAsString();

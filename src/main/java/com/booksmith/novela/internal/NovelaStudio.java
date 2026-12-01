@@ -44,13 +44,15 @@ public class NovelaStudio {
     private final Manuscripts manuscripts;
     private final VideoModel video;
     private final VideoStorage videos;
+    private final VideoKeys keys;
     private final Clock clock;
     private final TransactionTemplate tx;
 
     NovelaStudio(JdbcClient jdbc, NovelaService novelas, NovelaScripts scripts, Storyboards storyboards,
-                 Universes universes, Manuscripts manuscripts, VideoModel video, VideoStorage videos, Clock clock,
-                 PlatformTransactionManager transactions) {
+                 Universes universes, Manuscripts manuscripts, VideoModel video, VideoStorage videos, VideoKeys keys,
+                 Clock clock, PlatformTransactionManager transactions) {
         this.videos = videos;
+        this.keys = keys;
         this.tx = new TransactionTemplate(transactions);
         this.jdbc = jdbc;
         this.novelas = novelas;
@@ -89,9 +91,13 @@ public class NovelaStudio {
                        Double seconds, Instant createdAt) {
     }
 
-    /** {@code videoEnabled}: o servidor tem o gerador de vídeo ligado. */
+    /**
+     * {@code videoEnabled}: o servidor tem o gerador de vídeo ligado; {@code videoPaused}: ligado, mas sem crédito na
+     * conta usada (os botões de vídeo ficam desligados até recarregar); {@code videoCredit}: de onde sai o crédito
+     * ({@code own}, {@code house} ou {@code missing}, que pede a chave).
+     */
     public record Script(List<Episode> episodes, List<Film> films, List<Moment> moments, boolean videoEnabled,
-                         int sceneSeconds) {
+                         int sceneSeconds, boolean videoPaused, String videoCredit) {
     }
 
     /** O máximo de cenas num filme (um minuto com cenas de 5 segundos). */
@@ -103,9 +109,20 @@ public class NovelaStudio {
     public Script script(UUID ownerId, UUID bookId) {
         novelas.get(ownerId, bookId);
         UUID novelaId = novelaId(bookId);
+        String credit = "missing";
+        boolean paused = false;
+        if (!"off".equals(video.provider())) {
+            try {
+                String key = keys.keyFor(ownerId).orElse(null);
+                credit = key == null ? "house" : "own";
+                paused = video.outOfCredit(key);
+            } catch (ApiException e) {
+                credit = "missing";
+            }
+        }
         return new Script(novelaId == null ? List.of() : episodes(novelaId, universeOf(ownerId, bookId)),
                 novelaId == null ? List.of() : films(novelaId), novelaId == null ? List.of() : moments(novelaId),
-                !"off".equals(video.provider()), video.seconds());
+                !"off".equals(video.provider()), video.seconds(), paused, credit);
     }
 
     /**
@@ -437,20 +454,25 @@ public class NovelaStudio {
         if ("queued".equals(scene.videoState())) {
             throw ApiException.conflict("novela_video_running", "O vídeo desta cena já está sendo feito.", Map.of());
         }
+        String apiKey = keys.keyFor(ownerId).orElse(null);
+        if (video.outOfCredit(apiKey)) {
+            throw apiKey == null ? VideoModel.noCredit() : VideoModel.noOwnCredit();
+        }
         UUID universeId = universeOf(ownerId, bookId);
         String image = universes.imageReference(universeId, scene.frameImageId())
                 .map(ref -> ref.startsWith("https://") ? ref : "data:image/jpeg;base64," + ref)
                 .orElseThrow(() -> ApiException.unprocessable("novela_frame_missing", "O quadro não está mais na galeria."));
         VideoModel.Shot shot = video.usesReferences() ? shot(scene, what, image, novela, universeId)
                 : new VideoModel.Shot(motionPrompt(scene, what), image, List.of());
-        VideoModel.Job job = video.submit(shot);
+        VideoModel.Job job = video.submit(new VideoModel.Shot(shot.prompt(), shot.frame(), shot.references(), apiKey));
         jdbc.sql("""
                         update novela.scenes set video_status = 'queued', video_status_url = :status,
                                video_response_url = :response, video_error = null, video_requested_at = :now,
-                               video_seconds = :seconds, updated_at = :now
+                               video_seconds = :seconds, video_own_key = :own, updated_at = :now
                          where id = :id
                         """)
                 .param("status", job.statusUrl()).param("response", job.responseUrl()).param("now", now())
+                .param("own", apiKey != null)
                 .param("seconds", video.seconds()).param("id", sceneId).update();
         log.info("Vídeo pedido para a cena {} ({}, {} s)", sceneId, video.model(), video.seconds());
         return scene(ownerId, bookId, sceneId);

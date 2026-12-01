@@ -14,8 +14,13 @@ public interface VideoModel {
      * @param frame      o quadro aprovado: URL https ou {@code data:image/jpeg;base64,…}
      * @param references as referências dos personagens (as folhas aprovadas), na ordem em que o prompt as cita: o
      *                   quadro é {@code @Image1}, a primeira referência {@code @Image2} e assim por diante
+     * @param apiKey     a chave do fornecedor do próprio autor; null = a do Booksmith
      */
-    record Shot(String prompt, String frame, List<String> references) {
+    record Shot(String prompt, String frame, List<String> references, String apiKey) {
+
+        public Shot(String prompt, String frame, List<String> references) {
+            this(prompt, frame, references, null);
+        }
     }
 
     /**
@@ -38,8 +43,50 @@ public interface VideoModel {
      */
     Job submit(Shot shot);
 
-    /** Onde consultar e onde buscar o resultado (as duas do fornecedor). */
-    record Job(String statusUrl, String responseUrl) {
+    /**
+     * O crédito do fornecedor acabou (ou está abaixo do mínimo): nenhum vídeo novo é pedido até recarregar. Os que já
+     * estão na fila continuam.
+     */
+    default boolean outOfCredit() {
+        return outOfCredit(null);
+    }
+
+    /** @param apiKey a chave do autor; null = a do Booksmith */
+    default boolean outOfCredit(String apiKey) {
+        return false;
+    }
+
+    /** O saldo da conta no fornecedor (US$), se a chave deixa ler; null se não dá para saber. */
+    default Double balance(String apiKey) {
+        return null;
+    }
+
+    /** O fornecedor aceita esta chave (consulta que não gasta nada). */
+    enum KeyCheck { VALID, INVALID, UNKNOWN }
+
+    default KeyCheck verifyKey(String apiKey) {
+        return KeyCheck.UNKNOWN;
+    }
+
+    /** O erro de quem pede vídeo sem crédito no fornecedor. */
+    static com.booksmith.common.error.ApiException noCredit() {
+        return new com.booksmith.common.error.ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                "video_paused", "A geração de vídeo está pausada: acabou o crédito do fornecedor de vídeo. "
+                + "Os quadros continuam funcionando.");
+    }
+
+    /** O erro de quem usa a própria chave e ficou sem crédito na conta dela. */
+    static com.booksmith.common.error.ApiException noOwnCredit() {
+        return new com.booksmith.common.error.ApiException(org.springframework.http.HttpStatus.PAYMENT_REQUIRED,
+                "video_own_credit", "Sua conta na fal.ai está sem crédito. Recarregue em fal.ai e tente de novo.");
+    }
+
+    /** Onde consultar e onde buscar o resultado (as duas do fornecedor); {@code apiKey}: a do pedido (null = a nossa). */
+    record Job(String statusUrl, String responseUrl, String apiKey) {
+
+        public Job(String statusUrl, String responseUrl) {
+            this(statusUrl, responseUrl, null);
+        }
     }
 
     Check check(Job job);

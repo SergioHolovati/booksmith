@@ -24,6 +24,7 @@ class FalVideoClientTest {
     private static final String RESPONSE = "https://queue.fal.run/fal-ai/kling-video/requests/abc";
     private static final String VIDEO = "https://v3.fal.media/files/cena.mp4";
 
+    private final MutableClock clock = new MutableClock();
     private MockRestServiceServer server;
     private FalVideoClient client;
 
@@ -31,7 +32,7 @@ class FalVideoClientTest {
     void setUp() {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
-        client = new FalVideoClient(builder, new VideoProperties("fal", "chave", MODEL, 5, null));
+        client = new FalVideoClient(builder, new VideoProperties("fal", "chave", MODEL, 5, null, null, null, null), clock);
     }
 
     @Test
@@ -68,7 +69,7 @@ class FalVideoClientTest {
     @Test
     void seedanceGetsTheFrameAndTheReferencesVerticalWithSound() {
         var seedance = new FalVideoClient(RestClient.builder(),
-                new VideoProperties("fal", "chave", VideoProperties.SEEDANCE, 5, "480p"));
+                new VideoProperties("fal", "chave", VideoProperties.SEEDANCE, 5, "480p", null, null, null), clock);
         var body = seedance.body(new VideoModel.Shot("cena", "https://x/quadro.jpg", java.util.List.of("https://x/lia.jpg")));
         assertThat(seedance.usesReferences()).isTrue();
         assertThat(body).containsEntry("image_urls", java.util.List.of("https://x/quadro.jpg", "https://x/lia.jpg"))
@@ -91,8 +92,109 @@ class FalVideoClientTest {
 
     @Test
     void withoutAKeyTheVideoIsOff() {
-        assertThat(new VideoProperties("fal", "", null, 0, null).effectiveProvider()).isEqualTo("off");
-        assertThat(new VideoProperties("fal", null, null, 0, null).model()).isEqualTo(VideoProperties.SEEDANCE);
-        assertThat(new VideoProperties("fal", null, null, 0, null).resolution()).isEqualTo("720p");
+        assertThat(new VideoProperties("fal", "", null, 0, null, null, null, null).effectiveProvider()).isEqualTo("off");
+        assertThat(new VideoProperties("fal", null, null, 0, null, null, null, null).model()).isEqualTo(VideoProperties.SEEDANCE);
+        assertThat(new VideoProperties("fal", null, null, 0, null, null, null, null).resolution()).isEqualTo("720p");
+    }
+
+    @Test
+    void aRefusalForLackOfCreditPausesVideosForAWhile() {
+        server.expect(requestTo("https://queue.fal.run/" + MODEL)).andRespond(
+                withStatus(org.springframework.http.HttpStatus.FORBIDDEN)
+                        .body("{\"detail\":\"User is locked. Reason: Exhausted balance.\"}")
+                        .contentType(MediaType.APPLICATION_JSON));
+        assertThat(client.outOfCredit()).isFalse();
+        assertThatThrownBy(() -> client.submit(new VideoModel.Shot("x", "q", java.util.List.of())))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("video_paused"));
+        assertThat(client.outOfCredit()).isTrue();
+        clock.advance(FalVideoClient.REFUSED_PAUSE.plusSeconds(1));
+        assertThat(client.outOfCredit()).isFalse();
+    }
+
+    @Test
+    void withTheBillingKeyALowBalancePausesAndARechargeReleases() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer billing = MockRestServiceServer.bindTo(builder).build();
+        var checked = new FalVideoClient(builder,
+                new VideoProperties("fal", "chave", MODEL, 5, null, "leitura", 3.0, null), clock);
+        String url = "https://api.fal.ai/v1/account/billing?expand=credits";
+        billing.expect(requestTo(url)).andExpect(header("Authorization", "Key leitura")).andRespond(withSuccess(
+                "{\"username\":\"u\",\"credits\":{\"current_balance\":-8.0,\"currency\":\"USD\"}}",
+                MediaType.APPLICATION_JSON));
+        billing.expect(requestTo(url)).andRespond(withSuccess(
+                "{\"username\":\"u\",\"credits\":{\"current_balance\":50.0,\"currency\":\"USD\"}}",
+                MediaType.APPLICATION_JSON));
+        assertThat(checked.outOfCredit()).isTrue();
+        assertThat(checked.outOfCredit()).isTrue(); // guardado: não consulta de novo
+        clock.advance(FalVideoClient.BALANCE_TTL.plusSeconds(1));
+        assertThat(checked.outOfCredit()).isFalse();
+        billing.verify();
+    }
+
+    @Test
+    void aFailedBalanceCheckDoesNotBlock() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer billing = MockRestServiceServer.bindTo(builder).build();
+        var checked = new FalVideoClient(builder,
+                new VideoProperties("fal", "chave", MODEL, 5, null, "leitura", null, null), clock);
+        billing.expect(requestTo("https://api.fal.ai/v1/account/billing?expand=credits"))
+                .andRespond(withStatus(org.springframework.http.HttpStatus.FORBIDDEN));
+        assertThat(checked.outOfCredit()).isFalse();
+    }
+
+    @Test
+    void theAuthorsKeyIsCheckedForFreeAndUsedForTheirVideo() {
+        String probe = "https://queue.fal.run/fal-ai/fast-sdxl/requests/00000000-0000-0000-0000-000000000000/status";
+        server.expect(requestTo(probe)).andExpect(header("Authorization", "Key boa"))
+                .andRespond(withStatus(org.springframework.http.HttpStatus.NOT_FOUND));
+        server.expect(requestTo(probe)).andRespond(withStatus(org.springframework.http.HttpStatus.UNAUTHORIZED));
+
+        server.expect(requestTo("https://queue.fal.run/" + MODEL)).andExpect(header("Authorization", "Key do-autor"))
+                .andRespond(withSuccess("{\"status_url\":\"" + STATUS + "\",\"response_url\":\"" + RESPONSE + "\"}",
+                        MediaType.APPLICATION_JSON));
+        server.expect(requestTo(STATUS)).andExpect(header("Authorization", "Key do-autor"))
+                .andRespond(withSuccess("{\"status\":\"IN_QUEUE\"}", MediaType.APPLICATION_JSON));
+        assertThat(client.verifyKey("boa")).isEqualTo(VideoModel.KeyCheck.VALID);
+        assertThat(client.verifyKey("ruim")).isEqualTo(VideoModel.KeyCheck.INVALID);
+        var job = client.submit(new VideoModel.Shot("x", "q", java.util.List.of(), "do-autor"));
+        assertThat(job.apiKey()).isEqualTo("do-autor");
+        assertThat(client.check(job).state()).isEqualTo("queued");
+        server.verify();
+    }
+
+    @Test
+    void anAuthorWithoutCreditGetsTheirOwnMessageAndOthersAreNotPaused() {
+        server.expect(requestTo("https://queue.fal.run/" + MODEL)).andRespond(
+                withStatus(org.springframework.http.HttpStatus.FORBIDDEN)
+                        .body("{\"detail\":\"User is locked. Reason: Exhausted balance.\"}")
+                        .contentType(MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> client.submit(new VideoModel.Shot("x", "q", java.util.List.of(), "do-autor")))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("video_own_credit"));
+        assertThat(client.outOfCredit("do-autor")).isTrue();
+        assertThat(client.outOfCredit()).isFalse(); // a conta do Booksmith segue
+    }
+
+    /** Relógio que o teste avança. */
+    static final class MutableClock extends java.time.Clock {
+        private java.time.Instant now = java.time.Instant.parse("2026-11-30T12:00:00Z");
+
+        void advance(java.time.Duration by) {
+            now = now.plus(by);
+        }
+
+        @Override
+        public java.time.ZoneId getZone() {
+            return java.time.ZoneOffset.UTC;
+        }
+
+        @Override
+        public java.time.Clock withZone(java.time.ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public java.time.Instant instant() {
+            return now;
+        }
     }
 }
