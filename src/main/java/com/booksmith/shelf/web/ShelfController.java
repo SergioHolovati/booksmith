@@ -38,6 +38,16 @@ class ShelfController {
     private final com.booksmith.shelf.internal.ShelfNotifier notifier;
     private final ShelfSocial social;
     private final CurrentUser currentUser;
+    private final com.booksmith.shelf.internal.ShelfAccess access;
+
+    /** Se a Estante aparece para quem pede (fechada ao público, só as contas da lista a veem). */
+    record Status(boolean open) {
+    }
+
+    @GetMapping("/status")
+    Status status() {
+        return new Status(access.open(currentUser.find().map(AuthenticatedUser::id)));
+    }
 
     @GetMapping("/works")
     List<ShelfReading.WorkCard> browse(@RequestParam(required = false) String q,

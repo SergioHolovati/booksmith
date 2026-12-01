@@ -193,6 +193,9 @@ booksmith:
       safety-tolerance: ${FLUX_SAFETY_TOLERANCE:2}
       # Sem criança nem adolescente na imagem: mais permissivo com violência (livro de terror); nudez continua barrada
       mature-safety-tolerance: ${FLUX_SAFETY_TOLERANCE_MATURE:4}
+  # Estante fechada ao público: ids de conta separados por vírgula (vazio = aberta para todos)
+  shelf:
+    only-users: ${SHELF_ONLY_USERS:}
   # Novela em vídeo: ids de conta separados por vírgula (vazio = todas). Sem a variável, vale a lista das ilustrações.
   novela:
     only-users: ${NOVELA_ONLY_USERS:${ILLUSTRATIONS_ONLY_USERS:}}
