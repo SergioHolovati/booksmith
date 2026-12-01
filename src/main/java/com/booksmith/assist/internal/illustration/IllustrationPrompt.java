@@ -139,6 +139,13 @@ final class IllustrationPrompt {
      * proteção fica na checagem da ficha, no filtro mais rígido quando há menor e na moderação da imagem pronta.
      */
     static String sheet(Style style, Person person) {
+        return sheet(style, person, false);
+    }
+
+    /**
+     * @param example a última imagem de referência é o exemplo que o autor escolheu para o visual do personagem
+     */
+    static String sheet(Style style, Person person, boolean example) {
         List<String> parts = new ArrayList<>();
         parts.add("Character reference sheet (model sheet) of " + describe(person));
         parts.add("turnaround in one row: front view, three-quarter view, side view and back view, full body, "
@@ -146,6 +153,11 @@ final class IllustrationPrompt {
         parts.add("a second row with three head close-ups: neutral, smiling, serious");
         parts.add(styleLine(new Style(style.art(), style.color(), style.palette(), style.detail(), "white")));
         parts.add("wearing their everyday clothes, relaxed friendly posture");
+        if (example) {
+            parts.add("the LAST reference image is the author's visual example for this character: follow its design "
+                    + "closely (face, body shape, silhouette, colors, outfit and any creature features), redrawn in the "
+                    + "art style above; ignore its background, framing and any text in it");
+        }
         parts.add("no text, no labels, no watermark");
         return join(parts);
     }

@@ -28,6 +28,14 @@ public interface CharacterSheets {
      */
     Sheet generate(UUID ownerId, UUID universeId, UUID characterId, String style, UUID currentImageId, String change);
 
+    /**
+     * Como acima, com a imagem de exemplo do autor (galeria do universo) como referência do visual.
+     *
+     * @param exampleImageId a imagem de exemplo; pode ser null
+     */
+    Sheet generate(UUID ownerId, UUID universeId, UUID characterId, String style, UUID currentImageId, String change,
+                   UUID exampleImageId);
+
     record Sheet(UUID imageId, String url) {
     }
 }

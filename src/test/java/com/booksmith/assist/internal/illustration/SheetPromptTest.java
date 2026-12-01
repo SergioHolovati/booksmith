@@ -26,6 +26,19 @@ class SheetPromptTest {
     }
 
     @Test
+    void theAuthorsExampleImageGoesLastAndGuidesTheLookWithoutCopyingItsBackground() {
+        var style = new IllustrationPrompt.Style("anime", true, "vibrant", "rich", "white");
+        var ben = new IllustrationPrompt.Person("Ben", Map.of("apparentAge", "Adulto"));
+        String plain = IllustrationPrompt.sheet(style, ben);
+        String withExample = IllustrationPrompt.sheet(style, ben, true);
+        assertThat(plain).doesNotContain("LAST reference image");
+        assertThat(withExample).contains("LAST reference image is the author's visual example", "follow its design",
+                "redrawn in the art style above", "ignore its background");
+        // O texto continua terminando sem letras na imagem
+        assertThat(withExample).contains("no text, no labels, no watermark");
+    }
+
+    @Test
     void adjustingAFrameChangesOnlyWhatTheAuthorAskedAndKeepsTheRest() {
         var style = new IllustrationPrompt.Style("anime", true, "vibrant", "rich", "scene");
         String prompt = IllustrationPrompt.frameEdit(style, "Lia no alto do farol", "o lampião na mão esquerda",

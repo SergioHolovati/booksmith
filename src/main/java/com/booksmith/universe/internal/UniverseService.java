@@ -159,6 +159,14 @@ public class UniverseService implements Universes {
     }
 
     @Override
+    @Transactional
+    public GeneratedImage addAuthorImage(UUID ownerId, UUID universeId, String dataUrl, String caption,
+                                         List<UUID> entityIds) {
+        UniverseImage image = galleryService.upload(ownerId, universeId, dataUrl, caption, entityIds);
+        return new GeneratedImage(image.getId(), image.getUrl(), image.getCaption());
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public String nameOf(UUID ownerId, UUID universeId) {
         return universeRepository.findByIdAndOwnerId(universeId, ownerId)

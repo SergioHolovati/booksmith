@@ -230,8 +230,14 @@ public class IllustrationService {
         if (character == null) {
             throw ApiException.unprocessable("illustration_invalid", "Escolha o personagem da folha de referência.");
         }
-        String prompt = IllustrationPrompt.sheet(style, person(character));
-        List<String> references = universes.portraitReference(universeId, character.id()).stream().toList();
+        // O exemplo do autor (opcional) vai por último: o texto do pedido diz que é a última referência
+        List<String> references = new ArrayList<>(universes.portraitReference(universeId, character.id()).stream().toList());
+        List<UUID> examples = request.referenceImageIds() == null ? List.of() : request.referenceImageIds();
+        boolean example = false;
+        for (UUID imageId : examples.stream().limit(1).toList()) {
+            example = universes.imageReference(universeId, imageId).map(references::add).orElse(false);
+        }
+        String prompt = IllustrationPrompt.sheet(style, person(character), example);
         int[] size = IllustrationPrompt.SHEET_SIZE;
         return new Plan(SHEET, prompt, size[0], size[1], references, List.of(character.id()),
                 "Folha de referência de " + character.name() + " (IA)", null, isMinor(character));

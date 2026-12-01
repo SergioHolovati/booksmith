@@ -64,6 +64,12 @@ public interface Universes {
      */
     GeneratedImage addImportedImage(UUID ownerId, UUID universeId, byte[] bytes, String contentType, String caption);
 
+    /**
+     * Guarda na biblioteca do universo uma imagem enviada pelo autor ({@code dataUrl}: PNG, JPEG ou WebP em base64),
+     * pelas mesmas conferências do envio da galeria, ligada aos personagens.
+     */
+    GeneratedImage addAuthorImage(UUID ownerId, UUID universeId, String dataUrl, String caption, List<UUID> entityIds);
+
     /** A ficha de um lugar do universo, resumida para o gerador de ilustrações. Vazio se não existe. */
     java.util.Optional<PlaceBrief> placeBrief(UUID universeId, UUID placeId);
 

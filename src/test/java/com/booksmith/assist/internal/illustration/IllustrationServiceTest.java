@@ -113,6 +113,33 @@ class IllustrationServiceTest {
     }
 
     @Test
+    void theSheetTakesTheAuthorsExampleImageAsTheLastReference() {
+        UUID example = UUID.randomUUID();
+        when(universes.imageReference(UNIVERSE, example)).thenReturn(Optional.of("https://booksmith.com.br/media/exemplo.jpg"));
+        var request = new IllustrationService.Request("sheet", UNIVERSE, LIA, null, null, null, null, null, "anime", true,
+                "vibrant", "rich", "white", null, false, null, null, null, null, null, null, List.of(example), null, null);
+
+        service.generate(OWNER, request);
+
+        verify(model).generate(argThat(p -> p.contains("LAST reference image is the author's visual example")),
+                anyInt(), anyInt(), eq(List.of("https://booksmith.com.br/media/lia.jpg", "https://booksmith.com.br/media/exemplo.jpg")),
+                anyBoolean());
+    }
+
+    @Test
+    void anExampleImageThatLeftTheGalleryIsSkippedAndThePromptDoesNotMentionIt() {
+        UUID gone = UUID.randomUUID();
+        when(universes.imageReference(UNIVERSE, gone)).thenReturn(Optional.empty());
+        var request = new IllustrationService.Request("sheet", UNIVERSE, LIA, null, null, null, null, null, "anime", true,
+                "vibrant", "rich", "white", null, false, null, null, null, null, null, null, List.of(gone), null, null);
+
+        service.generate(OWNER, request);
+
+        verify(model).generate(argThat(p -> !p.contains("LAST reference image")), anyInt(), anyInt(),
+                eq(List.of("https://booksmith.com.br/media/lia.jpg")), anyBoolean());
+    }
+
+    @Test
     void redoingWithWhatToChangeSendsTheCurrentImageFirstAndAsksToChangeOnlyThat() {
         UUID current = UUID.randomUUID();
         when(universes.imageReference(UNIVERSE, current)).thenReturn(Optional.of("https://booksmith.com.br/media/atual.jpg"));

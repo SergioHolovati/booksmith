@@ -59,9 +59,10 @@ public class NovelaService {
      * @param missing    o que falta na ficha (nomes da tela), vazio = completa
      * @param sheetUrl   a folha de referência atual, ou null
      * @param approved   o autor aprovou a folha: é ela que o vídeo vai usar
+     * @param exampleUrl a imagem de exemplo do autor (vai como referência na folha), ou null
      */
     public record CastMember(UUID characterId, String name, List<String> missing, UUID sheetImageId, String sheetUrl,
-                             boolean approved) {
+                             boolean approved, UUID exampleImageId, String exampleUrl) {
     }
 
     @Transactional(readOnly = true)
@@ -71,11 +72,15 @@ public class NovelaService {
         String style = novelaId.map(id -> jdbc.sql("select style from novela.novelas where id = :id").param("id", id)
                 .query(String.class).single()).orElse(null);
         Map<UUID, Object[]> stored = new HashMap<>();
-        novelaId.ifPresent(id -> jdbc.sql("select character_id, sheet_image_id, approved_at from novela.cast_members where novela_id = :id")
+        novelaId.ifPresent(id -> jdbc.sql("""
+                        select character_id, sheet_image_id, approved_at, example_image_id
+                          from novela.cast_members where novela_id = :id
+                        """)
                 .param("id", id)
                 .query(rs -> {
                     stored.put(rs.getObject("character_id", UUID.class),
-                            new Object[]{rs.getObject("sheet_image_id", UUID.class), rs.getTimestamp("approved_at")});
+                            new Object[]{rs.getObject("sheet_image_id", UUID.class), rs.getTimestamp("approved_at"),
+                                    rs.getObject("example_image_id", UUID.class)});
                 }));
         List<CastMember> cast = new ArrayList<>();
         for (Universes.KnownEntity character : universes.entities(book.universeId())) {
@@ -85,8 +90,10 @@ public class NovelaService {
             Object[] row = stored.get(character.id());
             UUID sheet = row == null ? null : (UUID) row[0];
             String url = sheet == null ? null : universes.imageUrl(book.universeId(), sheet).orElse(null);
+            UUID example = row == null ? null : (UUID) row[2];
+            String exampleUrl = example == null ? null : universes.imageUrl(book.universeId(), example).orElse(null);
             cast.add(new CastMember(character.id(), character.name(), missing(character), url == null ? null : sheet,
-                    url, url != null && row[1] != null));
+                    url, url != null && row[1] != null, exampleUrl == null ? null : example, exampleUrl));
         }
         return new Novela(bookId, book.title(), style, cast);
     }
@@ -132,7 +139,13 @@ public class NovelaService {
                          where novela_id = :novela and character_id = :character
                         """)
                 .param("novela", novela).param("character", characterId).query(UUID.class).optional().orElse(null);
-        CharacterSheets.Sheet sheet = sheets.generate(ownerId, book.universeId(), characterId, style, current, change);
+        UUID example = example(novela, characterId);
+        String exampleUrl = example == null ? null : universes.imageUrl(book.universeId(), example).orElse(null);
+        if (exampleUrl == null) {
+            example = null;
+        }
+        CharacterSheets.Sheet sheet = sheets.generate(ownerId, book.universeId(), characterId, style, current, change,
+                example);
         jdbc.sql("""
                         insert into novela.cast_members (novela_id, character_id, sheet_image_id, approved_at, updated_at)
                         values (:novela, :character, :sheet, null, :now)
@@ -142,7 +155,60 @@ public class NovelaService {
                 .param("novela", novela).param("character", characterId).param("sheet", sheet.imageId())
                 .param("now", Timestamp.from(Instant.now(clock))).update();
         log.info("Folha de referência gerada para a novela {} (personagem {})", novela, characterId);
-        return new CastMember(characterId, character.name(), List.of(), sheet.imageId(), sheet.url(), false);
+        return new CastMember(characterId, character.name(), List.of(), sheet.imageId(), sheet.url(), false, example,
+                exampleUrl);
+    }
+
+    /**
+     * A imagem de exemplo do personagem: o autor envia uma imagem (vai para a galeria do universo, pelas mesmas
+     * conferências e moderação de qualquer envio) e ela entra como referência nas próximas folhas. A folha atual não
+     * muda: o exemplo vale quando o autor gerar de novo.
+     *
+     * @param dataUrl PNG, JPEG ou WebP em base64
+     */
+    @Transactional
+    public Novela setExample(UUID ownerId, UUID bookId, UUID characterId, String dataUrl) {
+        Manuscripts.BookBrief book = book(ownerId, bookId);
+        Universes.KnownEntity character = character(book, characterId);
+        UUID novela = novelaId(bookId).orElseThrow(() -> ApiException.unprocessable("novela_style_required",
+                "Escolha primeiro o estilo da novela."));
+        if (dataUrl == null || dataUrl.isBlank()) {
+            throw ApiException.unprocessable("novela_example_missing", "Escolha a imagem de exemplo.");
+        }
+        Universes.GeneratedImage image = universes.addAuthorImage(ownerId, book.universeId(), dataUrl,
+                "Exemplo de " + character.name(), List.of(characterId));
+        jdbc.sql("""
+                        insert into novela.cast_members (novela_id, character_id, example_image_id, updated_at)
+                        values (:novela, :character, :example, :now)
+                        on conflict (novela_id, character_id) do update
+                           set example_image_id = excluded.example_image_id, updated_at = excluded.updated_at
+                        """)
+                .param("novela", novela).param("character", characterId).param("example", image.id())
+                .param("now", Timestamp.from(Instant.now(clock))).update();
+        log.info("Imagem de exemplo definida na novela {} (personagem {})", novela, characterId);
+        return get(ownerId, bookId);
+    }
+
+    /** Tira a imagem de exemplo (ela continua na galeria do universo). */
+    @Transactional
+    public Novela removeExample(UUID ownerId, UUID bookId, UUID characterId) {
+        Manuscripts.BookBrief book = book(ownerId, bookId);
+        character(book, characterId);
+        novelaId(bookId).ifPresent(novela -> jdbc.sql("""
+                        update novela.cast_members set example_image_id = null, updated_at = :now
+                         where novela_id = :novela and character_id = :character
+                        """)
+                .param("now", Timestamp.from(Instant.now(clock)))
+                .param("novela", novela).param("character", characterId).update());
+        return get(ownerId, bookId);
+    }
+
+    private UUID example(UUID novela, UUID characterId) {
+        return jdbc.sql("""
+                        select example_image_id from novela.cast_members
+                         where novela_id = :novela and character_id = :character
+                        """)
+                .param("novela", novela).param("character", characterId).query(UUID.class).optional().orElse(null);
     }
 
     /** O autor aprova (ou desaprova) a folha atual. */

@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -56,7 +57,7 @@ class NovelaController {
         return keys.save(currentUser.id(), request.key());
     }
 
-    @org.springframework.web.bind.annotation.DeleteMapping("/novela/video-key")
+    @DeleteMapping("/novela/video-key")
     com.booksmith.novela.internal.VideoKeys.Status removeVideoKey() {
         novelas.requireAvailable(currentUser.id());
         return keys.remove(currentUser.id());
@@ -89,6 +90,22 @@ class NovelaController {
     }
 
     record ApproveRequest(@NotNull Boolean approved) {
+    }
+
+    /** {@code dataUrl}: PNG, JPEG ou WebP em base64, até 5 MB (o app reduz a imagem antes de enviar). */
+    record ExampleRequest(@NotNull String dataUrl) {
+    }
+
+    /** A imagem de exemplo do personagem: vai como referência nas próximas folhas (não gasta cota). */
+    @PutMapping(BASE + "/cast/{characterId}/example")
+    NovelaService.Novela setExample(@PathVariable UUID bookId, @PathVariable UUID characterId,
+                                    @RequestBody @Valid ExampleRequest request) {
+        return novelas.setExample(currentUser.id(), bookId, characterId, request.dataUrl());
+    }
+
+    @DeleteMapping(BASE + "/cast/{characterId}/example")
+    NovelaService.Novela removeExample(@PathVariable UUID bookId, @PathVariable UUID characterId) {
+        return novelas.removeExample(currentUser.id(), bookId, characterId);
     }
 
     // ===== Roteiro, storyboard e vídeo =====
@@ -139,7 +156,7 @@ class NovelaController {
         return studio.createFilm(currentUser.id(), bookId, request.title(), request.sceneIds());
     }
 
-    @org.springframework.web.bind.annotation.DeleteMapping(BASE + "/films/{filmId}")
+    @DeleteMapping(BASE + "/films/{filmId}")
     @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
     void deleteFilm(@PathVariable UUID bookId, @PathVariable UUID filmId) {
         studio.deleteFilm(currentUser.id(), bookId, filmId);
@@ -183,13 +200,13 @@ class NovelaController {
     }
 
     /** Apaga o roteiro inteiro. */
-    @org.springframework.web.bind.annotation.DeleteMapping(BASE + "/script")
+    @DeleteMapping(BASE + "/script")
     NovelaStudio.Script deleteScript(@PathVariable UUID bookId) {
         return studio.deleteScript(currentUser.id(), bookId);
     }
 
     /** Limpa os momentos sugeridos. */
-    @org.springframework.web.bind.annotation.DeleteMapping(BASE + "/moments")
+    @DeleteMapping(BASE + "/moments")
     NovelaStudio.Script clearMoments(@PathVariable UUID bookId) {
         return studio.clearMoments(currentUser.id(), bookId);
     }
@@ -230,7 +247,7 @@ class NovelaController {
     record MoveRequest(@NotNull Integer position) {
     }
 
-    @org.springframework.web.bind.annotation.DeleteMapping(BASE + "/episodes/{episodeId}")
+    @DeleteMapping(BASE + "/episodes/{episodeId}")
     NovelaStudio.Script deleteEpisode(@PathVariable UUID bookId, @PathVariable UUID episodeId) {
         return studio.deleteEpisode(currentUser.id(), bookId, episodeId);
     }
@@ -241,7 +258,7 @@ class NovelaController {
         return studio.moveEpisode(currentUser.id(), bookId, episodeId, request.position());
     }
 
-    @org.springframework.web.bind.annotation.DeleteMapping(BASE + "/scenes/{sceneId}")
+    @DeleteMapping(BASE + "/scenes/{sceneId}")
     NovelaStudio.Script deleteScene(@PathVariable UUID bookId, @PathVariable UUID sceneId) {
         return studio.deleteScene(currentUser.id(), bookId, sceneId);
     }
