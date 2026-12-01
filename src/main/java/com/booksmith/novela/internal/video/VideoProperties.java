@@ -27,7 +27,9 @@ public record VideoProperties(String provider, String apiKey, String model, int 
         model = model == null || model.isBlank() ? SEEDANCE : model;
         seconds = seconds <= 0 ? 5 : seconds;
         resolution = resolution == null || resolution.isBlank() ? "720p" : resolution;
-        minCredit = minCredit == null ? 3.0 : minCredit;
+        if (minCredit == null) {
+            minCredit = Double.valueOf(3.0);
+        }
         houseUsers = houseUsers == null ? java.util.Set.of() : java.util.Set.copyOf(houseUsers);
     }
 
