@@ -80,8 +80,14 @@ public interface IdeaModel {
      * @param description o que a câmera mostra, um momento só
      * @param narration   a fala ou narração da cena (vira legenda)
      * @param characters  os nomes do elenco que aparecem
+     * @param speaker     quem diz a narração em voz: um nome do elenco, ou vazio para o narrador (voz em off)
+     * @param voice       como é a voz (ex.: "voz de menina de 8 anos", "homem grave, cansado"); vazio = a da pessoa
      */
-    record ScriptScene(String description, String narration, List<String> characters) {
+    record ScriptScene(String description, String narration, List<String> characters, String speaker, String voice) {
+
+        ScriptScene(String description, String narration, List<String> characters) {
+            this(description, narration, characters, null, null);
+        }
     }
 
     record Script(List<ScriptEpisode> episodes) {

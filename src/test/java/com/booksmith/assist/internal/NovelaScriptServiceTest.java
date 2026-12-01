@@ -39,6 +39,18 @@ class NovelaScriptServiceTest {
     }
 
     @Test
+    void theSpeakerMustBeInTheSceneOtherwiseItIsTheNarrator() {
+        var scenes = List.of(
+                new IdeaModel.ScriptScene("Ben grita.", "Te achei.", List.of("Ben"), "ben", "voz de menina de 8 anos"),
+                new IdeaModel.ScriptScene("Lia corre.", "Fuja!", List.of("Lia Moraes"), "Ben", ""));
+        var episodes = NovelaScriptService.clean(List.of(new IdeaModel.ScriptEpisode("T", "S", scenes)), CAST, 1);
+        var first = episodes.getFirst().scenes().getFirst();
+        assertThat(first.speakerId()).isEqualTo(BEN);
+        assertThat(first.voice()).isEqualTo("voz de menina de 8 anos");
+        assertThat(episodes.getFirst().scenes().get(1).speakerId()).isNull();
+    }
+
+    @Test
     void eachChapterGetsItsShareOfTheBudgetInOrder() {
         var one = new ChapterText(UUID.randomUUID(), 1, "Um", List.of(new Block("a", "x".repeat(5_000))));
         var two = new ChapterText(UUID.randomUUID(), 2, "Dois", List.of(new Block("b", "fim do livro")));

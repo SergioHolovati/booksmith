@@ -67,10 +67,12 @@ public class NovelaStudio {
      * @param videoUrl  o vídeo pronto (null enquanto não)
      * @param videoState null, queued, ready, failed ou moderated
      * @param frameReference de onde o quadro tira a cara dos personagens: {@code sheets} (folhas) ou {@code portraits}
+     * @param speakerId      quem diz a narração em voz no vídeo (do elenco); null = o narrador, em off
+     * @param voice          o tipo de voz (ex.: "voz de menina de 8 anos"); pode ser vazio
      */
     public record Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
                         UUID frameImageId, String frameUrl, boolean frameApproved, String videoState, String videoUrl,
-                        String videoError, String frameReference) {
+                        String videoError, String frameReference, UUID speakerId, String voice) {
     }
 
     /** {@code chapterId}/{@code chapterTitle}: o capítulo de onde o episódio veio (null = roteiro do livro inteiro). */
@@ -226,11 +228,13 @@ public class NovelaStudio {
             for (NovelaScripts.Scene scene : episode.scenes()) {
                 jdbc.sql("""
                                 insert into novela.scenes (id, episode_id, position, description, narration, character_ids,
-                                                           updated_at)
-                                values (:id, :episode, :position, :description, :narration, :characters, :now)
+                                                           speaker_id, voice, updated_at)
+                                values (:id, :episode, :position, :description, :narration, :characters, :speaker,
+                                        :voice, :now)
                                 """)
                         .param("id", UUID.randomUUID()).param("episode", episodeId).param("position", position++)
                         .param("description", scene.description()).param("narration", scene.narration())
+                        .param("speaker", scene.speakerId()).param("voice", blankToNull(scene.voice()))
                         .param("characters", scene.characterIds().toArray(new UUID[0])).param("now", now).update();
             }
         }
@@ -324,6 +328,18 @@ public class NovelaStudio {
     @Transactional
     public Scene editScene(UUID ownerId, UUID bookId, UUID sceneId, String description, String narration,
                            List<UUID> characterIds) {
+        Scene current = scene(ownerId, bookId, sceneId);
+        return editScene(ownerId, bookId, sceneId, description, narration, characterIds, current.speakerId(),
+                current.voice());
+    }
+
+    /**
+     * @param speakerId quem diz a narração (precisa estar entre os que aparecem); null = o narrador
+     * @param voice     o tipo de voz, até 80 caracteres
+     */
+    @Transactional
+    public Scene editScene(UUID ownerId, UUID bookId, UUID sceneId, String description, String narration,
+                           List<UUID> characterIds, UUID speakerId, String voice) {
         NovelaService.Novela novela = novelas.get(ownerId, bookId);
         Scene current = scene(ownerId, bookId, sceneId);
         String text = description == null ? "" : description.strip();
@@ -337,13 +353,19 @@ public class NovelaStudio {
         List<UUID> cast = novela.cast().stream().map(NovelaService.CastMember::characterId).toList();
         List<UUID> who = characterIds == null ? List.of() : characterIds.stream().distinct().filter(cast::contains).limit(4).toList();
         boolean changed = !text.equals(current.description()) || !who.equals(current.characterIds());
+        String tone = voice == null ? "" : voice.strip();
+        if (tone.length() > 80) {
+            throw ApiException.unprocessable("novela_scene_invalid", "Descreva a voz em até 80 caracteres.");
+        }
+        UUID speaker = speakerId != null && who.contains(speakerId) ? speakerId : null;
         jdbc.sql("""
                         update novela.scenes set description = :description, narration = :narration,
-                               character_ids = :characters, updated_at = :now,
+                               character_ids = :characters, speaker_id = :speaker, voice = :voice, updated_at = :now,
                                frame_approved_at = case when :changed then null else frame_approved_at end
                          where id = :id
                         """)
                 .param("description", text).param("narration", line).param("characters", who.toArray(new UUID[0]))
+                .param("speaker", speaker).param("voice", blankToNull(tone))
                 .param("changed", changed).param("now", now()).param("id", sceneId).update();
         return scene(ownerId, bookId, sceneId);
     }
@@ -397,8 +419,19 @@ public class NovelaStudio {
 
     /** Manda o quadro aprovado para virar vídeo; o {@link VideoJobs} acompanha até ficar pronto. */
     public Scene requestVideo(UUID ownerId, UUID bookId, UUID sceneId) {
-        novelas.get(ownerId, bookId);
+        return requestVideo(ownerId, bookId, sceneId, null);
+    }
+
+    /**
+     * @param change ao refazer: o que mudar no movimento (até 300 caracteres); vai no pedido ao gerador de vídeo
+     */
+    public Scene requestVideo(UUID ownerId, UUID bookId, UUID sceneId, String change) {
+        NovelaService.Novela novela = novelas.get(ownerId, bookId);
         Scene scene = scene(ownerId, bookId, sceneId);
+        String what = change == null ? "" : change.strip();
+        if (what.length() > 300) {
+            throw ApiException.unprocessable("novela_video_change_invalid", "Diga o que mudar em até 300 caracteres.");
+        }
         if (!scene.frameApproved()) {
             throw ApiException.unprocessable("novela_frame_not_approved",
                     "Aprove o quadro da cena antes do vídeo: é dele que o vídeo sai.");
@@ -410,7 +443,9 @@ public class NovelaStudio {
         String image = universes.imageReference(universeId, scene.frameImageId())
                 .map(ref -> ref.startsWith("https://") ? ref : "data:image/jpeg;base64," + ref)
                 .orElseThrow(() -> ApiException.unprocessable("novela_frame_missing", "O quadro não está mais na galeria."));
-        VideoModel.Job job = video.submit(motionPrompt(scene), image);
+        VideoModel.Shot shot = video.usesReferences() ? shot(scene, what, image, novela, universeId)
+                : new VideoModel.Shot(motionPrompt(scene, what), image, List.of());
+        VideoModel.Job job = video.submit(shot);
         jdbc.sql("""
                         update novela.scenes set video_status = 'queued', video_status_url = :status,
                                video_response_url = :response, video_error = null, video_requested_at = :now,
@@ -424,9 +459,82 @@ public class NovelaStudio {
     }
 
     /** O movimento da cena: a descrição do autor e um pedido de câmera calma, sem texto na tela. */
-    static String motionPrompt(Scene scene) {
-        return scene.description() + " Smooth natural motion, subtle camera movement, consistent characters, "
+    static String motionPrompt(Scene scene, String change) {
+        String base = scene.description() + " Smooth natural motion, subtle camera movement, consistent characters, "
                 + "cinematic lighting, no text on screen.";
+        return change == null || change.isBlank() ? base : base + " Important change from the previous attempt: " + change;
+    }
+
+    /** O estilo da novela, em palavras para o gerador de vídeo. */
+    static String styleWords(String style) {
+        return switch (style == null ? "" : style) {
+            case "anime" -> "anime style animation";
+            case "render3d" -> "3D animated film style";
+            case "watercolor" -> "watercolor animation style";
+            case "comic" -> "comic book animation style";
+            default -> "photorealistic live-action";
+        };
+    }
+
+    /** Quem aparece, na ordem da cena, com a folha aprovada (vira {@code @Image2}, {@code @Image3}…). */
+    record Cast(String name, String reference) {
+    }
+
+    /**
+     * O pedido com referências (Seedance): o quadro aprovado guia a composição ({@code @Image1}), a folha de cada
+     * personagem guia o rosto e o corpo ({@code @Image2}…), e a narração é dita em português por quem fala, com a voz
+     * descrita. Sem legenda no vídeo: a legenda entra no app e no filme.
+     */
+    private VideoModel.Shot shot(Scene scene, String change, String frame, NovelaService.Novela novela,
+                                 UUID universeId) {
+        Map<UUID, NovelaService.CastMember> members = new LinkedHashMap<>();
+        novela.cast().forEach(m -> members.put(m.characterId(), m));
+        List<Cast> cast = new ArrayList<>();
+        for (UUID id : scene.characterIds()) {
+            NovelaService.CastMember member = members.get(id);
+            if (member == null || !member.approved() || member.sheetImageId() == null) {
+                continue;
+            }
+            universes.imageReference(universeId, member.sheetImageId())
+                    .map(ref -> ref.startsWith("https://") ? ref : "data:image/jpeg;base64," + ref)
+                    .ifPresent(ref -> cast.add(new Cast(member.name(), ref)));
+        }
+        String speaker = scene.speakerId() == null || members.get(scene.speakerId()) == null ? null
+                : members.get(scene.speakerId()).name();
+        return new VideoModel.Shot(referencePrompt(scene, change, novela.style(), cast, speaker), frame,
+                cast.stream().map(Cast::reference).toList());
+    }
+
+    static String referencePrompt(Scene scene, String change, String style, List<Cast> cast, String speaker) {
+        StringBuilder out = new StringBuilder();
+        out.append("Cinematic vertical short drama shot, ").append(styleWords(style)).append(". ");
+        out.append("@Image1 is the storyboard frame: keep its composition, setting, lighting and clothing. ");
+        for (int i = 0; i < cast.size(); i++) {
+            out.append(cast.get(i).name()).append(" looks exactly like @Image").append(i + 2)
+                    .append(" (same face, hair and body; clothing as in @Image1). ");
+        }
+        out.append("Scene: ").append(scene.description()).append(' ');
+        String line = scene.narration() == null ? "" : scene.narration().strip();
+        if (!line.isEmpty()) {
+            String voice = scene.voice() == null || scene.voice().isBlank() ? "" : ", with " + scene.voice().strip();
+            if (speaker != null) {
+                out.append(speaker).append(" says in Brazilian Portuguese, lips moving in sync").append(voice)
+                        .append(": \"").append(line).append("\" ");
+            } else {
+                out.append("Voice-over narration in Brazilian Portuguese")
+                        .append(voice.isEmpty() ? ", calm narrator voice" : voice).append(": \"").append(line)
+                        .append("\" ");
+            }
+        }
+        out.append("Natural ambient sound matching the scene. No text, no subtitles on screen.");
+        if (change != null && !change.isBlank()) {
+            out.append(" Important change from the previous attempt: ").append(change.strip());
+        }
+        return out.toString();
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text.strip();
     }
 
     // ===== filmes =====
@@ -580,7 +688,7 @@ public class NovelaStudio {
 
     private static final String SCENE_SELECT = """
             select s.id, s.position, s.description, s.narration, s.character_ids, s.frame_image_id, s.frame_approved_at,
-                   s.video_status, s.video_url, s.video_error, s.frame_reference
+                   s.video_status, s.video_url, s.video_error, s.frame_reference, s.speaker_id, s.voice
               from novela.scenes s""";
 
     private Scene sceneOf(ResultSet rs, UUID universeId, Map<UUID, String> cache) throws SQLException {
@@ -591,7 +699,7 @@ public class NovelaStudio {
                 rs.getString("narration"), uuids(rs.getArray("character_ids")), frameUrl == null ? null : frame,
                 frameUrl, frameUrl != null && rs.getTimestamp("frame_approved_at") != null,
                 rs.getString("video_status"), rs.getString("video_url"), rs.getString("video_error"),
-                rs.getString("frame_reference"));
+                rs.getString("frame_reference"), rs.getObject("speaker_id", UUID.class), rs.getString("voice"));
     }
 
     private static List<UUID> uuids(Array array) throws SQLException {

@@ -56,6 +56,14 @@ public interface NovelaScripts {
     }
 
     /** {@code characterIds}: só ids do elenco. */
-    record Scene(String description, String narration, List<UUID> characterIds) {
+    /**
+     * @param speakerId quem diz a narração em voz (do elenco); null = o narrador, em off
+     * @param voice     como é a voz (ex.: "voz de menina de 8 anos"); pode ser vazio
+     */
+    record Scene(String description, String narration, List<UUID> characterIds, UUID speakerId, String voice) {
+
+        public Scene(String description, String narration, List<UUID> characterIds) {
+            this(description, narration, characterIds, null, null);
+        }
     }
 }

@@ -24,6 +24,7 @@ public class NovelaScriptService implements NovelaScripts {
     static final int BOOK_BUDGET = 120_000;
     static final int MAX_DESCRIPTION = 400;
     static final int MAX_NARRATION = 160;
+    static final int MAX_VOICE = 80;
 
     static final String SYSTEM = """
             Você é roteirista de séries curtas em vídeo vertical (TikTok, Reels, Shorts) no app Booksmith. O autor \
@@ -39,7 +40,11 @@ public class NovelaScriptService implements NovelaScripts {
             com que luz e enquadramento (close, plano médio, plano aberto). Até 300 caracteres. Sem texto escrito \
             na imagem.
             - narration: a fala de um personagem ou a narração daquele momento, curta, até 120 caracteres; vira \
-            legenda. Use as palavras do livro quando der.
+            legenda e é dita em voz no vídeo. Use as palavras do livro quando der.
+            - speaker: quem diz a narration. O nome do elenco quando é a fala de um personagem que está na cena; \
+            vazio quando é a narração (o narrador, em off).
+            - voice: como é a voz de quem fala, em poucas palavras, se o livro disser algo (ex.: "voz de menina \
+            de 8 anos", "rouca, cansada"); vazio se não disser.
             - characters: só nomes da lista do elenco, exatamente como estão escritos. Quem não está no elenco não \
             aparece em cena (pode ser citado na narração).
             - Nada de conteúdo sexual, nem insinuado, nem sexualização de ninguém. Cena íntima do livro vira um \
@@ -305,8 +310,10 @@ public class NovelaScriptService implements NovelaScripts {
                         ids.add(id);
                     }
                 }
+                List<UUID> who = List.copyOf(ids).subList(0, Math.min(ids.size(), 4));
+                UUID speaker = scene.speaker() == null ? null : byName.get(CharacterScout.plain(scene.speaker()));
                 scenes.add(new Scene(cut(scene.description(), MAX_DESCRIPTION), cut(scene.narration(), MAX_NARRATION),
-                        List.copyOf(ids).subList(0, Math.min(ids.size(), 4))));
+                        who, speaker != null && who.contains(speaker) ? speaker : null, cut(scene.voice(), MAX_VOICE)));
             }
             if (!scenes.isEmpty()) {
                 result.add(new Episode(cut(episode.title(), 80), cut(episode.synopsis(), 300), scenes));

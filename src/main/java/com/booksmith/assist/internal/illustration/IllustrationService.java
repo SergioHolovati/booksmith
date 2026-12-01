@@ -89,14 +89,15 @@ public class IllustrationService {
      * @param setAsPortrait retrato: a imagem vira o retrato do personagem
      * @param format        também no quadro da novela: {@code portraits} (o retrato de cada personagem como referência)
      *                      ou {@code sheets} (as folhas de {@code referenceImageIds})
-     * @param editImageId   quadro da novela: o quadro anterior, que é ajustado conforme {@code extra} ("o que mudar")
-     *                      em vez de gerar do zero
+     * @param editImageId   a imagem atual (da galeria do universo), ajustada conforme {@code change} em vez de gerar
+     *                      do zero: vai como primeira referência e só muda o que foi pedido
+     * @param change        o que mudar na imagem atual (até 300 caracteres); sem {@code editImageId}, é ignorado
      */
     public record Request(String kind, UUID universeId, UUID characterId, List<UUID> characterIds, String scene,
                           String format, String framing, String expression, String art, Boolean color, String palette,
                           String detail, String background, String extra, Boolean setAsPortrait, UUID placeId,
                           String timeOfDay, String mood, String shot, UUID bookId, String subject,
-                          List<UUID> referenceImageIds, UUID editImageId) {
+                          List<UUID> referenceImageIds, UUID editImageId, String change) {
 
         public Request(String kind, UUID universeId, UUID characterId, List<UUID> characterIds, String scene,
                        String format, String framing, String expression, String art, Boolean color, String palette,
@@ -105,7 +106,7 @@ public class IllustrationService {
                        List<UUID> referenceImageIds) {
             this(kind, universeId, characterId, characterIds, scene, format, framing, expression, art, color, palette,
                     detail, background, extra, setAsPortrait, placeId, timeOfDay, mood, shot, bookId, subject,
-                    referenceImageIds, null);
+                    referenceImageIds, null, null);
         }
     }
 
@@ -173,6 +174,9 @@ public class IllustrationService {
             case FRAME -> framePlan(request, universeId, style, characters);
             default -> throw ApiException.unprocessable("illustration_invalid", "Escolha retrato, cena ou capa.");
         };
+        if (!FRAME.equals(request.kind())) {
+            plan = adjusted(plan, request, universeId);
+        }
         // O formulário é conferido antes da cota: um pedido inválido diz o que está errado, não "limite da semana"
         Status status = status(ownerId);
         if (status.limit() == 0) {
@@ -249,7 +253,7 @@ public class IllustrationService {
         List<String> references = new ArrayList<>(portraits ? cast.references() : sheets);
         String look = portraits ? "faces and bodies exactly as in the character portraits"
                 : "characters exactly as in the reference sheets";
-        String change = request.extra() == null ? "" : request.extra().strip();
+        String change = change(request);
         String prompt;
         if (request.editImageId() != null && !change.isEmpty()) {
             String previous = universes.imageReference(universeId, request.editImageId())
@@ -391,6 +395,39 @@ public class IllustrationService {
     }
 
     /** {@code minors}: há criança ou adolescente na imagem (filtro do gerador no mais rígido). */
+    /** O que mudar, conferido: até 300 caracteres e sem as palavras barradas da ficha (nudez, sensualidade…). */
+    static String change(Request request) {
+        String change = request.change() == null ? "" : request.change().strip();
+        if (change.length() > IllustrationPrompt.MAX_EXTRA) {
+            throw ApiException.unprocessable("illustration_change_invalid", "Diga o que mudar em até 300 caracteres.");
+        }
+        if (TraitCheck.blocked(change)) {
+            throw ApiException.unprocessable("illustration_change_blocked",
+                    "O pedido de mudança tem palavras que a ilustração não aceita (nudez, roupa íntima, sensualidade). "
+                            + "Reescreva o que mudar.");
+        }
+        return change;
+    }
+
+    /**
+     * Com a imagem atual e o que mudar, o pedido vira um ajuste: a imagem atual entra como primeira referência e o
+     * prompt pede para mudar só aquilo. Sem o que mudar, gera do zero como antes.
+     */
+    private Plan adjusted(Plan plan, Request request, UUID universeId) {
+        String change = change(request);
+        if (request.editImageId() == null || change.isEmpty()) {
+            return plan;
+        }
+        String previous = universes.imageReference(universeId, request.editImageId())
+                .orElseThrow(() -> ApiException.unprocessable("illustration_edit_missing",
+                        "A imagem atual não está mais na galeria. Gere do zero."));
+        List<String> references = new ArrayList<>();
+        references.add(previous);
+        references.addAll(plan.references());
+        return new Plan(plan.kind(), IllustrationPrompt.adjust(change, plan.prompt()), plan.width(), plan.height(),
+                references, plan.entityIds(), plan.caption(), plan.portraitFor(), plan.minors());
+    }
+
     private record Plan(String kind, String prompt, int width, int height, List<String> references,
                         List<UUID> entityIds, String caption, UUID portraitFor, boolean minors) {
     }

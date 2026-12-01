@@ -22,7 +22,7 @@ class OffVideoModel implements VideoModel {
     }
 
     @Override
-    public Job submit(String prompt, String image) {
+    public Job submit(Shot shot) {
         throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "video_disabled",
                 "O vídeo da novela está desligado neste servidor.");
     }
