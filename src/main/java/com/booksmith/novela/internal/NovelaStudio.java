@@ -183,9 +183,8 @@ public class NovelaStudio {
             throw ApiException.unprocessable("novela_cast_required",
                     "Aprove a folha de referência de pelo menos um personagem antes do roteiro.");
         }
-        Map<UUID, String> ages = ages(bookId, ownerId);
-        return approved.stream()
-                .map(m -> new NovelaScripts.CastMember(m.characterId(), m.name(), ages.get(m.characterId()))).toList();
+        Map<UUID, Universes.KnownEntity> known = known(bookId, ownerId);
+        return approved.stream().map(m -> castMember(m, known)).toList();
     }
 
     record Chapter(UUID id, int position, String title) {
@@ -273,9 +272,8 @@ public class NovelaStudio {
      */
     public Script findMoments(UUID ownerId, UUID bookId, UUID chapterId) {
         NovelaService.Novela novela = novelas.get(ownerId, bookId);
-        Map<UUID, String> ages = ages(bookId, ownerId);
-        List<NovelaScripts.CastMember> cast = novela.cast().stream()
-                .map(m -> new NovelaScripts.CastMember(m.characterId(), m.name(), ages.get(m.characterId()))).toList();
+        Map<UUID, Universes.KnownEntity> known = known(bookId, ownerId);
+        List<NovelaScripts.CastMember> cast = novela.cast().stream().map(m -> castMember(m, known)).toList();
         List<NovelaScripts.Moment> found = scripts.moments(ownerId, bookId, cast, chapterId);
         UUID novelaId = novelaId(bookId);
         if (novelaId == null) {
@@ -537,6 +535,138 @@ public class NovelaStudio {
         return text == null || text.isBlank() ? null : text.strip();
     }
 
+    // ===== organizar: apagar e mover =====
+
+    /**
+     * Apaga o episódio e as cenas dele; os vídeos das cenas são apagados, os quadros ficam na galeria e os filmes já
+     * montados continuam. Os outros episódios são renumerados na ordem em que estão.
+     */
+    public Script deleteEpisode(UUID ownerId, UUID bookId, UUID episodeId) {
+        novelas.get(ownerId, bookId);
+        UUID novelaId = novelaId(bookId);
+        List<String> clips = tx.execute(status -> {
+            requireEpisode(novelaId, episodeId);
+            List<String> urls = jdbc.sql("""
+                            select video_url from novela.scenes where episode_id = :episode and video_url is not null
+                            """)
+                    .param("episode", episodeId).query(String.class).list();
+            jdbc.sql("delete from novela.episodes where id = :id").param("id", episodeId).update();
+            order(novelaId, episodeIds(novelaId));
+            return urls;
+        });
+        deleteClips(clips);
+        return script(ownerId, bookId);
+    }
+
+    /** Apaga a cena (e o vídeo dela); as outras do episódio fecham o espaço. */
+    public Script deleteScene(UUID ownerId, UUID bookId, UUID sceneId) {
+        novelas.get(ownerId, bookId);
+        UUID novelaId = novelaId(bookId);
+        String clip = tx.execute(status -> {
+            UUID episodeId = episodeOf(novelaId, sceneId);
+            String url = jdbc.sql("select video_url from novela.scenes where id = :id").param("id", sceneId)
+                    .query(String.class).optional().orElse(null);
+            jdbc.sql("delete from novela.scenes where id = :id").param("id", sceneId).update();
+            place(episodeId, sceneIds(episodeId));
+            return url;
+        });
+        deleteClips(clip == null ? List.of() : List.of(clip));
+        return script(ownerId, bookId);
+    }
+
+    /**
+     * Leva o episódio para a posição dada (1 = o primeiro). Escrever um capítulo de novo volta os episódios para a
+     * ordem do livro.
+     */
+    public Script moveEpisode(UUID ownerId, UUID bookId, UUID episodeId, int position) {
+        novelas.get(ownerId, bookId);
+        UUID novelaId = novelaId(bookId);
+        tx.executeWithoutResult(status -> {
+            requireEpisode(novelaId, episodeId);
+            order(novelaId, moved(episodeIds(novelaId), episodeId, position));
+        });
+        return script(ownerId, bookId);
+    }
+
+    /** Leva a cena para a posição dada dentro do episódio (1 = a primeira). */
+    public Script moveScene(UUID ownerId, UUID bookId, UUID sceneId, int position) {
+        novelas.get(ownerId, bookId);
+        UUID novelaId = novelaId(bookId);
+        tx.executeWithoutResult(status -> {
+            UUID episodeId = episodeOf(novelaId, sceneId);
+            place(episodeId, moved(sceneIds(episodeId), sceneId, position));
+        });
+        return script(ownerId, bookId);
+    }
+
+    /** A lista com o item na posição pedida (1 = o primeiro; fora da faixa vai para a ponta). */
+    static List<UUID> moved(List<UUID> ids, UUID id, int position) {
+        List<UUID> out = new ArrayList<>(ids);
+        out.remove(id);
+        out.add(Math.clamp(position - 1L, 0, out.size()), id);
+        return out;
+    }
+
+    private void requireEpisode(UUID novelaId, UUID episodeId) {
+        Boolean found = jdbc.sql("""
+                        select exists(select 1 from novela.episodes where id = :id and novela_id = :novela)
+                        """)
+                .param("id", episodeId).param("novela", novelaId).query(Boolean.class).single();
+        if (novelaId == null || !Boolean.TRUE.equals(found)) {
+            throw ApiException.notFound("novela_episode_not_found", "Episódio não encontrado.");
+        }
+    }
+
+    private UUID episodeOf(UUID novelaId, UUID sceneId) {
+        return jdbc.sql("""
+                        select s.episode_id from novela.scenes s join novela.episodes e on e.id = s.episode_id
+                         where s.id = :id and e.novela_id = :novela
+                        """)
+                .param("id", sceneId).param("novela", novelaId).query(UUID.class).optional()
+                .orElseThrow(() -> ApiException.notFound("novela_scene_not_found", "Cena não encontrada."));
+    }
+
+    private List<UUID> episodeIds(UUID novelaId) {
+        return jdbc.sql("select id from novela.episodes where novela_id = :novela order by number")
+                .param("novela", novelaId).query(UUID.class).list();
+    }
+
+    private List<UUID> sceneIds(UUID episodeId) {
+        return jdbc.sql("select id from novela.scenes where episode_id = :episode order by position")
+                .param("episode", episodeId).query(UUID.class).list();
+    }
+
+    /** Numera 1, 2, 3… nessa ordem (passa por números negativos por causa do único por novela). */
+    private void order(UUID novelaId, List<UUID> ids) {
+        jdbc.sql("update novela.episodes set number = -number where novela_id = :novela").param("novela", novelaId)
+                .update();
+        int number = 1;
+        for (UUID id : ids) {
+            jdbc.sql("update novela.episodes set number = :n, updated_at = :now where id = :id")
+                    .param("n", number++).param("now", now()).param("id", id).update();
+        }
+    }
+
+    private void place(UUID episodeId, List<UUID> ids) {
+        jdbc.sql("update novela.scenes set position = -position where episode_id = :episode")
+                .param("episode", episodeId).update();
+        int position = 1;
+        for (UUID id : ids) {
+            jdbc.sql("update novela.scenes set position = :p, updated_at = :now where id = :id")
+                    .param("p", position++).param("now", now()).param("id", id).update();
+        }
+    }
+
+    private void deleteClips(List<String> urls) {
+        for (String url : urls) {
+            try {
+                videos.delete(url);
+            } catch (RuntimeException e) {
+                log.warn("Vídeo de cena apagada ficou no armazenamento: {}", e.getMessage());
+            }
+        }
+    }
+
     // ===== filmes =====
 
     /**
@@ -731,15 +861,30 @@ public class NovelaStudio {
                 .query(UUID.class).optional().orElse(null);
     }
 
-    private Map<UUID, String> ages(UUID bookId, UUID ownerId) {
-        Map<UUID, String> ages = new LinkedHashMap<>();
-        manuscripts.bookBrief(ownerId, bookId).ifPresent(book -> universes.entities(book.universeId()).forEach(e -> {
-            var age = e.appearance().get("apparentAge");
-            if (age != null) {
-                ages.put(e.id(), age.label());
-            }
-        }));
-        return ages;
+    private Map<UUID, Universes.KnownEntity> known(UUID bookId, UUID ownerId) {
+        Map<UUID, Universes.KnownEntity> known = new LinkedHashMap<>();
+        manuscripts.bookBrief(ownerId, bookId)
+                .ifPresent(book -> universes.entities(book.universeId()).forEach(e -> known.put(e.id(), e)));
+        return known;
+    }
+
+    /** O personagem para a IA do roteiro: idade, outros nomes e os traços da ficha (para não trocar ninguém). */
+    static NovelaScripts.CastMember castMember(NovelaService.CastMember member,
+                                               Map<UUID, Universes.KnownEntity> known) {
+        Universes.KnownEntity entity = known.get(member.characterId());
+        if (entity == null) {
+            return new NovelaScripts.CastMember(member.characterId(), member.name(), null);
+        }
+        Universes.Trait age = entity.appearance().get("apparentAge");
+        String look = entity.appearance().entrySet().stream().filter(e -> !"apparentAge".equals(e.getKey()))
+                .map(e -> e.getValue().label() != null && !e.getValue().label().isBlank() ? e.getValue().label()
+                        : e.getValue().value())
+                .filter(v -> v != null && !v.isBlank()).collect(java.util.stream.Collectors.joining(", "));
+        List<String> aliases = entity.aliases() == null ? List.of()
+                : entity.aliases().stream().filter(a -> a != null && !a.isBlank() && !a.equalsIgnoreCase(member.name()))
+                .limit(6).toList();
+        return new NovelaScripts.CastMember(member.characterId(), member.name(), age == null ? null : age.label(),
+                aliases, look.length() > 240 ? look.substring(0, 240) : look);
     }
 
     private Timestamp now() {

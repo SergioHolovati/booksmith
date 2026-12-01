@@ -43,4 +43,20 @@ class SheetPromptTest {
         assertThat(IllustrationService.isMinor(character("adult"))).isFalse();
         assertThat(IllustrationService.isMinor(character("elderly"))).isFalse();
     }
+
+    @Test
+    void theFrameSaysHowManyPeopleAndWhichReferenceIsWhom() {
+        String two = IllustrationPrompt.whoIsWho(java.util.List.of("Lia", "Ben"), java.util.List.of("Lia", "Ben"), 1);
+        org.assertj.core.api.Assertions.assertThat(two).contains("Exactly 2 people in the frame: Lia, Ben",
+                "no other people", "reference image 1 is Lia", "reference image 2 is Ben", "never swapped");
+        // Ajuste: a referência 1 é o quadro anterior
+        org.assertj.core.api.Assertions.assertThat(
+                IllustrationPrompt.whoIsWho(java.util.List.of("Lia"), java.util.List.of("Lia"), 2))
+                .contains("Exactly one person in the frame: Lia", "reference image 2 is Lia");
+        // Sem saber de quem é cada folha, só conta
+        org.assertj.core.api.Assertions.assertThat(
+                IllustrationPrompt.whoIsWho(java.util.List.of("Lia", "Ben"), null, 1)).doesNotContain("reference image");
+        org.assertj.core.api.Assertions.assertThat(IllustrationPrompt.whoIsWho(java.util.List.of(), null, 1))
+                .isEqualTo("No people in the frame");
+    }
 }

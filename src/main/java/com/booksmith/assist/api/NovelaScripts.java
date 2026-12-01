@@ -22,7 +22,19 @@ public interface NovelaScripts {
      */
     List<Episode> write(UUID ownerId, UUID bookId, String style, List<CastMember> cast, int episodes, UUID chapterId);
 
-    record CastMember(UUID id, String name, String apparentAge) {
+    /**
+     * @param aliases como o livro também chama o personagem (apelido, sobrenome), para a IA não confundir ninguém
+     * @param look    os traços da ficha (ex.: "feminino, cabelo ruivo, olhos verdes"); pode ser vazio
+     */
+    record CastMember(UUID id, String name, String apparentAge, List<String> aliases, String look) {
+
+        public CastMember(UUID id, String name, String apparentAge) {
+            this(id, name, apparentAge, List.of(), null);
+        }
+
+        public CastMember {
+            aliases = aliases == null ? List.of() : List.copyOf(aliases);
+        }
     }
 
     int MAX_MOMENTS = 30;
