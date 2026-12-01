@@ -146,14 +146,52 @@ class NovelaController {
     }
 
     /** {@code speakerId}: quem diz a narração (null = o narrador); {@code voice}: o tipo de voz. */
-    record SceneRequest(String description, String narration, List<UUID> characterIds, UUID speakerId, String voice) {
+    record SceneRequest(String description, String narration, List<UUID> characterIds, UUID speakerId, String voice,
+                        List<NovelaStudio.Line> lines) {
     }
 
+    /** Com {@code lines}, as falas em ordem; sem, a narração única (com quem fala e a voz). */
     @PutMapping(BASE + "/scenes/{sceneId}")
     NovelaStudio.Scene editScene(@PathVariable UUID bookId, @PathVariable UUID sceneId,
                                  @RequestBody SceneRequest request) {
+        if (request.lines() != null) {
+            return studio.editScene(currentUser.id(), bookId, sceneId, request.description(), request.characterIds(),
+                    request.lines());
+        }
         return studio.editScene(currentUser.id(), bookId, sceneId, request.description(), request.narration(),
                 request.characterIds(), request.speakerId(), request.voice());
+    }
+
+    record NewScene(String description, List<UUID> characterIds, List<NovelaStudio.Line> lines) {
+    }
+
+    /** Uma cena escrita à mão, no fim do episódio. */
+    @PostMapping(BASE + "/episodes/{episodeId}/scenes")
+    NovelaStudio.Script addScene(@PathVariable UUID bookId, @PathVariable UUID episodeId,
+                                 @RequestBody NewScene request) {
+        return studio.addScene(currentUser.id(), bookId, episodeId, request.description(), request.characterIds(),
+                request.lines());
+    }
+
+    record NewEpisode(String title) {
+    }
+
+    /** Um episódio vazio, no fim do roteiro. */
+    @PostMapping(BASE + "/episodes")
+    NovelaStudio.Script addEpisode(@PathVariable UUID bookId, @RequestBody NewEpisode request) {
+        return studio.addEpisode(currentUser.id(), bookId, request.title());
+    }
+
+    /** Apaga o roteiro inteiro. */
+    @org.springframework.web.bind.annotation.DeleteMapping(BASE + "/script")
+    NovelaStudio.Script deleteScript(@PathVariable UUID bookId) {
+        return studio.deleteScript(currentUser.id(), bookId);
+    }
+
+    /** Limpa os momentos sugeridos. */
+    @org.springframework.web.bind.annotation.DeleteMapping(BASE + "/moments")
+    NovelaStudio.Script clearMoments(@PathVariable UUID bookId) {
+        return studio.clearMoments(currentUser.id(), bookId);
     }
 
     /**

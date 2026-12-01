@@ -71,11 +71,35 @@ public class NovelaStudio {
      * @param frameReference de onde o quadro tira a cara dos personagens: {@code sheets} (folhas) ou {@code portraits}
      * @param speakerId      quem diz a narração em voz no vídeo (do elenco); null = o narrador, em off
      * @param voice          o tipo de voz (ex.: "voz de menina de 8 anos"); pode ser vazio
+     * @param lines          as falas em ordem (quem diz, o texto e a voz); a narração é a legenda, as falas juntas
      */
     public record Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
                         UUID frameImageId, String frameUrl, boolean frameApproved, String videoState, String videoUrl,
-                        String videoError, String frameReference, UUID speakerId, String voice) {
+                        String videoError, String frameReference, UUID speakerId, String voice, List<Line> lines) {
+
+        public Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
+                     UUID frameImageId, String frameUrl, boolean frameApproved, String videoState, String videoUrl,
+                     String videoError, String frameReference, UUID speakerId, String voice) {
+            this(id, position, description, narration, characterIds, frameImageId, frameUrl, frameApproved, videoState,
+                    videoUrl, videoError, frameReference, speakerId, voice, List.of());
+        }
     }
+
+    /**
+     * Uma fala da cena.
+     *
+     * @param speakerId quem diz (do elenco, presente na cena); null = o narrador, em off
+     * @param voice     como é a voz (ex.: "voz doce de menina de 8 anos"); pode ser vazio
+     */
+    public record Line(UUID speakerId, String text, String voice) {
+    }
+
+    /** O máximo de falas numa cena (5 segundos não cabem mais que isso). */
+    public static final int MAX_LINES = 6;
+    static final int MAX_LINE = 160;
+    static final int MAX_CAPTION = 300;
+    private static final tools.jackson.databind.json.JsonMapper JSON =
+            tools.jackson.databind.json.JsonMapper.builder().build();
 
     /** {@code chapterId}/{@code chapterTitle}: o capítulo de onde o episódio veio (null = roteiro do livro inteiro). */
     public record Episode(UUID id, int number, String title, String synopsis, boolean approved, UUID chapterId,
@@ -244,13 +268,15 @@ public class NovelaStudio {
             for (NovelaScripts.Scene scene : episode.scenes()) {
                 jdbc.sql("""
                                 insert into novela.scenes (id, episode_id, position, description, narration, character_ids,
-                                                           speaker_id, voice, updated_at)
+                                                           speaker_id, voice, lines, updated_at)
                                 values (:id, :episode, :position, :description, :narration, :characters, :speaker,
-                                        :voice, :now)
+                                        :voice, cast(:lines as jsonb), :now)
                                 """)
                         .param("id", UUID.randomUUID()).param("episode", episodeId).param("position", position++)
                         .param("description", scene.description()).param("narration", scene.narration())
                         .param("speaker", scene.speakerId()).param("voice", blankToNull(scene.voice()))
+                        .param("lines", json(scene.narration() == null || scene.narration().isBlank() ? List.of()
+                                : List.of(new Line(scene.speakerId(), scene.narration(), blankToNull(scene.voice())))))
                         .param("characters", scene.characterIds().toArray(new UUID[0])).param("now", now).update();
             }
         }
@@ -355,34 +381,193 @@ public class NovelaStudio {
     @Transactional
     public Scene editScene(UUID ownerId, UUID bookId, UUID sceneId, String description, String narration,
                            List<UUID> characterIds, UUID speakerId, String voice) {
+        String line = narration == null ? "" : narration.strip();
+        if (line.length() > MAX_LINE) {
+            throw ApiException.unprocessable("novela_scene_invalid", "A narração passa de 160 caracteres.");
+        }
+        return editScene(ownerId, bookId, sceneId, description, characterIds,
+                line.isEmpty() ? List.of() : List.of(new Line(speakerId, line, voice)));
+    }
+
+    /**
+     * O autor reescreve a cena com as falas em ordem. Mudar a descrição ou quem aparece desaprova o quadro; as falas
+     * não (o quadro não mostra o que é dito).
+     */
+    @Transactional
+    public Scene editScene(UUID ownerId, UUID bookId, UUID sceneId, String description, List<UUID> characterIds,
+                           List<Line> lines) {
         NovelaService.Novela novela = novelas.get(ownerId, bookId);
         Scene current = scene(ownerId, bookId, sceneId);
+        String text = sceneText(description);
+        List<UUID> who = who(novela, characterIds);
+        List<Line> said = cleanLines(lines, who);
+        boolean changed = !text.equals(current.description()) || !who.equals(current.characterIds());
+        Line first = said.isEmpty() ? null : said.getFirst();
+        jdbc.sql("""
+                        update novela.scenes set description = :description, narration = :narration,
+                               character_ids = :characters, speaker_id = :speaker, voice = :voice,
+                               lines = cast(:lines as jsonb), updated_at = :now,
+                               frame_approved_at = case when :changed then null else frame_approved_at end
+                         where id = :id
+                        """)
+                .param("description", text).param("narration", caption(said))
+                .param("characters", who.toArray(new UUID[0])).param("speaker", first == null ? null : first.speakerId())
+                .param("voice", first == null ? null : first.voice()).param("lines", json(said))
+                .param("changed", changed).param("now", now()).param("id", sceneId).update();
+        return scene(ownerId, bookId, sceneId);
+    }
+
+    /** Uma cena escrita à mão, no fim do episódio. */
+    public Script addScene(UUID ownerId, UUID bookId, UUID episodeId, String description, List<UUID> characterIds,
+                           List<Line> lines) {
+        NovelaService.Novela novela = novelas.get(ownerId, bookId);
+        UUID novelaId = novelaId(bookId);
+        String text = sceneText(description);
+        List<UUID> who = who(novela, characterIds);
+        List<Line> said = cleanLines(lines, who);
+        Line first = said.isEmpty() ? null : said.getFirst();
+        tx.executeWithoutResult(status -> {
+            requireEpisode(novelaId, episodeId);
+            Integer last = jdbc.sql("select max(position) from novela.scenes where episode_id = :episode")
+                    .param("episode", episodeId).query(Integer.class).optional().orElse(null);
+            int position = last == null ? 1 : last + 1;
+            if (position > MAX_SCENES_PER_EPISODE) {
+                throw ApiException.unprocessable("novela_scene_invalid",
+                        "Um episódio tem no máximo %d cenas.".formatted(MAX_SCENES_PER_EPISODE));
+            }
+            jdbc.sql("""
+                            insert into novela.scenes (id, episode_id, position, description, narration, character_ids,
+                                                       speaker_id, voice, lines, updated_at)
+                            values (:id, :episode, :position, :description, :narration, :characters, :speaker, :voice,
+                                    cast(:lines as jsonb), :now)
+                            """)
+                    .param("id", UUID.randomUUID()).param("episode", episodeId).param("position", position)
+                    .param("description", text).param("narration", caption(said))
+                    .param("characters", who.toArray(new UUID[0])).param("speaker", first == null ? null : first.speakerId())
+                    .param("voice", first == null ? null : first.voice()).param("lines", json(said))
+                    .param("now", now()).update();
+        });
+        return script(ownerId, bookId);
+    }
+
+    /** O máximo de cenas num episódio feito à mão (um minuto). */
+    static final int MAX_SCENES_PER_EPISODE = 12;
+
+    /** Um episódio vazio, no fim do roteiro, para o autor encher de cenas à mão. */
+    public Script addEpisode(UUID ownerId, UUID bookId, String title) {
+        novelas.get(ownerId, bookId);
+        String name = title == null ? "" : title.strip();
+        if (name.isEmpty() || name.length() > 80) {
+            throw ApiException.unprocessable("novela_episode_invalid", "Dê um nome ao episódio, em até 80 caracteres.");
+        }
+        UUID novelaId = novelaId(bookId);
+        if (novelaId == null) {
+            throw ApiException.unprocessable("novela_style_required", "Escolha primeiro o estilo da novela.");
+        }
+        tx.executeWithoutResult(status -> {
+            Integer last = jdbc.sql("select max(number) from novela.episodes where novela_id = :novela")
+                    .param("novela", novelaId).query(Integer.class).optional().orElse(null);
+            jdbc.sql("""
+                            insert into novela.episodes (id, novela_id, number, title, synopsis, created_at, updated_at)
+                            values (:id, :novela, :number, :title, null, :now, :now)
+                            """)
+                    .param("id", UUID.randomUUID()).param("novela", novelaId).param("number", last == null ? 1 : last + 1)
+                    .param("title", name).param("now", now()).update();
+        });
+        return script(ownerId, bookId);
+    }
+
+    /** Apaga o roteiro inteiro (episódios, cenas e os vídeos delas); quadros ficam na galeria e filmes continuam. */
+    public Script deleteScript(UUID ownerId, UUID bookId) {
+        novelas.get(ownerId, bookId);
+        UUID novelaId = novelaId(bookId);
+        if (novelaId == null) {
+            return script(ownerId, bookId);
+        }
+        List<String> clips = tx.execute(status -> {
+            List<String> urls = jdbc.sql("""
+                            select s.video_url from novela.scenes s join novela.episodes e on e.id = s.episode_id
+                             where e.novela_id = :novela and s.video_url is not null
+                            """)
+                    .param("novela", novelaId).query(String.class).list();
+            jdbc.sql("delete from novela.episodes where novela_id = :novela").param("novela", novelaId).update();
+            return urls;
+        });
+        deleteClips(clips);
+        log.info("Roteiro da novela do livro {} apagado ({} vídeos)", bookId, clips.size());
+        return script(ownerId, bookId);
+    }
+
+    /** Limpa os momentos sugeridos pela IA; os episódios já escritos a partir deles ficam. */
+    public Script clearMoments(UUID ownerId, UUID bookId) {
+        novelas.get(ownerId, bookId);
+        UUID novelaId = novelaId(bookId);
+        if (novelaId != null) {
+            jdbc.sql("delete from novela.moments where novela_id = :novela").param("novela", novelaId).update();
+        }
+        return script(ownerId, bookId);
+    }
+
+    private static String sceneText(String description) {
         String text = description == null ? "" : description.strip();
         if (text.isEmpty() || text.length() > 400) {
             throw ApiException.unprocessable("novela_scene_invalid", "Descreva a cena em até 400 caracteres.");
         }
-        String line = narration == null ? "" : narration.strip();
-        if (line.length() > 160) {
-            throw ApiException.unprocessable("novela_scene_invalid", "A narração passa de 160 caracteres.");
-        }
+        return text;
+    }
+
+    private static List<UUID> who(NovelaService.Novela novela, List<UUID> characterIds) {
         List<UUID> cast = novela.cast().stream().map(NovelaService.CastMember::characterId).toList();
-        List<UUID> who = characterIds == null ? List.of() : characterIds.stream().distinct().filter(cast::contains).limit(4).toList();
-        boolean changed = !text.equals(current.description()) || !who.equals(current.characterIds());
-        String tone = voice == null ? "" : voice.strip();
-        if (tone.length() > 80) {
-            throw ApiException.unprocessable("novela_scene_invalid", "Descreva a voz em até 80 caracteres.");
+        return characterIds == null ? List.of()
+                : characterIds.stream().distinct().filter(cast::contains).limit(4).toList();
+    }
+
+    /**
+     * As falas limpas: sem fala vazia, texto até 160 e voz até 80 caracteres; quem fala precisa estar na cena (senão
+     * vira o narrador).
+     */
+    static List<Line> cleanLines(List<Line> lines, List<UUID> who) {
+        if (lines == null) {
+            return List.of();
         }
-        UUID speaker = speakerId != null && who.contains(speakerId) ? speakerId : null;
-        jdbc.sql("""
-                        update novela.scenes set description = :description, narration = :narration,
-                               character_ids = :characters, speaker_id = :speaker, voice = :voice, updated_at = :now,
-                               frame_approved_at = case when :changed then null else frame_approved_at end
-                         where id = :id
-                        """)
-                .param("description", text).param("narration", line).param("characters", who.toArray(new UUID[0]))
-                .param("speaker", speaker).param("voice", blankToNull(tone))
-                .param("changed", changed).param("now", now()).param("id", sceneId).update();
-        return scene(ownerId, bookId, sceneId);
+        List<Line> out = new ArrayList<>();
+        for (Line line : lines) {
+            String text = line == null || line.text() == null ? "" : line.text().strip();
+            if (text.isEmpty()) {
+                continue;
+            }
+            if (text.length() > MAX_LINE) {
+                throw ApiException.unprocessable("novela_scene_invalid", "Cada fala tem até 160 caracteres.");
+            }
+            String voice = line.voice() == null ? "" : line.voice().strip();
+            if (voice.length() > 80) {
+                throw ApiException.unprocessable("novela_scene_invalid", "Descreva a voz em até 80 caracteres.");
+            }
+            UUID speaker = line.speakerId() != null && who.contains(line.speakerId()) ? line.speakerId() : null;
+            out.add(new Line(speaker, text, voice.isEmpty() ? null : voice));
+        }
+        if (out.size() > MAX_LINES) {
+            throw ApiException.unprocessable("novela_scene_invalid",
+                    "Uma cena tem no máximo %d falas.".formatted(MAX_LINES));
+        }
+        return out;
+    }
+
+    /** A legenda da cena: as falas juntas, na ordem. */
+    static String caption(List<Line> lines) {
+        String text = String.join(" ", lines.stream().map(Line::text).toList());
+        return text.length() > MAX_CAPTION ? text.substring(0, MAX_CAPTION) : text;
+    }
+
+    private static String json(List<Line> lines) {
+        return JSON.writeValueAsString(lines);
+    }
+
+    private static List<Line> lines(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        return List.of(JSON.readValue(json, Line[].class));
     }
 
     /**
@@ -519,13 +704,25 @@ public class NovelaStudio {
                     .map(ref -> ref.startsWith("https://") ? ref : "data:image/jpeg;base64," + ref)
                     .ifPresent(ref -> cast.add(new Cast(member.name(), ref)));
         }
-        String speaker = scene.speakerId() == null || members.get(scene.speakerId()) == null ? null
-                : members.get(scene.speakerId()).name();
-        return new VideoModel.Shot(referencePrompt(scene, change, novela.style(), cast, speaker), frame,
+        Map<UUID, String> names = new LinkedHashMap<>();
+        members.forEach((id, member) -> names.put(id, member.name()));
+        return new VideoModel.Shot(referencePrompt(scene, change, novela.style(), cast, names), frame,
                 cast.stream().map(Cast::reference).toList());
     }
 
-    static String referencePrompt(Scene scene, String change, String style, List<Cast> cast, String speaker) {
+    /** As falas da cena; a cena antiga (sem lista) tem uma só, a narração. */
+    static List<Line> spoken(Scene scene) {
+        if (scene.lines() != null && !scene.lines().isEmpty()) {
+            return scene.lines();
+        }
+        String line = scene.narration() == null ? "" : scene.narration().strip();
+        return line.isEmpty() ? List.of() : List.of(new Line(scene.speakerId(), line, scene.voice()));
+    }
+
+    /**
+     * @param names o nome de cada personagem do elenco (para dizer quem fala cada fala)
+     */
+    static String referencePrompt(Scene scene, String change, String style, List<Cast> cast, Map<UUID, String> names) {
         StringBuilder out = new StringBuilder();
         out.append("Cinematic vertical short drama shot, ").append(styleWords(style)).append(". ");
         out.append("@Image1 is the storyboard frame: keep its composition, setting, lighting and clothing. ");
@@ -534,15 +731,23 @@ public class NovelaStudio {
                     .append(" (same face, hair and body; clothing as in @Image1). ");
         }
         out.append("Scene: ").append(scene.description()).append(' ');
-        String line = scene.narration() == null ? "" : scene.narration().strip();
-        if (!line.isEmpty()) {
-            String voice = scene.voice() == null || scene.voice().isBlank() ? "" : ", with " + scene.voice().strip();
+        List<Line> lines = spoken(scene);
+        if (lines.size() > 1) {
+            out.append("Dialogue, in this exact order, each line by its own distinct voice: ");
+        }
+        for (int i = 0; i < lines.size(); i++) {
+            Line line = lines.get(i);
+            String speaker = line.speakerId() == null ? null : names.get(line.speakerId());
+            String voice = line.voice() == null || line.voice().isBlank() ? "" : ", with " + line.voice().strip();
+            if (i > 0) {
+                out.append("Then ");
+            }
             if (speaker != null) {
                 out.append(speaker).append(" says in Brazilian Portuguese, lips moving in sync").append(voice)
-                        .append(": \"").append(line).append("\" ");
+                        .append(": \"").append(line.text()).append("\" ");
             } else {
                 out.append("Voice-over narration in Brazilian Portuguese")
-                        .append(voice.isEmpty() ? ", calm narrator voice" : voice).append(": \"").append(line)
+                        .append(voice.isEmpty() ? ", calm narrator voice" : voice).append(": \"").append(line.text())
                         .append("\" ");
             }
         }
@@ -840,7 +1045,7 @@ public class NovelaStudio {
 
     private static final String SCENE_SELECT = """
             select s.id, s.position, s.description, s.narration, s.character_ids, s.frame_image_id, s.frame_approved_at,
-                   s.video_status, s.video_url, s.video_error, s.frame_reference, s.speaker_id, s.voice
+                   s.video_status, s.video_url, s.video_error, s.frame_reference, s.speaker_id, s.voice, s.lines
               from novela.scenes s""";
 
     private Scene sceneOf(ResultSet rs, UUID universeId, Map<UUID, String> cache) throws SQLException {
@@ -851,7 +1056,8 @@ public class NovelaStudio {
                 rs.getString("narration"), uuids(rs.getArray("character_ids")), frameUrl == null ? null : frame,
                 frameUrl, frameUrl != null && rs.getTimestamp("frame_approved_at") != null,
                 rs.getString("video_status"), rs.getString("video_url"), rs.getString("video_error"),
-                rs.getString("frame_reference"), rs.getObject("speaker_id", UUID.class), rs.getString("voice"));
+                rs.getString("frame_reference"), rs.getObject("speaker_id", UUID.class), rs.getString("voice"),
+                lines(rs.getString("lines")));
     }
 
     private static List<UUID> uuids(Array array) throws SQLException {
