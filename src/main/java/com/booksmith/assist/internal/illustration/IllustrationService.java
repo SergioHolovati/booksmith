@@ -251,6 +251,11 @@ public class IllustrationService {
         // Retratos quando pedidos (e existirem); senão as folhas; sem folhas, os retratos
         boolean portraits = ("portraits".equals(request.format()) && !cast.references().isEmpty()) || sheets.isEmpty();
         List<String> references = new ArrayList<>(portraits ? cast.references() : sheets);
+        List<String> names = cast.people().stream().map(IllustrationPrompt.Person::name).toList();
+        // De quem é cada referência: os retratos seguem quem tem retrato; as folhas vêm na ordem da cena (só dá para
+        // afirmar quando há uma folha por pessoa)
+        List<String> refNames = portraits ? cast.portraitNames()
+                : sheets.size() == names.size() ? names : null;
         String look = portraits ? "faces and bodies exactly as in the character portraits"
                 : "characters exactly as in the reference sheets";
         String change = change(request);
@@ -261,9 +266,11 @@ public class IllustrationService {
                             "O quadro anterior não está mais na galeria. Gere do zero."));
             references.addFirst(previous);
             prompt = IllustrationPrompt.frameEdit(style, request.scene(), change, cast.people(), look);
+            prompt = prompt + " " + IllustrationPrompt.whoIsWho(names, refNames, 2) + ".";
         } else {
             prompt = IllustrationPrompt.scene(style, request.scene(), null, cast.people(), null, null, null,
                     "vertical cinematic film still, " + look);
+            prompt = prompt + " " + IllustrationPrompt.whoIsWho(names, refNames, 1) + ".";
         }
         int[] size = IllustrationPrompt.FRAME_SIZE;
         return new Plan(FRAME, prompt, size[0], size[1], references, cast.ids(), "Quadro da novela (IA)", null,
@@ -308,16 +315,20 @@ public class IllustrationService {
         }
         List<IllustrationPrompt.Person> people = new ArrayList<>();
         List<String> references = new ArrayList<>();
+        List<String> portraitNames = new ArrayList<>();
         for (UUID id : ids) {
             KnownEntity character = characters.get(id);
             if (character == null) {
                 throw ApiException.unprocessable("illustration_invalid", "Personagem não encontrado neste universo.");
             }
             people.add(person(character));
-            universes.portraitReference(universeId, id).ifPresent(references::add);
+            universes.portraitReference(universeId, id).ifPresent(ref -> {
+                references.add(ref);
+                portraitNames.add(character.name());
+            });
         }
         boolean minors = ids.stream().map(characters::get).anyMatch(IllustrationService::isMinor);
-        return new Cast(ids, people, references, minors);
+        return new Cast(ids, people, references, portraitNames, minors);
     }
 
     private Result run(UUID ownerId, UUID universeId, Plan plan) {
@@ -432,7 +443,8 @@ public class IllustrationService {
                         List<UUID> entityIds, String caption, UUID portraitFor, boolean minors) {
     }
 
+    /** {@code portraitNames}: o nome de cada retrato em {@code references}, na mesma ordem. */
     private record Cast(List<UUID> ids, List<IllustrationPrompt.Person> people, List<String> references,
-                        boolean minors) {
+                        List<String> portraitNames, boolean minors) {
     }
 }

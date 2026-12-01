@@ -199,6 +199,33 @@ final class IllustrationPrompt {
     }
 
     /**
+     * Quem é quem no quadro: quantas pessoas aparecem (nem mais, nem menos) e qual imagem de referência é de cada uma.
+     * Sem isso, com dois personagens o gerador às vezes troca os rostos ou põe gente a mais.
+     *
+     * @param people    os nomes de quem aparece, na ordem da cena
+     * @param refNames  o nome de cada imagem de referência, na ordem em que vão (null = não se sabe; só conta)
+     * @param firstRef  o número da primeira referência de personagem (2 quando a 1 é o quadro anterior)
+     */
+    static String whoIsWho(List<String> people, List<String> refNames, int firstRef) {
+        if (people.isEmpty()) {
+            return "No people in the frame";
+        }
+        StringBuilder out = new StringBuilder();
+        out.append(people.size() == 1 ? "Exactly one person in the frame: " + people.getFirst()
+                : "Exactly " + people.size() + " people in the frame: " + String.join(", ", people));
+        out.append("; no other people, no extras, no crowd");
+        if (refNames != null && !refNames.isEmpty()) {
+            List<String> map = new ArrayList<>();
+            for (int i = 0; i < refNames.size(); i++) {
+                map.add("reference image " + (firstRef + i) + " is " + refNames.get(i));
+            }
+            out.append(". ").append(String.join(", ", map))
+                    .append("; each person keeps the face, hair and body of their own reference, never swapped");
+        }
+        return out.toString();
+    }
+
+    /**
      * Ajuste de uma imagem já gerada (retrato, cena, capa, folha): a primeira referência é a imagem atual e só muda o
      * que o autor pediu; o pedido original vem depois, como contexto.
      */

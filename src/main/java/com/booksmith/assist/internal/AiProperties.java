@@ -20,7 +20,17 @@ public record AiProperties(String provider, int dailyLimit, int concurrency, Ant
         unlimitedUsers = unlimitedUsers == null ? java.util.Set.of() : java.util.Set.copyOf(unlimitedUsers);
     }
 
-    /** @param apiKey vazio = sem chave: a API sobe com a IA desligada e um aviso no log */
-    public record Anthropic(String apiKey, String model) {
+    /**
+     * @param apiKey      vazio = sem chave: a API sobe com a IA desligada e um aviso no log
+     * @param model       o modelo do dia a dia (revisão, sugestões, perguntas)
+     * @param scriptModel o modelo do roteiro e dos momentos da novela, onde a precisão economiza vídeo; vazio = o
+     *                    mesmo de {@code model}
+     */
+    public record Anthropic(String apiKey, String model, String scriptModel) {
+
+        /** O modelo do roteiro da novela. */
+        public String scriptModelOrDefault() {
+            return scriptModel == null || scriptModel.isBlank() ? model : scriptModel;
+        }
     }
 }

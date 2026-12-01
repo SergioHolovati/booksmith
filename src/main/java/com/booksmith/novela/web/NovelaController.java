@@ -165,6 +165,32 @@ class NovelaController {
         return studio.requestVideo(currentUser.id(), bookId, sceneId, request == null ? null : request.change());
     }
 
+    /** {@code position}: 1 = o primeiro. */
+    record MoveRequest(@NotNull Integer position) {
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping(BASE + "/episodes/{episodeId}")
+    NovelaStudio.Script deleteEpisode(@PathVariable UUID bookId, @PathVariable UUID episodeId) {
+        return studio.deleteEpisode(currentUser.id(), bookId, episodeId);
+    }
+
+    @PutMapping(BASE + "/episodes/{episodeId}/position")
+    NovelaStudio.Script moveEpisode(@PathVariable UUID bookId, @PathVariable UUID episodeId,
+                                    @RequestBody @Valid MoveRequest request) {
+        return studio.moveEpisode(currentUser.id(), bookId, episodeId, request.position());
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping(BASE + "/scenes/{sceneId}")
+    NovelaStudio.Script deleteScene(@PathVariable UUID bookId, @PathVariable UUID sceneId) {
+        return studio.deleteScene(currentUser.id(), bookId, sceneId);
+    }
+
+    @PutMapping(BASE + "/scenes/{sceneId}/position")
+    NovelaStudio.Script moveScene(@PathVariable UUID bookId, @PathVariable UUID sceneId,
+                                  @RequestBody @Valid MoveRequest request) {
+        return studio.moveScene(currentUser.id(), bookId, sceneId, request.position());
+    }
+
     @PutMapping(BASE + "/cast/{characterId}/approval")
     NovelaService.Novela approve(@PathVariable UUID bookId, @PathVariable UUID characterId,
                                  @RequestBody @Valid ApproveRequest request) {

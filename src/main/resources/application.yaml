@@ -171,6 +171,9 @@ booksmith:
       api-key: ${ANTHROPIC_API_KEY:}
       # Haiku: o mais barato (~R$ 0,04 por revisão completa); trocar de modelo é só configurar
       model: ${ANTHROPIC_MODEL:claude-haiku-5-5}
+      # Roteiro e momentos da novela: o Opus, com esforço alto. Separa melhor as cenas e não troca personagens;
+      # ~R$ 2 por roteiro, contra ~R$ 13,70 de cada cena de vídeo que sairia errada.
+      script-model: ${ANTHROPIC_SCRIPT_MODEL:claude-opus-5-5}
   # Ilustrações com IA (Estúdio Visual): flux (Black Forest Labs), fake (imagem de teste, sem custo) ou off.
   # Sem BFL_API_KEY, o flux fica desligado. Cerca de US$ 0,03 por retrato e US$ 0,045 por cena com referência.
   illustrations:

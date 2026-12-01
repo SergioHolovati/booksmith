@@ -105,4 +105,23 @@ class NovelaScriptServiceTest {
         String request = NovelaScriptService.request("O Farol", "A tempestade", "anime", CAST, 2, "texto");
         assertThat(request).contains("Material: só o capítulo \"A tempestade\"");
     }
+
+    @Test
+    void aliasesAndLookGoToTheAiAndANicknameFindsTheCharacter() {
+        var lia = new NovelaScripts.CastMember(LIA, "Lia Moraes", "Adulto", List.of("Lia", "a faroleira", "Moraes"),
+                "feminino, cabelo ruivo");
+        var ben = new NovelaScripts.CastMember(BEN, "Ben", "Criança", List.of("o menino", "Moraes"), null);
+        String request = NovelaScriptService.request("O Farol", null, "anime", List.of(lia, ben), 1, "texto");
+        assertThat(request).contains("- Lia Moraes (Adulto); também chamado de: Lia, a faroleira, Moraes; "
+                + "aparência: feminino, cabelo ruivo", "- Ben (Criança); também chamado de: o menino, Moraes");
+        var names = NovelaScriptService.names(List.of(lia, ben));
+        assertThat(names).containsEntry("a faroleira", LIA).containsEntry("o menino", BEN)
+                .doesNotContainKey("moraes"); // os dois são Moraes: não dá para saber quem é
+        var scenes = List.of(new IdeaModel.ScriptScene("A faroleira sobe.", "Te achei.", List.of("a faroleira"),
+                "A Faroleira", ""));
+        var first = NovelaScriptService.clean(List.of(new IdeaModel.ScriptEpisode("T", "S", scenes)),
+                List.of(lia, ben), 1).getFirst().scenes().getFirst();
+        assertThat(first.characterIds()).containsExactly(LIA);
+        assertThat(first.speakerId()).isEqualTo(LIA);
+    }
 }

@@ -5,6 +5,8 @@ import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.JsonValue;
 import com.anthropic.errors.AnthropicException;
 import com.anthropic.models.messages.MessageCreateParams;
+import com.anthropic.models.messages.OutputConfig;
+import com.anthropic.models.messages.StructuredOutputConfig;
 import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.StructuredMessageCreateParams;
 import com.booksmith.common.error.ApiException;
@@ -27,6 +29,7 @@ class ClaudeIdeas implements IdeaModel {
 
     private final AnthropicClient client;
     private final String model;
+    private final String scriptModel;
 
     ClaudeIdeas(AiProperties.Anthropic config) {
         if (config.apiKey() == null || config.apiKey().isBlank()) {
@@ -34,6 +37,7 @@ class ClaudeIdeas implements IdeaModel {
         }
         this.client = AnthropicOkHttpClient.builder().apiKey(config.apiKey()).build();
         this.model = config.model();
+        this.scriptModel = config.scriptModelOrDefault();
     }
 
     @Override
@@ -91,14 +95,14 @@ class ClaudeIdeas implements IdeaModel {
     @Override
     public List<ScriptEpisode> script(Prompt prompt) {
         List<ScriptEpisode> episodes = new ArrayList<>();
-        ask(prompt, Script.class).forEach(s -> episodes.addAll(s.episodes()));
+        careful(prompt, Script.class).forEach(s -> episodes.addAll(s.episodes()));
         return episodes;
     }
 
     @Override
     public List<FoundMoment> moments(Prompt prompt) {
         List<FoundMoment> moments = new ArrayList<>();
-        ask(prompt, MomentList.class).forEach(m -> moments.addAll(m.moments()));
+        careful(prompt, MomentList.class).forEach(m -> moments.addAll(m.moments()));
         return moments;
     }
 
@@ -109,16 +113,32 @@ class ClaudeIdeas implements IdeaModel {
 
     /** Um pedido com saída estruturada no formato {@code type}; devolve cada bloco de texto já convertido. */
     private <T> List<T> ask(Prompt prompt, Class<T> type) {
+        return ask(prompt, type, model, 16_000L, null);
+    }
+
+    /**
+     * O roteiro e os momentos da novela: o modelo mais preciso, pensando com esforço alto. Um personagem trocado na
+     * cena vira um quadro e um vídeo errados, que custam bem mais que o pedido.
+     */
+    private <T> List<T> careful(Prompt prompt, Class<T> type) {
+        return ask(prompt, type, scriptModel, 32_000L, OutputConfig.Effort.HIGH);
+    }
+
+    private <T> List<T> ask(Prompt prompt, Class<T> type, String modelName, long maxTokens, OutputConfig.Effort effort) {
         var builder = MessageCreateParams.builder()
-                .model(model)
-                .maxTokens(16_000L)
+                .model(modelName)
+                .maxTokens(maxTokens)
                 .system(prompt.system())
                 .addUserMessage(prompt.user());
-        if (supportsFallback(model)) {
+        if (supportsFallback(modelName)) {
             builder.putAdditionalHeader("anthropic-beta", FALLBACK_BETA)
                     .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"));
         }
-        StructuredMessageCreateParams<T> params = builder.outputConfig(type).build();
+        var output = StructuredOutputConfig.<T>builder().format(type);
+        if (effort != null) {
+            output.effort(effort);
+        }
+        StructuredMessageCreateParams<T> params = builder.outputConfig(type).outputConfig(output.build()).build();
         try {
             var message = client.messages().create(params);
             var usage = message.usage();
