@@ -1,0 +1,75 @@
+package com.booksmith.novela.internal;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+/** O que a tela da novela recebe: o roteiro (episódios, cenas, falas), os momentos do livro e os filmes. */
+public final class NovelaModel {
+
+    /** O máximo de falas numa cena (5 segundos não cabem mais que isso). */
+    public static final int MAX_LINES = 6;
+    /** O máximo de cenas num filme (um minuto com cenas de 5 segundos). */
+    public static final int MAX_FILM_SCENES = 12;
+
+    private NovelaModel() {
+    }
+
+    /**
+     * @param frameUrl  o quadro atual (null se não gerado)
+     * @param videoUrl  o vídeo pronto (null enquanto não)
+     * @param videoState null, queued, ready, failed ou moderated
+     * @param frameReference de onde o quadro tira a cara dos personagens: {@code sheets} (folhas) ou {@code portraits}
+     * @param speakerId      quem diz a narração em voz no vídeo (do elenco); null = o narrador, em off
+     * @param voice          o tipo de voz (ex.: "voz de menina de 8 anos"); pode ser vazio
+     * @param lines          as falas em ordem (quem diz, o texto e a voz); a narração é a legenda, as falas juntas
+     */
+    public record Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
+                        UUID frameImageId, String frameUrl, boolean frameApproved, String videoState, String videoUrl,
+                        String videoError, String frameReference, UUID speakerId, String voice, List<Line> lines) {
+
+        public Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
+                     UUID frameImageId, String frameUrl, boolean frameApproved, String videoState, String videoUrl,
+                     String videoError, String frameReference, UUID speakerId, String voice) {
+            this(id, position, description, narration, characterIds, frameImageId, frameUrl, frameApproved, videoState,
+                    videoUrl, videoError, frameReference, speakerId, voice, List.of());
+        }
+    }
+
+    /**
+     * Uma fala da cena.
+     *
+     * @param speakerId quem diz (do elenco, presente na cena); null = o narrador, em off
+     * @param voice     como é a voz (ex.: "voz doce de menina de 8 anos"); pode ser vazio
+     */
+    public record Line(UUID speakerId, String text, String voice) {
+    }
+
+    /** {@code chapterId}/{@code chapterTitle}: o capítulo de onde o episódio veio (null = roteiro do livro inteiro). */
+    public record Episode(UUID id, int number, String title, String synopsis, boolean approved, UUID chapterId,
+                          String chapterTitle, List<Scene> scenes) {
+    }
+
+    /**
+     * Um filme montado com as cenas prontas que o autor escolheu.
+     *
+     * @param status rendering, ready ou failed
+     */
+    public record Film(UUID id, String title, List<UUID> sceneIds, String status, String url, String error,
+                       Double seconds, Instant createdAt) {
+    }
+
+    /** Um momento do livro que a IA separou; {@code used}: já tem episódio escrito a partir dele. */
+    public record Moment(UUID id, UUID chapterId, Integer chapterPosition, String chapterTitle, int position,
+                         String title, String summary, String excerpt, List<UUID> characterIds, boolean used) {
+    }
+
+    /**
+     * {@code videoEnabled}: o servidor tem o gerador de vídeo ligado; {@code videoPaused}: ligado, mas sem crédito na
+     * conta usada (os botões de vídeo ficam desligados até recarregar); {@code videoCredit}: de onde sai o crédito
+     * ({@code own}, {@code house} ou {@code missing}, que pede a chave).
+     */
+    public record Script(List<Episode> episodes, List<Film> films, List<Moment> moments, boolean videoEnabled,
+                         int sceneSeconds, boolean videoPaused, String videoCredit) {
+    }
+}

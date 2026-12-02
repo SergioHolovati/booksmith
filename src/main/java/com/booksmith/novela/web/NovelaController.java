@@ -1,8 +1,13 @@
 package com.booksmith.novela.web;
 
 import com.booksmith.identity.api.CurrentUser;
+import com.booksmith.novela.internal.NovelaFilms;
+import com.booksmith.novela.internal.NovelaModel;
+import com.booksmith.novela.internal.NovelaOrganizer;
+import com.booksmith.novela.internal.NovelaReads;
 import com.booksmith.novela.internal.NovelaService;
 import com.booksmith.novela.internal.NovelaStudio;
+import com.booksmith.novela.internal.SceneVideos;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -29,6 +34,10 @@ class NovelaController {
 
     private final NovelaService novelas;
     private final NovelaStudio studio;
+    private final NovelaReads reads;
+    private final SceneVideos sceneVideos;
+    private final NovelaOrganizer organizer;
+    private final NovelaFilms films;
     private final com.booksmith.novela.internal.VideoKeys keys;
     private final CurrentUser currentUser;
 
@@ -111,8 +120,8 @@ class NovelaController {
     // ===== Roteiro, storyboard e vídeo =====
 
     @GetMapping(BASE + "/script")
-    NovelaStudio.Script script(@PathVariable UUID bookId) {
-        return studio.script(currentUser.id(), bookId);
+    NovelaModel.Script script(@PathVariable UUID bookId) {
+        return reads.script(currentUser.id(), bookId);
     }
 
     /**
@@ -124,7 +133,7 @@ class NovelaController {
 
     /** Com {@code momentIds}, um episódio por momento escolhido; senão, {@code episodes} do livro ou do capítulo. */
     @PostMapping(BASE + "/script")
-    NovelaStudio.Script writeScript(@PathVariable UUID bookId, @RequestBody ScriptRequest request) {
+    NovelaModel.Script writeScript(@PathVariable UUID bookId, @RequestBody ScriptRequest request) {
         if (request.momentIds() != null && !request.momentIds().isEmpty()) {
             return studio.writeFromMoments(currentUser.id(), bookId, request.momentIds());
         }
@@ -141,7 +150,7 @@ class NovelaController {
 
     /** A IA separa os momentos que rendem cena (gasta um uso de IA). */
     @PostMapping(BASE + "/moments")
-    NovelaStudio.Script moments(@PathVariable UUID bookId, @RequestBody(required = false) MomentsRequest request) {
+    NovelaModel.Script moments(@PathVariable UUID bookId, @RequestBody(required = false) MomentsRequest request) {
         return studio.findMoments(currentUser.id(), bookId, request == null ? null : request.chapterId());
     }
 
@@ -152,24 +161,24 @@ class NovelaController {
     /** Monta o filme em segundo plano (202): consulte o roteiro até ele ficar pronto. */
     @PostMapping(BASE + "/films")
     @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.ACCEPTED)
-    NovelaStudio.Film film(@PathVariable UUID bookId, @RequestBody @Valid FilmRequest request) {
-        return studio.createFilm(currentUser.id(), bookId, request.title(), request.sceneIds());
+    NovelaModel.Film film(@PathVariable UUID bookId, @RequestBody @Valid FilmRequest request) {
+        return films.createFilm(currentUser.id(), bookId, request.title(), request.sceneIds());
     }
 
     @DeleteMapping(BASE + "/films/{filmId}")
     @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
     void deleteFilm(@PathVariable UUID bookId, @PathVariable UUID filmId) {
-        studio.deleteFilm(currentUser.id(), bookId, filmId);
+        films.deleteFilm(currentUser.id(), bookId, filmId);
     }
 
     /** {@code speakerId}: quem diz a narração (null = o narrador); {@code voice}: o tipo de voz. */
     record SceneRequest(String description, String narration, List<UUID> characterIds, UUID speakerId, String voice,
-                        List<NovelaStudio.Line> lines) {
+                        List<NovelaModel.Line> lines) {
     }
 
     /** Com {@code lines}, as falas em ordem; sem, a narração única (com quem fala e a voz). */
     @PutMapping(BASE + "/scenes/{sceneId}")
-    NovelaStudio.Scene editScene(@PathVariable UUID bookId, @PathVariable UUID sceneId,
+    NovelaModel.Scene editScene(@PathVariable UUID bookId, @PathVariable UUID sceneId,
                                  @RequestBody SceneRequest request) {
         if (request.lines() != null) {
             return studio.editScene(currentUser.id(), bookId, sceneId, request.description(), request.characterIds(),
@@ -179,12 +188,12 @@ class NovelaController {
                 request.characterIds(), request.speakerId(), request.voice());
     }
 
-    record NewScene(String description, List<UUID> characterIds, List<NovelaStudio.Line> lines) {
+    record NewScene(String description, List<UUID> characterIds, List<NovelaModel.Line> lines) {
     }
 
     /** Uma cena escrita à mão, no fim do episódio. */
     @PostMapping(BASE + "/episodes/{episodeId}/scenes")
-    NovelaStudio.Script addScene(@PathVariable UUID bookId, @PathVariable UUID episodeId,
+    NovelaModel.Script addScene(@PathVariable UUID bookId, @PathVariable UUID episodeId,
                                  @RequestBody NewScene request) {
         return studio.addScene(currentUser.id(), bookId, episodeId, request.description(), request.characterIds(),
                 request.lines());
@@ -195,19 +204,19 @@ class NovelaController {
 
     /** Um episódio vazio, no fim do roteiro. */
     @PostMapping(BASE + "/episodes")
-    NovelaStudio.Script addEpisode(@PathVariable UUID bookId, @RequestBody NewEpisode request) {
+    NovelaModel.Script addEpisode(@PathVariable UUID bookId, @RequestBody NewEpisode request) {
         return studio.addEpisode(currentUser.id(), bookId, request.title());
     }
 
     /** Apaga o roteiro inteiro. */
     @DeleteMapping(BASE + "/script")
-    NovelaStudio.Script deleteScript(@PathVariable UUID bookId) {
-        return studio.deleteScript(currentUser.id(), bookId);
+    NovelaModel.Script deleteScript(@PathVariable UUID bookId) {
+        return organizer.deleteScript(currentUser.id(), bookId);
     }
 
     /** Limpa os momentos sugeridos. */
     @DeleteMapping(BASE + "/moments")
-    NovelaStudio.Script clearMoments(@PathVariable UUID bookId) {
+    NovelaModel.Script clearMoments(@PathVariable UUID bookId) {
         return studio.clearMoments(currentUser.id(), bookId);
     }
 
@@ -220,16 +229,16 @@ class NovelaController {
 
     /** O quadro do storyboard (conta como ilustração). O corpo é opcional. */
     @PostMapping(BASE + "/scenes/{sceneId}/frame")
-    NovelaStudio.Scene frame(@PathVariable UUID bookId, @PathVariable UUID sceneId,
+    NovelaModel.Scene frame(@PathVariable UUID bookId, @PathVariable UUID sceneId,
                              @RequestBody(required = false) FrameRequest request) {
-        return studio.frame(currentUser.id(), bookId, sceneId, request == null ? null : request.reference(),
+        return sceneVideos.frame(currentUser.id(), bookId, sceneId, request == null ? null : request.reference(),
                 request == null ? null : request.change());
     }
 
     @PutMapping(BASE + "/scenes/{sceneId}/frame/approval")
-    NovelaStudio.Scene approveFrame(@PathVariable UUID bookId, @PathVariable UUID sceneId,
+    NovelaModel.Scene approveFrame(@PathVariable UUID bookId, @PathVariable UUID sceneId,
                                     @RequestBody @Valid ApproveRequest request) {
-        return studio.approveFrame(currentUser.id(), bookId, sceneId, request.approved());
+        return sceneVideos.approveFrame(currentUser.id(), bookId, sceneId, request.approved());
     }
 
     /** Pede o vídeo da cena a partir do quadro aprovado; fica pronto em alguns minutos (consulte o roteiro). */
@@ -238,9 +247,9 @@ class NovelaController {
     }
 
     @PostMapping(BASE + "/scenes/{sceneId}/video")
-    NovelaStudio.Scene video(@PathVariable UUID bookId, @PathVariable UUID sceneId,
+    NovelaModel.Scene video(@PathVariable UUID bookId, @PathVariable UUID sceneId,
                              @RequestBody(required = false) VideoRequest request) {
-        return studio.requestVideo(currentUser.id(), bookId, sceneId, request == null ? null : request.change());
+        return sceneVideos.requestVideo(currentUser.id(), bookId, sceneId, request == null ? null : request.change());
     }
 
     /** {@code position}: 1 = o primeiro. */
@@ -248,25 +257,25 @@ class NovelaController {
     }
 
     @DeleteMapping(BASE + "/episodes/{episodeId}")
-    NovelaStudio.Script deleteEpisode(@PathVariable UUID bookId, @PathVariable UUID episodeId) {
-        return studio.deleteEpisode(currentUser.id(), bookId, episodeId);
+    NovelaModel.Script deleteEpisode(@PathVariable UUID bookId, @PathVariable UUID episodeId) {
+        return organizer.deleteEpisode(currentUser.id(), bookId, episodeId);
     }
 
     @PutMapping(BASE + "/episodes/{episodeId}/position")
-    NovelaStudio.Script moveEpisode(@PathVariable UUID bookId, @PathVariable UUID episodeId,
+    NovelaModel.Script moveEpisode(@PathVariable UUID bookId, @PathVariable UUID episodeId,
                                     @RequestBody @Valid MoveRequest request) {
-        return studio.moveEpisode(currentUser.id(), bookId, episodeId, request.position());
+        return organizer.moveEpisode(currentUser.id(), bookId, episodeId, request.position());
     }
 
     @DeleteMapping(BASE + "/scenes/{sceneId}")
-    NovelaStudio.Script deleteScene(@PathVariable UUID bookId, @PathVariable UUID sceneId) {
-        return studio.deleteScene(currentUser.id(), bookId, sceneId);
+    NovelaModel.Script deleteScene(@PathVariable UUID bookId, @PathVariable UUID sceneId) {
+        return organizer.deleteScene(currentUser.id(), bookId, sceneId);
     }
 
     @PutMapping(BASE + "/scenes/{sceneId}/position")
-    NovelaStudio.Script moveScene(@PathVariable UUID bookId, @PathVariable UUID sceneId,
+    NovelaModel.Script moveScene(@PathVariable UUID bookId, @PathVariable UUID sceneId,
                                   @RequestBody @Valid MoveRequest request) {
-        return studio.moveScene(currentUser.id(), bookId, sceneId, request.position());
+        return organizer.moveScene(currentUser.id(), bookId, sceneId, request.position());
     }
 
     @PutMapping(BASE + "/cast/{characterId}/approval")

@@ -15,13 +15,13 @@ class MoveOrderTest {
 
     @Test
     void movesTheItemToThePositionAskedCountingFromOne() {
-        assertThat(NovelaStudio.moved(List.of(A, B, C), C, 1)).containsExactly(C, A, B);
-        assertThat(NovelaStudio.moved(List.of(A, B, C), A, 2)).containsExactly(B, A, C);
+        assertThat(NovelaOrganizer.moved(List.of(A, B, C), C, 1)).containsExactly(C, A, B);
+        assertThat(NovelaOrganizer.moved(List.of(A, B, C), A, 2)).containsExactly(B, A, C);
     }
 
     @Test
     void outOfRangeGoesToTheEnds() {
-        assertThat(NovelaStudio.moved(List.of(A, B, C), B, 99)).containsExactly(A, C, B);
-        assertThat(NovelaStudio.moved(List.of(A, B, C), B, -5)).containsExactly(B, A, C);
+        assertThat(NovelaOrganizer.moved(List.of(A, B, C), B, 99)).containsExactly(A, C, B);
+        assertThat(NovelaOrganizer.moved(List.of(A, B, C), B, -5)).containsExactly(B, A, C);
     }
 }
