@@ -6,6 +6,7 @@ import com.booksmith.manuscript.api.BookLayout;
 import com.booksmith.manuscript.api.CoverPdf;
 import com.booksmith.manuscript.api.ExtraPage;
 import com.booksmith.manuscript.api.Manuscripts;
+import com.booksmith.manuscript.internal.BookCovers;
 import com.booksmith.manuscript.internal.BookService;
 import com.booksmith.manuscript.internal.CoverDesign;
 import com.booksmith.manuscript.web.ManuscriptDtos.BookDetailResponse;
@@ -42,6 +43,7 @@ class BookController {
     private static final int MAX_PAGE_SIZE = 50;
 
     private final BookService bookService;
+    private final BookCovers bookCovers;
     private final CurrentUser currentUser;
     private final Entitlements entitlements;
 
@@ -107,7 +109,7 @@ class BookController {
     /** Capa feita no editor do app: a imagem desenhada vira a capa do livro e o desenho fica guardado. */
     @PutMapping("/{bookId}/cover")
     CoverResponse saveCover(@PathVariable UUID bookId, @RequestBody CoverRequest request) {
-        var design = bookService.saveCover(currentUser.id(), bookId, request.toDesign(), request.image());
+        var design = bookCovers.saveCover(currentUser.id(), bookId, request.toDesign(), request.image());
         return new CoverResponse(bookService.get(currentUser.id(), bookId).book().getCoverUrl(), design);
     }
 
@@ -138,7 +140,7 @@ class BookController {
             throw new com.booksmith.common.error.ApiException(HttpStatus.CONTENT_TOO_LARGE, "file_too_large",
                     "O PDF da capa passa de 15 MB.");
         }
-        var cover = bookService.importCoverPdf(currentUser.id(), bookId, file.getOriginalFilename(), file.getBytes(),
+        var cover = bookCovers.importCoverPdf(currentUser.id(), bookId, file.getOriginalFilename(), file.getBytes(),
                 trim, spineMm, bleedMm);
         return new CoverPdfResponse(bookService.get(currentUser.id(), bookId).book().getCoverUrl(), cover);
     }
@@ -146,13 +148,13 @@ class BookController {
     @DeleteMapping("/{bookId}/cover/pdf")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void removeCoverPdf(@PathVariable UUID bookId) {
-        bookService.removeCoverPdf(currentUser.id(), bookId);
+        bookCovers.removeCoverPdf(currentUser.id(), bookId);
     }
 
     /** Só o desenho (contracapa, cores), sem trocar a imagem de capa. */
     @PutMapping("/{bookId}/cover/design")
     CoverDesign saveCoverDesign(@PathVariable UUID bookId, @RequestBody CoverRequest request) {
-        return bookService.saveCoverDesign(currentUser.id(), bookId, request.toDesign());
+        return bookCovers.saveCoverDesign(currentUser.id(), bookId, request.toDesign());
     }
 
     record CoverPdfResponse(String coverUrl, CoverPdf coverPdf) {

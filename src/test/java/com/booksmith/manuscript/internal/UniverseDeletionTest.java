@@ -2,7 +2,6 @@ package com.booksmith.manuscript.internal;
 
 import com.booksmith.common.error.ApiException;
 import com.booksmith.media.api.ImageStorage;
-import com.booksmith.media.api.PdfStorage;
 import com.booksmith.universe.api.Universes;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -29,8 +28,7 @@ class UniverseDeletionTest {
     private final BookRepository bookRepository = mock(BookRepository.class);
     private final Universes universes = mock(Universes.class);
     private final BookService service = new BookService(bookRepository, mock(ChapterRepository.class),
-            mock(ImageStorage.class), universes, Clock.fixed(NOW, ZoneOffset.UTC), JsonMapper.builder().build(),
-            mock(PdfStorage.class), mock(com.booksmith.media.api.FileScanner.class));
+            mock(ImageStorage.class), universes, Clock.fixed(NOW, ZoneOffset.UTC), JsonMapper.builder().build());
 
     private final UUID ownerId = UUID.randomUUID();
     private final UUID universeId = UUID.randomUUID();
