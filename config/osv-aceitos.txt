@@ -11,3 +11,4 @@ npm @vitest/mocker@4.1.6 | idem, parte do Vitest
 npm minimatch@10.2.6 | ferramenta de build (Angular CLI); correção só na versão principal 11
 npm glob@13.0.7 | ferramenta de build (Angular CLI); correção só na versão principal 14
 npm esbuild@0.27.3 | compilador do build, versão fixada pelo @angular/build 21
+npm tar@7.5.22 | ferramenta de build (Angular CLI: pacote e node-gyp baixam pacotes do npm); não abre arquivo de usuário; correção só na versão principal 8 (02/12/2026)

@@ -202,6 +202,28 @@ class AuthServiceTest {
     }
 
     @Test
+    void tooManyWrongEmailCodesInvalidateTheCode() {
+        User lia = User.builder().id(UUID.randomUUID()).email("lia@example.com")
+                .emailVerificationCodeHash(TokenHasher.sha256("ABCDEF"))
+                .emailVerificationExpiresAt(NOW.plus(Duration.ofMinutes(10))).build();
+        when(userRepository.findByEmailIgnoreCase("lia@example.com")).thenReturn(Optional.of(lia));
+
+        assertThatThrownBy(() -> service.verifyEmail("lia@example.com", "ZZZZZZ"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("verification_code_invalid"));
+        assertThat(lia.getEmailVerificationCodeHash()).isNotNull();
+
+        when(loginGuard.recordVerificationFailure(lia.getId())).thenReturn(true);
+        assertThatThrownBy(() -> service.verifyEmail("lia@example.com", "ZZZZZZ"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("verification_code_exhausted"));
+        assertThat(lia.getEmailVerificationCodeHash()).isNull();
+
+        // nem o código certo vale mais: precisa pedir outro
+        assertThatThrownBy(() -> service.verifyEmail("lia@example.com", "ABCDEF"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("verification_code_invalid"));
+        assertThat(lia.isEmailVerified()).isFalse();
+    }
+
+    @Test
     void googleAccountCompletesTheProfileWithTheMinimumAge() {
         User google = User.builder().id(UUID.randomUUID()).email("g@example.com").username("autor.1234").build();
         when(userRepository.findById(google.getId())).thenReturn(Optional.of(google));

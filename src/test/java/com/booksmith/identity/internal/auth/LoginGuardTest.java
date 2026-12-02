@@ -126,4 +126,20 @@ class LoginGuardTest {
         guard.recordSuccess("lia@example.com");
         assertThat(guard.needsCaptcha("lia@example.com")).isFalse();
     }
+
+    @Test
+    void fifthWrongEmailCodeInvalidatesItAndANewCodeStartsTheCountOver() {
+        UUID id = UUID.randomUUID();
+        for (int i = 0; i < LoginGuard.MAX_FAILURES - 1; i++) {
+            assertThat(guard.recordVerificationFailure(id)).isFalse();
+        }
+        assertThat(guard.recordVerificationFailure(id)).isTrue();
+        // a contagem recomeça depois de invalidar
+        assertThat(guard.recordVerificationFailure(id)).isFalse();
+
+        guard.resetVerificationFailures(id);
+        for (int i = 0; i < LoginGuard.MAX_FAILURES - 1; i++) {
+            assertThat(guard.recordVerificationFailure(id)).isFalse();
+        }
+    }
 }

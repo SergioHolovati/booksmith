@@ -156,6 +156,7 @@ public class AuthService {
                     String code = TokenHasher.randomCode(EMAIL_CODE_LENGTH);
                     user.setEmailVerificationCodeHash(TokenHasher.sha256(code));
                     user.setEmailVerificationExpiresAt(now.plus(EMAIL_CODE_TTL));
+                    loginGuard.resetVerificationFailures(user.getId());
                     emailSender.sendEmailVerification(user.getEmail(), code);
                 });
     }
@@ -259,7 +260,11 @@ public class AuthService {
         log.info("Cadastro realizado para userId: {}", user.getId());
     }
 
-    @Transactional
+    /**
+     * Confirma o e-mail pelo código. Com 5 códigos errados, o código atual deixa de valer (422
+     * {@code verification_code_exhausted}) e a pessoa pede outro: sem isso, dava para tentar à vontade trocando de IP.
+     */
+    @Transactional(noRollbackFor = ApiException.class)
     public void verifyEmail(String email, String code) {
         User user = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(AuthService::invalidVerificationCode);
@@ -272,9 +277,15 @@ public class AuthService {
         boolean valid = user.getEmailVerificationExpiresAt() != null
                 && Instant.now(clock).isBefore(user.getEmailVerificationExpiresAt());
         if (!matches || !valid) {
+            if (user.getEmailVerificationCodeHash() != null && loginGuard.recordVerificationFailure(user.getId())) {
+                user.setEmailVerificationCodeHash(null);
+                throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "verification_code_exhausted",
+                        "Muitos códigos errados. Peça um código novo.");
+            }
             throw invalidVerificationCode();
         }
 
+        loginGuard.resetVerificationFailures(user.getId());
         user.setEmailVerified(true);
         user.setEmailVerificationCodeHash(null);
         user.setEmailVerificationExpiresAt(null);

@@ -17,6 +17,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Proteções do login além do limite por IP: tentativas erradas contadas <b>por conta</b> (quem troca de IP não
@@ -37,6 +38,7 @@ class LoginGuard {
 
     private static final String FAILURES_PREFIX = "auth:fail:";
     private static final String DEVICES_PREFIX = "auth:devices:";
+    private static final String VERIFY_FAILURES_PREFIX = "auth:verify-fail:";
     private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm", Locale.of("pt", "BR"));
 
@@ -85,6 +87,28 @@ class LoginGuard {
                                 .formatted(MAX_FAILURES, LOCK.toMinutes()));
             }
         }
+    }
+
+    /**
+     * Código de confirmação do e-mail errado: conta mais um para a conta (o limite por IP não pega quem troca de
+     * IP). Devolve {@code true} na quinta vez: o código deixa de valer e a pessoa pede outro.
+     */
+    boolean recordVerificationFailure(UUID userId) {
+        String key = VERIFY_FAILURES_PREFIX + userId;
+        Long count = redis.opsForValue().increment(key);
+        redis.expire(key, LOCK);
+        if (count != null && count >= MAX_FAILURES) {
+            redis.delete(key);
+            log.warn("Código de confirmação do e-mail invalidado por {} tentativas erradas para userId: {}",
+                    MAX_FAILURES, userId);
+            return true;
+        }
+        return false;
+    }
+
+    /** Código novo enviado (ou e-mail confirmado): a contagem recomeça. */
+    void resetVerificationFailures(UUID userId) {
+        redis.delete(VERIFY_FAILURES_PREFIX + userId);
     }
 
     /** Login certo: zera os erros. */
