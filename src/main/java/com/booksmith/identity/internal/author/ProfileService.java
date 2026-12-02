@@ -29,6 +29,19 @@ public class ProfileService {
         return new Profile(user, authorProfileRepository.findById(userId));
     }
 
+    /** O idioma da conta ({@code pt-BR} ou {@code en}); 422 {@code locale_invalid} para outro. */
+    @Transactional
+    public String setLocale(UUID userId, String locale) {
+        String valid = com.booksmith.common.i18n.AppLocale.valid(locale);
+        if (valid == null) {
+            throw com.booksmith.common.error.ApiException.unprocessable("locale_invalid", "Idioma desconhecido.");
+        }
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> com.booksmith.common.error.ApiException.notFound("user_not_found", "Usuário não encontrado."));
+        user.setLocale(valid);
+        return valid;
+    }
+
     @Transactional
     public AuthorProfile createAuthor(UUID userId, AuthorData data) {
         if (authorProfileRepository.existsById(userId)) {
