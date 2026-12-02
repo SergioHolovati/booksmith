@@ -1,6 +1,7 @@
 package com.booksmith.manuscript.internal;
 
 import com.booksmith.common.error.ApiException;
+import com.booksmith.manuscript.api.Manuscripts;
 import com.booksmith.manuscript.events.ChapterSaved;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -71,7 +72,11 @@ public class ImportService {
         StructureAnalyzer.Analysis analysis = StructureAnalyzer.analyze(text);
         StructureBuilder.Result result = StructureBuilder.build(analysis, request.divisions(), request.useOutline(),
                 request.outline(), analysis.documentTitle(), jsonMapper);
-        if (result.dedication() != null && (book.getDedication() == null || book.getDedication().isBlank())) {
+        // A dedicatória do arquivo entra no lugar da vazia ou do modelo com que todo livro nasce (desde 23/11)
+        String current = book.getDedication();
+        boolean free = current == null || current.isBlank()
+                || Manuscripts.BookPages.DEDICATION_TEMPLATE.equals(current.strip());
+        if (result.dedication() != null && free) {
             book.setDedication(result.dedication().length() > 2_000 ? result.dedication().substring(0, 2_000) : result.dedication());
         }
         List<String> warnings = new ArrayList<>(ChapterSplitter.warnings(text));
