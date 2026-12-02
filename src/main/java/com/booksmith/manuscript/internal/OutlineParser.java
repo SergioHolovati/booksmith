@@ -63,13 +63,13 @@ final class OutlineParser {
             if (text.length() > MAX_TITLE) {
                 text = text.substring(0, MAX_TITLE).strip();
             }
-            String norm = StructureAnalyzer.key(text);
+            String norm = HeadingPatterns.key(text);
             Kind kind;
-            if (StructureAnalyzer.isPart(norm)) {
+            if (HeadingPatterns.isPart(norm)) {
                 kind = Kind.PART;
-            } else if (StructureAnalyzer.isUnnumbered(norm)) {
+            } else if (HeadingPatterns.isUnnumbered(norm)) {
                 kind = Kind.UNNUMBERED;
-            } else if (StructureAnalyzer.isChapterLabel(norm)) {
+            } else if (HeadingPatterns.isChapterLabel(norm)) {
                 kind = Kind.CHAPTER;
             } else if (NUMBERED_SECTION.matcher(text).matches()) {
                 kind = Kind.SECTION;
@@ -103,8 +103,8 @@ final class OutlineParser {
         }
         Matcher spaced = PAGE_SPACE.matcher(text);
         if (spaced.matches()) {
-            String norm = StructureAnalyzer.key(text);
-            if (!StructureAnalyzer.isPart(norm) && !StructureAnalyzer.isChapterLabel(norm)) {
+            String norm = HeadingPatterns.key(text);
+            if (!HeadingPatterns.isPart(norm) && !HeadingPatterns.isChapterLabel(norm)) {
                 return spaced.group(1).strip();
             }
         }
@@ -155,7 +155,7 @@ final class OutlineParser {
         } else {
             text = NUMBER_PREFIX.matcher(text).replaceFirst("");
         }
-        String key = StructureAnalyzer.key(text).replaceAll("[^\\p{L}\\p{N} ]", "").replaceAll(" +", " ").strip();
-        return key.isEmpty() ? StructureAnalyzer.key(title) : key;
+        String key = HeadingPatterns.key(text).replaceAll("[^\\p{L}\\p{N} ]", "").replaceAll(" +", " ").strip();
+        return key.isEmpty() ? HeadingPatterns.key(title) : key;
     }
 }

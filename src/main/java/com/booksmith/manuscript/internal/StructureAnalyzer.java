@@ -2,15 +2,14 @@ package com.booksmith.manuscript.internal;
 
 import com.booksmith.manuscript.internal.ImportedText.Paragraph;
 
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * Lê a estrutura de um arquivo importado e propõe as divisões do livro para o escritor aprovar: partes, capítulos,
@@ -68,67 +67,20 @@ final class StructureAnalyzer {
 
     static final int MAX_TITLE_LENGTH = 120;
     private static final int EXCERPT_LENGTH = 140;
-    /** Um bloco de sumário sem título precisa de pelo menos tantas linhas curtas e numeradas. */
-    private static final int MIN_OUTLINE_LINES = 6;
-    private static final int OUTLINE_LINE_MAX = 180;
-
-    private static final Pattern TOC = Pattern.compile("^(sumario|indice|conteudo|table of contents|contents)$");
-    private static final Pattern PART = Pattern.compile(
-            "^(parte|part|livro)\\s+([ivxlc]+|\\d+|um|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|"
-                    + "primeira|segunda|terceira|quarta|quinta|sexta|setima|oitava|nona|decima)\\b.*");
-    private static final Pattern CHAPTER = Pattern.compile(
-            "^(capitulo|cap\\.|chapter|licao|aula|modulo|unidade|lesson|dia|semana|devocional|estudo|encontro)"
-                    + "\\s*([ivxlc]+|\\d+|um|dois|tres|quatro|cinco|seis|sete|oito|nove|dez)\\b.*");
-    private static final Pattern UNNUMBERED = Pattern.compile(
-            "^(apresentacao|introducao|prefacio|prologo|nota do autor|nota da autora|palavra do autor|"
-                    + "palavra da autora|como usar este livro|antes de comecar|conclusao|consideracoes finais|"
-                    + "palavras finais|epilogo|posfacio|oracao final|apendice|anexo|glossario|referencias|"
-                    + "bibliografia|agradecimentos|sobre o autor|sobre a autora|prologue|epilogue|introduction|"
-                    + "foreword|preface|conclusion)\\b.{0,60}$");
-    private static final Pattern DEDICATION = Pattern.compile("^(dedicatoria|dedico este livro|dedicado a)\\b.*");
-    /** "1.1 Título", "2.3 - Título": subcapítulo numerado. */
-    private static final Pattern NUMBERED_SECTION = Pattern.compile("^\\d{1,4}\\.\\d{1,4}(\\.\\d{1,4}){0,4}\\.?\\s*[-.)–:]?\\s*\\S.*");
-    /** "3 - Título": item numerado de um sumário. */
-    private static final Pattern NUMBERED_LINE = Pattern.compile("^\\d{1,4}(\\.\\d{1,4}){0,4}\\.?\\s*[-.)–—:]\\s*\\S.*");
-    /** Linha só de símbolos ("____", "* * *"): decorativa. */
-    private static final Pattern DECORATIVE = Pattern.compile("^[\\s*#~•·⁂§◇◆✦○●=_—–.-]+$");
 
     private StructureAnalyzer() {
     }
 
-    static boolean isPart(String norm) {
-        return PART.matcher(norm).matches();
-    }
-
-    static boolean isUnnumbered(String norm) {
-        return UNNUMBERED.matcher(norm).matches();
-    }
-
-    static boolean isChapterLabel(String norm) {
-        return CHAPTER.matcher(norm).matches();
-    }
-
     static Analysis analyze(ImportedText.Result text) {
         List<Paragraph> paragraphs = new ArrayList<>(text.paragraphs().stream().filter(p -> !p.isBlank()).toList());
-        String documentTitle = null;
-        if (!paragraphs.isEmpty() && paragraphs.getFirst().title()) {
-            documentTitle = clip(paragraphs.removeFirst().text());
-            while (!paragraphs.isEmpty() && paragraphs.getFirst().subtitle()) {
-                paragraphs.removeFirst();
-            }
-        }
-        for (int i = 0; i < paragraphs.size(); i++) {
-            if (paragraphs.get(i).backMatter()) {
-                paragraphs.subList(i, paragraphs.size()).clear();
-                break;
-            }
-        }
+        String documentTitle = takeDocumentTitle(paragraphs);
+        dropBackMatter(paragraphs);
 
         int body = bodySize(paragraphs);
-        int[] outlineRange = findOutline(paragraphs);
+        Optional<OutlineFinder.Range> outlineRange = OutlineFinder.find(paragraphs);
         List<Candidate> candidates = new ArrayList<>();
         for (int i = 0; i < paragraphs.size(); i++) {
-            if (outlineRange.length > 0 && i >= outlineRange[0] && i <= outlineRange[1]) {
+            if (inOutline(outlineRange, i)) {
                 continue; // o sumário não é texto do livro
             }
             Candidate candidate = candidate(i, paragraphs.get(i), body);
@@ -137,118 +89,77 @@ final class StructureAnalyzer {
             }
         }
         resolveGenericHeadings(candidates);
-
-        Outline outline = null;
-        if (outlineRange.length > 0) {
-            List<String> lines = new ArrayList<>();
-            int first = outlineRange[2] == 1 ? outlineRange[0] + 1 : outlineRange[0];
-            for (int i = first; i <= outlineRange[1]; i++) {
-                paragraphs.get(i).text().lines().forEach(lines::add); // item com quebra de linha: uma linha por item
-            }
-            List<OutlineParser.Item> items = OutlineParser.parse(lines);
-            outline = new Outline(outlineRange[0], outlineRange[1], outlineRange[2] == 1, items, match(items, candidates));
-        }
+        Outline outline = outlineRange.map(range -> outline(range, paragraphs, candidates)).orElse(null);
         dropEmptyLeadingHeadings(candidates, paragraphs.size());
 
         List<Division> divisions = new ArrayList<>();
         for (int n = 0; n < candidates.size(); n++) {
-            Candidate c = candidates.get(n);
-            if (c.kind == Kind.TEXT) {
-                continue;
+            if (candidates.get(n).kind != Kind.TEXT) {
+                divisions.add(division(candidates, n, paragraphs, outlineRange));
             }
-            int end = c.kind == Kind.SECTION ? nextAny(candidates, n, paragraphs.size())
-                    : nextChapterLevel(candidates, n, paragraphs.size());
-            int words = 0;
-            StringBuilder excerpt = new StringBuilder();
-            for (int i = c.index + 1; i < end; i++) {
-                if (inRange(outlineRange, i)) {
-                    continue;
-                }
-                String t = paragraphs.get(i).text().strip();
-                words += wordCount(t);
-                if (excerpt.length() < EXCERPT_LENGTH && !isDivisionAt(candidates, i)) {
-                    excerpt.append(excerpt.isEmpty() ? "" : " ").append(t.replace('\n', ' '));
-                }
-            }
-            divisions.add(new Division(c.index, c.kind, c.title, confidence(c), List.copyOf(c.reasons), words,
-                    shorten(excerpt.toString()), c.inOutline));
         }
         return new Analysis(documentTitle, List.copyOf(paragraphs), List.copyOf(divisions), outline);
     }
 
-    // ===== Sumário =====
+    /** O título do documento (estilo Título do Word no primeiro parágrafo) sai do texto, com os subtítulos dele. */
+    private static String takeDocumentTitle(List<Paragraph> paragraphs) {
+        if (paragraphs.isEmpty() || !paragraphs.getFirst().title()) {
+            return null;
+        }
+        String title = clip(paragraphs.removeFirst().text());
+        while (!paragraphs.isEmpty() && paragraphs.getFirst().subtitle()) {
+            paragraphs.removeFirst();
+        }
+        return title;
+    }
 
-    /**
-     * O sumário: o título "Sumário" seguido de linhas curtas, ou um bloco de pelo menos 6 linhas curtas em que a
-     * maioria é numerada ("3 - …", "2.1 - …") ou é parte/capítulo/página sem número. Devolve {de, até, com título}.
-     */
-    static int[] findOutline(List<Paragraph> paragraphs) {
+    /** Do primeiro parágrafo de fim de livro (marcado na leitura do arquivo) em diante, nada entra. */
+    private static void dropBackMatter(List<Paragraph> paragraphs) {
         for (int i = 0; i < paragraphs.size(); i++) {
-            String norm = key(paragraphs.get(i).text());
-            if (TOC.matcher(norm).matches()) {
-                int end = i;
-                Set<String> seen = new HashSet<>();
-                for (int j = i + 1; j < paragraphs.size() && outlineLine(paragraphs.get(j)); j++) {
-                    String k = OutlineParser.titleKey(paragraphs.get(j).text());
-                    if (!seen.add(k)) {
-                        break; // o mesmo título de novo: já é o texto do livro
-                    }
-                    end = j;
-                }
-                // A última linha seguida de texto corrido é o título do texto que começa ali
-                if (end > i + 1 && end + 1 < paragraphs.size() && !outlineLine(paragraphs.get(end + 1))) {
-                    end--;
-                }
-                return end > i ? new int[] {i, end, 1} : new int[0];
+            if (paragraphs.get(i).backMatter()) {
+                paragraphs.subList(i, paragraphs.size()).clear();
+                return;
             }
         }
-        int bestFrom = -1;
-        int bestTo = -1;
-        int i = 0;
-        while (i < paragraphs.size()) {
-            if (!outlineLine(paragraphs.get(i))) {
-                i++;
+    }
+
+    private static Outline outline(OutlineFinder.Range range, List<Paragraph> paragraphs, List<Candidate> candidates) {
+        List<String> lines = new ArrayList<>();
+        for (int i = range.firstItem(); i <= range.to(); i++) {
+            paragraphs.get(i).text().lines().forEach(lines::add); // item com quebra de linha: uma linha por item
+        }
+        List<OutlineParser.Item> items = OutlineParser.parse(lines);
+        return new Outline(range.from(), range.to(), range.titled(), items, match(items, candidates));
+    }
+
+    /** A divisão do candidato {@code n}: o texto vai até a próxima divisão do mesmo nível (ou de qualquer nível, no subcapítulo). */
+    private static Division division(List<Candidate> candidates, int n, List<Paragraph> paragraphs,
+                                     Optional<OutlineFinder.Range> outlineRange) {
+        Candidate c = candidates.get(n);
+        int end = c.kind == Kind.SECTION ? nextAny(candidates, n, paragraphs.size())
+                : nextChapterLevel(candidates, n, paragraphs.size());
+        int words = 0;
+        StringBuilder excerpt = new StringBuilder();
+        for (int i = c.index + 1; i < end; i++) {
+            if (inOutline(outlineRange, i)) {
                 continue;
             }
-            int j = i;
-            int structured = 0;
-            while (j < paragraphs.size() && outlineLine(paragraphs.get(j))) {
-                if (structuredLine(paragraphs.get(j))) {
-                    structured++;
-                }
-                j++;
+            String t = paragraphs.get(i).text().strip();
+            words += wordCount(t);
+            if (excerpt.length() < EXCERPT_LENGTH && !isDivisionAt(candidates, i)) {
+                excerpt.append(excerpt.isEmpty() ? "" : " ").append(t.replace('\n', ' '));
             }
-            int end = j - 1;
-            // A última linha seguida de texto corrido é o título do texto que começa ali, não um item do sumário
-            if (j < paragraphs.size() && end > i && !outlineLine(paragraphs.get(j))) {
-                end--;
-            }
-            int lines = end - i + 1;
-            if (lines >= MIN_OUTLINE_LINES && structured * 10 >= lines * 6 && lines > bestTo - bestFrom + 1) {
-                bestFrom = i;
-                bestTo = end;
-            }
-            i = j;
         }
-        return bestFrom < 0 ? new int[0] : new int[] {bestFrom, bestTo, 0};
+        return new Division(c.index, c.kind, c.title, confidence(c), List.copyOf(c.reasons), words,
+                shorten(excerpt.toString()), c.inOutline);
     }
 
-    /** Linha (ou parágrafo com quebras de linha) de sumário: cada linha curta, nada de texto corrido. */
-    private static boolean outlineLine(Paragraph paragraph) {
-        String t = paragraph.text().strip();
-        if (t.isEmpty() || DECORATIVE.matcher(t).matches() || t.length() > OUTLINE_LINE_MAX * 4) {
-            return false;
-        }
-        return t.lines().allMatch(line -> line.strip().length() <= OUTLINE_LINE_MAX
-                && !(line.strip().length() > 100 && line.strip().endsWith(".")));
+    private static boolean inOutline(Optional<OutlineFinder.Range> range, int index) {
+        return range.isPresent() && range.get().contains(index);
     }
 
-    private static boolean structuredLine(Paragraph paragraph) {
-        String t = paragraph.text().strip().lines().findFirst().orElse("").strip();
-        String norm = key(t);
-        return NUMBERED_LINE.matcher(t).matches() || PART.matcher(norm).matches() || CHAPTER.matcher(norm).matches()
-                || UNNUMBERED.matcher(norm).matches();
-    }
+    // ===== Sumário =====
+
 
     /**
      * Para cada item do sumário, a divisão do texto com o mesmo título (cada divisão casa uma vez só): título igual;
@@ -319,8 +230,8 @@ final class StructureAnalyzer {
         if (raw.isEmpty() || raw.contains("\n") || raw.length() > MAX_TITLE_LENGTH) {
             return null;
         }
-        String norm = key(raw);
-        boolean decorative = DECORATIVE.matcher(raw).matches();
+        String norm = HeadingPatterns.key(raw);
+        boolean decorative = HeadingPatterns.isDecorative(raw);
         int level = paragraph.title() ? 1 : paragraph.headingLevel();
         boolean bold = paragraph.allBold();
         boolean caps = raw.length() >= 4 && raw.equals(raw.toUpperCase(Locale.ROOT)) && raw.chars().anyMatch(Character::isLetter);
@@ -330,15 +241,15 @@ final class StructureAnalyzer {
 
         Kind kind = null;
         boolean keyword = true;
-        if (PART.matcher(norm).matches()) {
+        if (HeadingPatterns.isPart(norm)) {
             kind = Kind.PART;
-        } else if (CHAPTER.matcher(norm).matches()) {
+        } else if (HeadingPatterns.isChapterLabel(norm)) {
             kind = Kind.CHAPTER;
-        } else if (UNNUMBERED.matcher(norm).matches()) {
+        } else if (HeadingPatterns.isUnnumbered(norm)) {
             kind = Kind.UNNUMBERED;
-        } else if (DEDICATION.matcher(norm).matches()) {
+        } else if (HeadingPatterns.isDedication(norm)) {
             kind = Kind.DEDICATION;
-        } else if (NUMBERED_SECTION.matcher(norm).matches()) {
+        } else if (HeadingPatterns.isNumberedSection(norm)) {
             kind = Kind.SECTION;
         } else {
             keyword = false;
@@ -476,10 +387,6 @@ final class StructureAnalyzer {
         return false;
     }
 
-    private static boolean inRange(int[] range, int i) {
-        return range.length > 0 && i >= range[0] && i <= range[1];
-    }
-
     private static Confidence confidence(Candidate c) {
         if (c.inOutline || (c.keyword && (c.headingStyle || c.weight >= 4))) {
             return Confidence.HIGH;
@@ -501,11 +408,6 @@ final class StructureAnalyzer {
         return counts.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(0);
     }
 
-    /** Sem acento, minúsculo, espaços simples: "Introdução " e "INTRODUCAO" são o mesmo título. */
-    static String key(String text) {
-        String plain = Normalizer.normalize(text == null ? "" : text, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
-        return plain.toLowerCase(Locale.ROOT).replaceAll("[\\s ]+", " ").replaceAll("[:.\\s]+$", "").strip();
-    }
 
     private static String firstWord(String text) {
         String word = text.strip().split("[\\s:.\\-–—]+", 2)[0];
