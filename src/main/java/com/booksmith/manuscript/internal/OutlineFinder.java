@@ -42,25 +42,26 @@ final class OutlineFinder {
 
     /** Depois do título "Sumário": as linhas curtas seguidas, até um título repetido (já é o texto do livro). */
     private static Optional<Range> titled(List<Paragraph> paragraphs) {
-        for (int i = 0; i < paragraphs.size(); i++) {
-            if (!HeadingPatterns.isToc(HeadingPatterns.key(paragraphs.get(i).text()))) {
-                continue;
-            }
-            int end = i;
-            Set<String> seen = new HashSet<>();
-            for (int j = i + 1; j < paragraphs.size() && outlineLine(paragraphs.get(j)); j++) {
-                if (!seen.add(OutlineParser.titleKey(paragraphs.get(j).text()))) {
-                    break; // o mesmo título de novo: já é o texto do livro
-                }
-                end = j;
-            }
-            // A última linha seguida de texto corrido é o título do texto que começa ali
-            if (end > i + 1 && end + 1 < paragraphs.size() && !outlineLine(paragraphs.get(end + 1))) {
-                end--;
-            }
-            return end > i ? Optional.of(new Range(i, end, true)) : Optional.empty();
+        int i = 0;
+        while (i < paragraphs.size() && !HeadingPatterns.isToc(HeadingPatterns.key(paragraphs.get(i).text()))) {
+            i++;
         }
-        return Optional.empty();
+        if (i == paragraphs.size()) {
+            return Optional.empty();
+        }
+        int end = i;
+        Set<String> seen = new HashSet<>();
+        for (int j = i + 1; j < paragraphs.size() && outlineLine(paragraphs.get(j)); j++) {
+            if (!seen.add(OutlineParser.titleKey(paragraphs.get(j).text()))) {
+                break; // o mesmo título de novo: já é o texto do livro
+            }
+            end = j;
+        }
+        // A última linha seguida de texto corrido é o título do texto que começa ali
+        if (end > i + 1 && end + 1 < paragraphs.size() && !outlineLine(paragraphs.get(end + 1))) {
+            end--;
+        }
+        return end > i ? Optional.of(new Range(i, end, true)) : Optional.empty();
     }
 
     /** Sem título: o maior bloco de linhas curtas em que a maioria tem cara de item de sumário. */
