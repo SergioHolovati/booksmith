@@ -71,7 +71,7 @@ public class BookService {
         apply(book, data);
         book.setAgeRating(requireRating(data.ageRating()));
         // O livro já nasce com os créditos, o "sobre o autor" e o colofão em modelo, para completar
-        book.setPages(Manuscripts.BookPages.TEMPLATE);
+        book.setPages(Manuscripts.BookPages.template(book.getLanguage().tag()));
         if (data.coverDataUrl() != null) {
             book.setCoverUrl(imageStorage.store(ImageCategory.BOOK_COVER, ownerId, data.coverDataUrl()).url());
         }

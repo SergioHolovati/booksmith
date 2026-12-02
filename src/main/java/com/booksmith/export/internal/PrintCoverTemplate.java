@@ -1,5 +1,6 @@
 package com.booksmith.export.internal;
 
+import com.booksmith.common.i18n.AppMessages;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -95,7 +96,7 @@ final class PrintCoverTemplate {
             double barX = spine - SAFE_MM - BARCODE_INSET_MM - BARCODE_W_MM;
             double barY = b + SAFE_MM + BARCODE_INSET_MM;
             dashedRect(c, LABEL, barX, barY, BARCODE_W_MM, BARCODE_H_MM, 1.5f);
-            centered(c, REGULAR, 6.5f, LABEL, barX + BARCODE_W_MM / 2, barY + BARCODE_H_MM / 2 + 1, "Código de barras");
+            centered(c, REGULAR, 6.5f, LABEL, barX + BARCODE_W_MM / 2, barY + BARCODE_H_MM / 2 + 1, AppMessages.current("server.printCoverTemplate.codigo_de_barras"));
             centered(c, REGULAR, 6.5f, LABEL, barX + BARCODE_W_MM / 2, barY + BARCODE_H_MM / 2 - 3,
                     mm(BARCODE_W_MM) + " × " + mm(BARCODE_H_MM) + " mm");
             // Dobras
@@ -133,9 +134,9 @@ final class PrintCoverTemplate {
             trimLine(c, b, b, w, h);
             panelLabel(c, "FRENTE", b + w / 2, b + h / 2, w, h);
             centered(c, REGULAR, 7.5f, INK, b + w / 2, b + h * 0.3,
-                    "Só a frente: com sangria, %s × %s mm".formatted(mm(w + 2 * b), mm(h + 2 * b)));
+                    AppMessages.current("server.printCoverTemplate.so_a_frente_com", mm(w + 2 * b), mm(h + 2 * b)));
             centered(c, REGULAR, 7.5f, INK, b + w / 2, b + h * 0.3 - 4.5,
-                    "A lombada e a contracapa saem do Booksmith.");
+                    AppMessages.current("server.printCoverTemplate.spine_back_booksmith"));
         }
     }
 
@@ -210,22 +211,22 @@ final class PrintCoverTemplate {
     private static void instructions(PDPageContentStream c, PrintCover.Spec spec, String title, String profile,
                                      double x, double top, double width) throws IOException {
         List<String> lines = new ArrayList<>();
-        lines.add("Modelo da capa: " + title);
-        lines.add(profile + " · " + spec.pages() + " páginas");
-        lines.add("Capa aberta: %s × %s mm (com a sangria)".formatted(mm(spec.widthMm()), mm(spec.heightMm())));
-        lines.add("Livro: %s × %s mm · lombada %s mm · sangria %s mm".formatted(mm(spec.trimWidthMm()),
+        lines.add(AppMessages.current("server.printCoverTemplate.title", title));
+        lines.add(AppMessages.current("server.printCoverTemplate.pages", profile, spec.pages()));
+        lines.add(AppMessages.current("server.printCoverTemplate.open_cover", mm(spec.widthMm()), mm(spec.heightMm())));
+        lines.add(AppMessages.current("server.printCoverTemplate.book_size", mm(spec.trimWidthMm()),
                 mm(spec.trimHeightMm()), mm(spec.spineMm()), mm(spec.bleedMm())));
         if (spec.flapMm() > 0) {
-            lines.add("Orelhas: %s mm cada".formatted(mm(spec.flapMm())));
+            lines.add(AppMessages.current("server.printCoverTemplate.flaps", mm(spec.flapMm())));
         }
         lines.add("");
-        lines.add("Vermelho contínuo: corte. Rosa: sangria (o fundo vai até a borda).");
-        lines.add("Azul tracejado: dobras. Verde: área segura (texto dentro).");
-        lines.add(spec.spineText() ? "A lombada comporta texto." : "Lombada fina: melhor sem texto, só a cor.");
+        lines.add(AppMessages.current("server.printCoverTemplate.vermelho_continuo_corte_rosa"));
+        lines.add(AppMessages.current("server.printCoverTemplate.azul_tracejado_dobras_verde"));
+        lines.add(spec.spineText() ? AppMessages.current("server.printCoverTemplate.spine_text") : AppMessages.current("server.printCoverTemplate.lombada_fina_melhor_sem"));
         lines.add("");
-        lines.add("Desenhe por cima e apague as guias antes de exportar.");
-        lines.add("Exporte em PDF, uma página, neste tamanho exato.");
-        lines.add("No Booksmith: Capa para gráfica > Importar capa em PDF.");
+        lines.add(AppMessages.current("server.printCoverTemplate.draw_over"));
+        lines.add(AppMessages.current("server.printCoverTemplate.exporte_em_pdf_uma"));
+        lines.add(AppMessages.current("server.printCoverTemplate.no_booksmith_capa_para"));
         float size = (float) Math.max(5.5, Math.min(8, width / 62 * 8));
         double lineMm = size * MM_PER_INCH / 72 * 1.35;
         double y = top - size * MM_PER_INCH / 72;

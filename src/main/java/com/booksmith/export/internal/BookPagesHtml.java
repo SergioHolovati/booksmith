@@ -58,13 +58,13 @@ final class BookPagesHtml {
             String line = isbn == null ? "" : "<p class=\"isbn\">ISBN " + escape(isbn) + "</p>\n";
             String card = pages.catalogCard() == null ? ""
                     : "<div class=\"catalog-card\">\n" + paragraphs(pages.catalogCard()) + "</div>\n";
-            front.add(new Page("credits", "Créditos", """
+            front.add(new Page("credits", BookWords.t("credits"), """
                     <section epub:type="copyright-page" class="credits">
                     %s%s%s</section>
                     """.formatted(credits, line, card), false));
         }
         if (pages.dedication() != null) {
-            front.add(new Page("dedication", "Dedicatória", """
+            front.add(new Page("dedication", BookWords.t("dedication"), """
                     <section epub:type="dedication" class="dedication">
                     %s</section>
                     """.formatted(paragraphs(pages.dedication())), false));
@@ -72,7 +72,7 @@ final class BookPagesHtml {
         if (pages.epigraph() != null) {
             String source = pages.epigraphSource() == null
                     ? "" : "<p class=\"epigraph-source\">— " + escape(pages.epigraphSource()) + "</p>\n";
-            front.add(new Page("epigraph", "Epígrafe", """
+            front.add(new Page("epigraph", BookWords.t("epigraph"), """
                     <section epub:type="epigraph" class="epigraph">
                     <div class="epigraph-text">
                     %s</div>
@@ -94,11 +94,11 @@ final class BookPagesHtml {
     static List<Page> back(BookPages pages, String author, String photoSrc) {
         List<Page> back = new ArrayList<>();
         if (pages.acknowledgments() != null) {
-            back.add(new Page("acknowledgments", "Agradecimentos", """
+            back.add(new Page("acknowledgments", BookWords.t("acknowledgments"), """
                     <section epub:type="acknowledgments" class="back-page">
-                    <h1>Agradecimentos</h1>
+                    <h1>%s</h1>
                     %s</section>
-                    """.formatted(paragraphs(pages.acknowledgments())), true));
+                    """.formatted(escape(BookWords.t("acknowledgments")), paragraphs(pages.acknowledgments())), true));
         }
         if (pages.aboutAuthor() != null) {
             String title = pages.aboutAuthorTitle() == null ? author : pages.aboutAuthorTitle();
@@ -111,7 +111,7 @@ final class BookPagesHtml {
                     """.formatted(escape(title), photo, paragraphs(pages.aboutAuthor())), true));
         }
         if (pages.colophon() != null) {
-            back.add(new Page("colophon", "Colofão", """
+            back.add(new Page("colophon", BookWords.t("colophon"), """
                     <section epub:type="colophon" class="colophon">
                     %s</section>
                     """.formatted(paragraphs(pages.colophon())), false));

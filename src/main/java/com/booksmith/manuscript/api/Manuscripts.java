@@ -169,6 +169,32 @@ public interface Manuscripts {
                 null, null, null,
                 "Este livro foi composto em [fonte] e impresso em [papel] pela [gráfica], em [mês e ano].", null);
 
+        public static final String DEDICATION_TEMPLATE_EN = "[Who is this book for? E.g. For Lia, who taught me to see colors.]";
+
+        /** O mesmo modelo em inglês (as funções dos créditos com os nomes que o app usa em inglês). */
+        public static final BookPages TEMPLATE_EN = new BookPages(
+                "Publisher: [publisher, or self-published]\n"
+                        + "Editing: [name of the editor]\n"
+                        + "Illustration: [name of the illustrator]\n"
+                        + "Cover: [name of the cover designer]\n"
+                        + "Design and layout: [name]\n"
+                        + "[City], [year]",
+                DEDICATION_TEMPLATE_EN, "[A line that opens the book, from a book, a song or a person]", "[Whose line it is]",
+                "[Who you want to thank: who read it first, edited, illustrated, supported.]",
+                "[Say in a few lines who you are: where you live, what you do, what you write and why you wrote this book.]",
+                null, null, null,
+                "This book was set in [font] and printed on [paper] by [printer], in [month and year].", null);
+
+        /** O modelo no idioma do livro ({@code en…} em inglês; os outros em português). */
+        public static BookPages template(String language) {
+            return language != null && language.startsWith("en") ? TEMPLATE_EN : TEMPLATE;
+        }
+
+        /** O texto é o modelo da dedicatória (em qualquer idioma): ainda não foi escrita. */
+        public static boolean isDedicationTemplate(String text) {
+            return text != null && (DEDICATION_TEMPLATE.equals(text.strip()) || DEDICATION_TEMPLATE_EN.equals(text.strip()));
+        }
+
         private static final java.util.regex.Pattern PLACEHOLDER = java.util.regex.Pattern.compile("\\[[^\\]\\n]{1,120}\\]");
 
         /** As linhas que ainda têm um campo do modelo para completar ("[nome de quem revisou]"). */

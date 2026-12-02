@@ -1,5 +1,6 @@
 package com.booksmith.manuscript.internal;
 
+import com.booksmith.common.i18n.AppMessages;
 import com.booksmith.common.error.ApiException;
 import com.booksmith.manuscript.internal.ImportedText.Paragraph;
 import com.booksmith.manuscript.internal.ImportedText.Segment;
@@ -191,7 +192,7 @@ public final class StructureBuilder {
         for (TextChapter chapter : chapters) {
             if (!used.contains(chapter)) {
                 result.add(chapter);
-                warnings.add("\"%s\" não está no sumário: foi para o fim do livro.".formatted(chapter.title));
+                warnings.add(AppMessages.current("server.structureBuilder.s_nao_esta_no", chapter.title));
             }
         }
         return result;

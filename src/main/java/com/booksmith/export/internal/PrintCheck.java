@@ -1,5 +1,6 @@
 package com.booksmith.export.internal;
 
+import com.booksmith.common.i18n.AppMessages;
 import com.booksmith.manuscript.api.BookLayout;
 import com.booksmith.media.api.ImageStorage.ImageData;
 import tools.jackson.databind.JsonNode;
@@ -71,21 +72,18 @@ public final class PrintCheck {
          * saem no livro.
          */
         Result withPending(com.booksmith.manuscript.api.Manuscripts.BookPages raw) {
-            List<String> pending = pendingIn(new String[][] {{"Créditos", raw.credits()},
-                    {"Ficha catalográfica", raw.catalogCard()}, {"Sobre o autor", raw.aboutAuthor()},
-                    {"Colofão", raw.colophon()}});
+            List<String> pending = pendingIn(new String[][] {{t("credits"), raw.credits()},
+                    {t("catalog_card"), raw.catalogCard()}, {t("about_author"), raw.aboutAuthor()},
+                    {t("colophon"), raw.colophon()}});
             // As opcionais (dedicatória, epígrafe, agradecimentos) não pesam: completar ou apagar
-            List<String> optional = pendingIn(new String[][] {{"Dedicatória", raw.dedication()},
-                    {"Epígrafe", raw.epigraph()}, {"Agradecimentos", raw.acknowledgments()}});
-            String detail = pending.isEmpty() ? "Tudo completado."
-                    : "Falta completar o que está entre colchetes em: " + String.join(", ", pending)
-                    + ". Até lá, essas linhas não saem no livro.";
+            List<String> optional = pendingIn(new String[][] {{t("dedication"), raw.dedication()},
+                    {t("epigraph"), raw.epigraph()}, {t("acknowledgments"), raw.acknowledgments()}});
+            String detail = pending.isEmpty() ? t("template_done") : t("template_pending", String.join(", ", pending));
             if (!optional.isEmpty()) {
-                detail += " Opcionais com o modelo (complete ou apague; assim não saem): " + String.join(", ", optional)
-                        + ".";
+                detail += " " + t("template_optional", String.join(", ", optional));
             }
             List<PageCheck> checks = new ArrayList<>(pages);
-            checks.add(0, new PageCheck("template", "Campos do modelo", pending.isEmpty() ? optional.isEmpty() ? "ok"
+            checks.add(0, new PageCheck("template", t("template_fields"), pending.isEmpty() ? optional.isEmpty() ? "ok"
                     : "info" : "warn", detail));
             return new Result(minDpi, textWidthMm, illustrations, needsBleed, List.copyOf(checks), pageCount);
         }
@@ -95,7 +93,7 @@ public final class PrintCheck {
             for (String[] field : fields) {
                 var lines = com.booksmith.manuscript.api.Manuscripts.BookPages.pending(field[1]);
                 if (!lines.isEmpty()) {
-                    pending.add(field[0] + " (" + lines.size() + (lines.size() == 1 ? " linha)" : " linhas)"));
+                    pending.add(t(lines.size() == 1 ? "lines_one" : "lines_other", field[0], lines.size()));
                 }
             }
             return pending;
@@ -151,45 +149,41 @@ public final class PrintCheck {
         BookLayout layout = book.layout();
         List<PageCheck> checks = new ArrayList<>();
         if (!layout.generatesPages()) {
-            checks.add(new PageCheck("autoPages", "Páginas da frente e do fim", "info",
-                    "Você monta todas as páginas: confira se o livro tem folha de rosto, créditos e página de rosto."));
+            checks.add(new PageCheck("autoPages", t("auto_pages"), "info", t("auto_pages_detail")));
         } else {
-            checks.add(new PageCheck("cover", "Folha de rosto ilustrada", book.cover() != null ? "ok" : "info",
-                    book.cover() != null ? "A capa do livro abre o miolo." : "Sem capa: sai o título e o autor sobre o fundo."));
-            checks.add(new PageCheck("credits", "Créditos (ficha técnica)", present(p.credits()) ? "ok" : "warn",
-                    present(p.credits()) ? "Com o copyright."
-                            : "Só o copyright: falta a ficha técnica (edição, revisão, ilustração, diagramação, editora)."));
-            checks.add(new PageCheck("catalogCard", "Ficha catalográfica", present(p.catalogCard()) ? "ok" : "warn",
-                    present(p.catalogCard()) ? "No quadro, nos créditos."
-                            : "Peça a um bibliotecário (CRB) ou à editora; vai nos créditos."));
-            checks.add(new PageCheck("isbn", "ISBN do impresso", present(p.isbnPrint()) ? "ok" : "warn",
-                    present(p.isbnPrint()) ? "Nos créditos." : "Sem ISBN: informe no guia de publicação (Publicar)."));
-            checks.add(new PageCheck("titlePage", "Página de rosto", "ok", "Título e autor."));
-            checks.add(new PageCheck("dedication", "Dedicatória", present(p.dedication()) ? "ok" : "info",
-                    present(p.dedication()) ? "Na página dela." : "Opcional."));
-            checks.add(new PageCheck("acknowledgments", "Agradecimentos", present(p.acknowledgments()) ? "ok" : "info",
-                    present(p.acknowledgments()) ? "Na página deles." : "Opcional."));
+            checks.add(new PageCheck("cover", t("cover"), book.cover() != null ? "ok" : "info",
+                    t(book.cover() != null ? "cover_ok" : "cover_missing")));
+            checks.add(new PageCheck("credits", t("credits_label"), present(p.credits()) ? "ok" : "warn",
+                    t(present(p.credits()) ? "credits_ok" : "credits_missing")));
+            checks.add(new PageCheck("catalogCard", t("catalog_card"), present(p.catalogCard()) ? "ok" : "warn",
+                    t(present(p.catalogCard()) ? "catalog_card_ok" : "catalog_card_missing")));
+            checks.add(new PageCheck("isbn", t("isbn"), present(p.isbnPrint()) ? "ok" : "warn",
+                    t(present(p.isbnPrint()) ? "isbn_ok" : "isbn_missing")));
+            checks.add(new PageCheck("titlePage", t("title_page"), "ok", t("title_page_ok")));
+            checks.add(new PageCheck("dedication", t("dedication"), present(p.dedication()) ? "ok" : "info",
+                    t(present(p.dedication()) ? "own_page" : "optional")));
+            checks.add(new PageCheck("acknowledgments", t("acknowledgments"), present(p.acknowledgments()) ? "ok" : "info",
+                    t(present(p.acknowledgments()) ? "own_page" : "optional")));
             boolean about = present(p.aboutAuthor());
-            checks.add(new PageCheck("aboutAuthor", "Sobre o autor", about && p.authorPhotoId() != null ? "ok" : "warn",
-                    !about ? "Falta o texto sobre quem escreveu (com foto, fica na página dupla do fim)."
-                            : p.authorPhotoId() == null ? "Falta a foto." : "Foto e nome de um lado, a biografia do outro."));
-            checks.add(new PageCheck("colophon", "Colofão (última página)", present(p.colophon()) ? "ok" : "info",
-                    present(p.colophon()) ? "Na última página." : "Opcional: fontes, papel, gráfica e ano."));
+            checks.add(new PageCheck("aboutAuthor", t("about_author"), about && p.authorPhotoId() != null ? "ok" : "warn",
+                    t(!about ? "about_missing" : p.authorPhotoId() == null ? "photo_missing" : "about_ok")));
+            checks.add(new PageCheck("colophon", t("colophon_label"), present(p.colophon()) ? "ok" : "info",
+                    t(present(p.colophon()) ? "colophon_ok" : "colophon_missing")));
         }
-        checks.add(new PageCheck("pageCount", "Total de páginas", pageCount % 4 == 0 ? "ok" : "warn",
-                pageCount % 4 == 0 ? pageCount + " páginas (múltiplo de 4)."
-                        : pageCount + " páginas: gráficas imprimem em múltiplos de 4; faltam " + (4 - pageCount % 4) + "."));
-        checks.add(new PageCheck("bleed", "Sangria", layout.hasBleed() ? "ok" : "warn",
-                layout.hasBleed() ? "3,2 mm nas bordas de fora."
-                        : "Sem sangria: a ilustração até a borda pode sair com filete branco no corte."));
+        checks.add(new PageCheck("pageCount", t("page_count"), pageCount % 4 == 0 ? "ok" : "warn",
+                pageCount % 4 == 0 ? t("page_count_ok", pageCount) : t("page_count_missing", pageCount, 4 - pageCount % 4)));
+        checks.add(new PageCheck("bleed", t("bleed"), layout.hasBleed() ? "ok" : "warn",
+                t(layout.hasBleed() ? "bleed_ok" : "bleed_missing")));
         long low = illustrations.stream().filter(i -> !i.ok()).count();
-        checks.add(new PageCheck("resolution", "Resolução das ilustrações", low == 0 ? "ok" : "warn",
-                low == 0 ? "Todas com " + MIN_DPI + " DPI ou mais."
-                        : low + (low == 1 ? " ilustração sai" : " ilustrações saem") + " com menos de " + MIN_DPI + " DPI."));
-        checks.add(new PageCheck("spreads", "Formato do PDF", "info", layout.joinsSpreads()
-                ? "Páginas lado a lado (o livro aberto), a primeira e a última sozinhas."
-                : "Uma página por folha."));
+        checks.add(new PageCheck("resolution", t("resolution"), low == 0 ? "ok" : "warn",
+                low == 0 ? t("resolution_ok", MIN_DPI) : t(low == 1 ? "resolution_low_one" : "resolution_low_other", low, MIN_DPI)));
+        checks.add(new PageCheck("spreads", t("pdf_format"), "info", t(layout.joinsSpreads() ? "spreads" : "single_pages")));
         return checks;
+    }
+
+    /** O texto da conferência no idioma da pessoa ({@code i18n/texts*.properties}, {@code server.printCheck.*}). */
+    private static String t(String key, Object... args) {
+        return AppMessages.current("server.printCheck." + key, args);
     }
 
     private static boolean present(String text) {

@@ -1,5 +1,6 @@
 package com.booksmith.export.internal;
 
+import com.booksmith.common.i18n.AppMessages;
 import com.booksmith.common.error.ApiException;
 import com.booksmith.manuscript.api.BookLayout;
 import com.booksmith.manuscript.api.CoverPdf;
@@ -72,7 +73,7 @@ public final class PrintCover {
                 case KDP_WHITE -> "KDP (Amazon), papel branco";
                 case KDP_CREAM -> "KDP (Amazon), papel creme";
                 case KDP_COLOR_PREMIUM -> "KDP (Amazon), colorido premium";
-                case CUSTOM -> "Outra gráfica";
+                case CUSTOM -> AppMessages.current("server.printCover.outra_grafica");
             };
         }
 
@@ -138,12 +139,11 @@ public final class PrintCover {
                 double dh = cover.heightMm() - heightMm;
                 fits = Math.abs(dw) <= FIT_TOLERANCE_MM && Math.abs(dh) <= FIT_TOLERANCE_MM;
                 if (Math.abs(dw) > FIT_TOLERANCE_MM) {
-                    notes.add("A sua capa tem %s mm de largura; para este livro são %s mm. Refaça com a lombada de %s mm (%s mm %s)."
-                            .formatted(mm(cover.widthMm()), mm(widthMm), mm(spineMm), mm(Math.abs(dw)),
+                    notes.add(AppMessages.current("server.printCover.a_sua_capa_tem", mm(cover.widthMm()), mm(widthMm), mm(spineMm), mm(Math.abs(dw)),
                                     dw > 0 ? "a menos" : "a mais"));
                 }
                 if (Math.abs(dh) > FIT_TOLERANCE_MM) {
-                    notes.add("A sua capa tem %s mm de altura; com a sangria, são %s mm.".formatted(mm(cover.heightMm()),
+                    notes.add(AppMessages.current("server.printCover.a_sua_capa_tem_2", mm(cover.heightMm()),
                             mm(heightMm)));
                 }
             }
@@ -161,19 +161,16 @@ public final class PrintCover {
             double th = BookLayout.trimHeightMm(cover.trim());
             boolean trimOk = Math.abs(tw - trimWidthMm) <= FIT_TOLERANCE_MM && Math.abs(th - trimHeightMm) <= FIT_TOLERANCE_MM;
             if (!trimOk) {
-                notes.add("A sua capa foi feita para um livro de %s × %s mm; este livro está diagramado em %s × %s mm. Mude o tamanho na diagramação ou refaça a capa."
-                        .formatted(mm(tw), mm(th), mm(trimWidthMm), mm(trimHeightMm)));
+                notes.add(AppMessages.current("server.printCover.a_sua_capa_foi", mm(tw), mm(th), mm(trimWidthMm), mm(trimHeightMm)));
             }
             boolean spineOk = cover.spineMm() != null && Math.abs(cover.spineMm() - spineMm) <= FIT_TOLERANCE_MM;
             if (trimOk && !spineOk) {
-                notes.add("A lombada da sua capa tem %s mm; para este livro (%d páginas) são %s mm. Refaça a capa com essa lombada."
-                        .formatted(mm(cover.spineMm() == null ? 0 : cover.spineMm()), pages, mm(spineMm)));
+                notes.add(AppMessages.current("server.printCover.a_lombada_da_sua", mm(cover.spineMm() == null ? 0 : cover.spineMm()), pages, mm(spineMm)));
             }
             double edge = (cover.heightMm() - th) / 2;
             boolean bleedOk = edge + 0.3 >= bleedMm;
             if (!bleedOk) {
-                notes.add("A sua capa tem %s mm em volta do corte; aqui a sangria pedida é de %s mm."
-                        .formatted(mm(Math.max(0, edge)), mm(bleedMm)));
+                notes.add(AppMessages.current("server.printCover.a_sua_capa_tem_3", mm(Math.max(0, edge)), mm(bleedMm)));
             }
             return trimOk && spineOk && bleedOk;
         }
@@ -244,7 +241,7 @@ public final class PrintCover {
         double flap = flapMm == null ? 0 : flapMm;
         if (flap != 0 && (profile.kdp() || flap < MIN_FLAP_MM || flap > MAX_FLAP_MM)) {
             throw ApiException.unprocessable("print_flap_invalid", profile.kdp()
-                    ? "O KDP não imprime capa com orelhas."
+                    ? AppMessages.current("server.printCover.o_kdp_nao_imprime")
                     : "A orelha vai de %d a %d mm.".formatted(MIN_FLAP_MM, MAX_FLAP_MM))
                     .withMessageKey(profile.kdp() ? "print_flap_invalid.kdp" : "print_flap_invalid.range")
                     .withArgs(MIN_FLAP_MM, MAX_FLAP_MM);
@@ -267,11 +264,10 @@ public final class PrintCover {
             spine = pages * profile.pageMm;
             bleed = 3.2;
             if (!KDP_TRIMS.contains(layout.trim())) {
-                warnings.add("O KDP não aceita este tamanho. Na diagramação, escolha A5, 6×9, um dos quadrados do KDP "
-                        + "(8,5×8,5\" ou 8,25×8,25\") ou o deitado 8,25×6\".");
+                warnings.add(AppMessages.current("server.printCover.kdp_trim"));
             }
             if (pages < KDP_MIN_PAGES) {
-                warnings.add("O KDP imprime livros a partir de " + KDP_MIN_PAGES + " páginas; este tem " + pages + ".");
+                warnings.add(AppMessages.current("server.printCover.kdp_min_pages", KDP_MIN_PAGES, pages));
             }
         } else {
             if (customSpineMm == null || customSpineMm <= 0 || customSpineMm > 100) {

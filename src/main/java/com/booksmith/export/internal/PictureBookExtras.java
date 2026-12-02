@@ -44,32 +44,32 @@ final class PictureBookExtras {
             case "cover" -> {
                 String coverUrl = book.cover() != null && PdfWriter.embeds(book.cover().contentType())
                         ? src.apply("cover") : null;
-                pages.add(new Extra("Folha de rosto", coverUrl != null
+                pages.add(new Extra(BookWords.t("title_page"), coverUrl != null
                         ? sheet(book, extra, page, src, art(coverUrl, book.cover().bytes(), page), "")
                         : sheet(book, extra, page, src, null, block(page, 0.30, "rosto", rosto))));
             }
-            case "credits" -> pages.add(new Extra("Créditos",
+            case "credits" -> pages.add(new Extra(BookWords.t("credits"),
                     sheet(book, extra, page, src, null, block(page, 0.07, "creditos", credits(book)))));
-            case "title" -> pages.add(new Extra("Página de rosto",
+            case "title" -> pages.add(new Extra(BookWords.t("title_page_inner"),
                     sheet(book, extra, page, src, null, block(page, 0.36, "rosto", rosto))));
-            case "dedication" -> text(book, extra, page, src, pages, "Dedicatória", p.dedication(), 0.18, "texto",
-                    "<h2>Dedicatória</h2>");
+            case "dedication" -> text(book, extra, page, src, pages, BookWords.t("dedication"), p.dedication(), 0.18,
+                    "texto", "<h2>%s</h2>".formatted(escape(BookWords.t("dedication"))));
             case "epigraph" -> {
                 String source = present(p.epigraphSource())
                         ? "<p class=\"x-source\">%s</p>".formatted(escape(p.epigraphSource())) : "";
                 if (present(p.epigraph())) {
-                    pages.add(new Extra("Epígrafe", sheet(book, extra, page, src, null,
+                    pages.add(new Extra(BookWords.t("epigraph"), sheet(book, extra, page, src, null,
                             block(page, 0.4, "epigrafe", paragraphs(p.epigraph()) + source))));
                 }
             }
-            case "acknowledgments" -> text(book, extra, page, src, pages, "Agradecimentos", p.acknowledgments(), 0.18,
-                    "texto", "<h2>Agradecimentos</h2>");
+            case "acknowledgments" -> text(book, extra, page, src, pages, BookWords.t("acknowledgments"),
+                    p.acknowledgments(), 0.18, "texto", "<h2>%s</h2>".formatted(escape(BookWords.t("acknowledgments"))));
             case "about" -> {
                 if (present(p.aboutAuthor())) {
                     about(book, extra, page, src, last, fill, pages);
                 }
             }
-            case "colophon" -> text(book, extra, page, src, pages, "Colofão", p.colophon(), 0.62, "colofao", "");
+            case "colophon" -> text(book, extra, page, src, pages, BookWords.t("colophon"), p.colophon(), 0.62, "colofao", "");
             default -> {
                 // página desconhecida: não sai
             }
@@ -88,7 +88,7 @@ final class PictureBookExtras {
     private static void about(ExportBook book, ExtraPage extra, double[] page, Function<String, String> src, int last,
                               boolean fill, List<Extra> pages) {
         BookPages p = book.pages();
-        String title = present(p.aboutAuthorTitle()) ? p.aboutAuthorTitle() : "Sobre o autor";
+        String title = present(p.aboutAuthorTitle()) ? p.aboutAuthorTitle() : BookWords.t("about_author");
         String photo = p.authorPhotoId() == null || PdfWriter.imageUri(book, p.authorPhotoId().toString()) == null
                 ? null : src.apply(p.authorPhotoId().toString());
         if (photo == null) {
@@ -103,13 +103,13 @@ final class PictureBookExtras {
         pages.add(new Extra(title, sheet(book, extra, page, src, null, block(page, 0.28, "autor",
                 "<div class=\"x-photo\" style=\"background-image: url(%s)\"></div><p class=\"x-name\">%s</p>"
                         .formatted(photo, escape(book.author()))))));
-        pages.add(new Extra(title + " (continuação)", sheet(book, extra, page, src, null,
+        pages.add(new Extra(BookWords.t("continued", title), sheet(book, extra, page, src, null,
                 block(page, 0.2, "texto", paragraphs(p.aboutAuthor())))));
     }
 
     /** Uma página em branco (as que fecham o livro em múltiplo de 4). */
     static Extra blankPage(double[] page) {
-        return new Extra("Página em branco", blank(page));
+        return new Extra(BookWords.t("blank_page"), blank(page));
     }
 
     /** Copyright, os créditos do autor (ficha técnica), a ficha catalográfica num quadro e o ISBN do impresso. */
@@ -119,8 +119,8 @@ final class PictureBookExtras {
         String credits = p.credits() == null ? "" : p.credits();
         if (!credits.contains("©") && !credits.toLowerCase(java.util.Locale.ROOT).contains("copyright")) {
             int year = book.generatedAt().atZone(ZoneId.of("America/Sao_Paulo")).getYear();
-            html.append("<p><strong>Copyright © %d por %s.</strong></p><p>Todos os direitos reservados.</p>"
-                    .formatted(year, escape(book.author())));
+            html.append("<p><strong>%s</strong></p><p>%s</p>".formatted(
+                    escape(BookWords.t("copyright", year, book.author())), escape(BookWords.t("all_rights_reserved"))));
         }
         html.append(paragraphs(credits));
         if (present(p.catalogCard())) {

@@ -1,5 +1,6 @@
 package com.booksmith.manuscript.internal;
 
+import com.booksmith.common.i18n.AppMessages;
 import com.booksmith.common.error.ApiException;
 import com.booksmith.manuscript.internal.ImportedText.Paragraph;
 import com.booksmith.manuscript.internal.ImportedText.Segment;
@@ -272,19 +273,18 @@ final class ChapterSplitter {
         List<String> warnings = new ArrayList<>();
         if (docx.images() > 0) {
             warnings.add(docx.images() == 1
-                    ? "1 imagem ou caixa de texto ficou de fora: o Booksmith ainda não importa imagens."
-                    : "%d imagens ou caixas de texto ficaram de fora: o Booksmith ainda não importa imagens."
-                    .formatted(docx.images()));
+                    ? AppMessages.current("server.chapterSplitter.1_imagem_ou_caixa")
+                    : AppMessages.current("server.chapterSplitter.d_imagens_ou_caixas", docx.images()));
         }
         if (docx.footnotes() > 0) {
             warnings.add(docx.footnotes() == 1
-                    ? "1 nota de rodapé ficou de fora."
-                    : "%d notas de rodapé ficaram de fora.".formatted(docx.footnotes()));
+                    ? AppMessages.current("server.chapterSplitter.1_nota_de_rodape")
+                    : AppMessages.current("server.chapterSplitter.d_notas_de_rodape", docx.footnotes()));
         }
         if (docx.tables() > 0) {
             warnings.add(docx.tables() == 1
-                    ? "1 tabela virou parágrafos de texto."
-                    : "%d tabelas viraram parágrafos de texto.".formatted(docx.tables()));
+                    ? AppMessages.current("server.chapterSplitter.1_tabela_virou_paragrafos")
+                    : AppMessages.current("server.chapterSplitter.d_tabelas_viraram_paragrafos", docx.tables()));
         }
         return warnings;
     }
@@ -294,7 +294,7 @@ final class ChapterSplitter {
             return documentTitle;
         }
         String name = fileName == null ? "" : fileName.replaceAll("(?i)\\.(docx|odt|txt|md|markdown)$", "").replace('_', ' ').strip();
-        return name.isBlank() ? "Capítulo importado" : limit(name);
+        return name.isBlank() ? AppMessages.current("server.chapterSplitter.capitulo_importado") : limit(name);
     }
 
     private static String limit(String title) {

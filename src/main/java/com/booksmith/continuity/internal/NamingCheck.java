@@ -1,5 +1,6 @@
 package com.booksmith.continuity.internal;
 
+import com.booksmith.common.i18n.AppMessages;
 import com.booksmith.continuity.internal.Finding.Evidence;
 import com.booksmith.continuity.internal.TextScan.Word;
 import com.booksmith.manuscript.api.Manuscripts.Block;
@@ -125,10 +126,8 @@ final class NamingCheck {
         }
 
         Finding toFinding() {
-            String what = entity.kind().equals("place") ? "o lugar" : "o personagem";
-            String times = count == 1 ? "aparece uma vez" : "aparece %d vezes".formatted(count);
-            String message = "\"%s\" %s no texto e é quase igual a \"%s\" (%s %s). É o mesmo nome?"
-                    .formatted(surface, times, knownName, what, entity.name());
+            String message = AppMessages.current("server.namingCheck." + (entity.kind().equals("place") ? "place" : "character")
+                    + (count == 1 ? "_one" : "_other"), surface, count, knownName, entity.name());
             return new Finding("naming", "low", new BigDecimal("0.70"), message, List.copyOf(evidence),
                     "naming|" + key);
         }

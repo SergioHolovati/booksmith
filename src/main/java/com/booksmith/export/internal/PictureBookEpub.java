@@ -210,17 +210,17 @@ final class PictureBookEpub {
                 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="%1$s" lang="%1$s">
                 <head>
                 <meta charset="UTF-8"/>
-                <title>Sumário</title>
+                <title>%3$s</title>
                 </head>
                 <body>
                 <nav epub:type="toc" id="toc">
-                  <h1>Sumário</h1>
+                  <h1>%3$s</h1>
                   <ol>
                 %2$s  </ol>
                 </nav>
                 </body>
                 </html>
-                """.formatted(book.language(), items);
+                """.formatted(book.language(), items, escape(BookWords.t("contents")));
     }
 
     private static String mm(double value) {

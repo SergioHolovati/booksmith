@@ -3,6 +3,7 @@ package com.booksmith.novela.internal;
 import com.booksmith.assist.api.NovelaScripts;
 import com.booksmith.assist.api.Storyboards;
 import com.booksmith.common.error.ApiException;
+import com.booksmith.common.i18n.AppLocale;
 import com.booksmith.manuscript.api.Manuscripts;
 import com.booksmith.media.api.VideoStorage;
 import com.booksmith.novela.internal.video.VideoModel;
@@ -743,10 +744,10 @@ public class NovelaStudio {
                 out.append("Then ");
             }
             if (speaker != null) {
-                out.append(speaker).append(" says in Brazilian Portuguese, lips moving in sync").append(voice)
+                out.append(speaker).append(" says in ").append(spokenLanguage()).append(", lips moving in sync").append(voice)
                         .append(": \"").append(line.text()).append("\" ");
             } else {
-                out.append("Voice-over narration in Brazilian Portuguese")
+                out.append("Voice-over narration in ").append(spokenLanguage())
                         .append(voice.isEmpty() ? ", calm narrator voice" : voice).append(": \"").append(line.text())
                         .append("\" ");
             }
@@ -756,6 +757,12 @@ public class NovelaStudio {
             out.append(" Important change from the previous attempt: ").append(change.strip());
         }
         return out.toString();
+    }
+
+    /** A língua falada no vídeo: a de quem usa o app (inglês para quem usa em inglês). */
+    private static String spokenLanguage() {
+        return AppLocale.EN.equals(AppLocale.current())
+                ? "English" : "Brazilian Portuguese";
     }
 
     private static String blankToNull(String text) {
