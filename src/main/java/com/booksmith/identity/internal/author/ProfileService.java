@@ -34,10 +34,10 @@ public class ProfileService {
     public String setLocale(UUID userId, String locale) {
         String valid = com.booksmith.common.i18n.AppLocale.valid(locale);
         if (valid == null) {
-            throw com.booksmith.common.error.ApiException.unprocessable("locale_invalid", "Idioma desconhecido.");
+            throw ApiException.unprocessable("locale_invalid", "Idioma desconhecido.");
         }
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> com.booksmith.common.error.ApiException.notFound("user_not_found", "Usuário não encontrado."));
+                .orElseThrow(() -> ApiException.notFound("user_not_found", "Usuário não encontrado."));
         user.setLocale(valid);
         return valid;
     }
