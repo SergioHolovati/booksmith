@@ -1,5 +1,6 @@
 package com.booksmith.identity.internal.mfa;
 
+import com.booksmith.common.i18n.AppMessages;
 import com.booksmith.common.crypto.SecretBox;
 import com.booksmith.common.error.ApiException;
 import com.booksmith.identity.internal.user.TokenHasher;
@@ -178,9 +179,8 @@ public class MfaService {
         factor.setConfirmedAt(Instant.now(clock));
         User user = user(userId);
         log.info("MFA {} ativado para userId: {}", type, userId);
-        emailSender.sendSecurityNotice(user.getEmail(), "Verificação em duas etapas ativada",
-                (MfaFactor.TOTP.equals(type) ? "O app autenticador" : "O código por e-mail")
-                        + " agora é pedido depois da senha para entrar na sua conta.");
+        emailSender.sendSecurityNotice(user.getEmail(), AppMessages.get(user.getLocale(), "mfa_on.title"),
+                AppMessages.get(user.getLocale(), MfaFactor.TOTP.equals(type) ? "mfa_on.body_totp" : "mfa_on.body_email"));
         return first ? newRecoveryCodes(userId) : List.of();
     }
 
@@ -227,8 +227,8 @@ public class MfaService {
         factors.deleteAllByUserId(userId);
         recoveryCodes.deleteAllByUserId(userId);
         log.info("MFA desativado para userId: {}", userId);
-        emailSender.sendSecurityNotice(user.getEmail(), "Verificação em duas etapas desativada",
-                "Sua conta voltou a entrar só com a senha (ou o Google). Dá para ativar de novo em Perfil.");
+        emailSender.sendSecurityNotice(user.getEmail(), AppMessages.get(user.getLocale(), "mfa_off.title"),
+                AppMessages.get(user.getLocale(), "mfa_off.body"));
     }
 
     // ===== Login =====
@@ -308,8 +308,9 @@ public class MfaService {
             recovery.setUsedAt(Instant.now(clock));
             long left = recoveryCodes.countByUserIdAndUsedAtIsNull(userId) - 1;
             log.info("Código de recuperação usado por userId: {} ({} restantes)", userId, left);
-            emailSender.sendSecurityNotice(user(userId).getEmail(), "Código de recuperação usado",
-                    "Um código de recuperação foi usado para entrar na sua conta. Restam %d.".formatted(left));
+            User owner = user(userId);
+            emailSender.sendSecurityNotice(owner.getEmail(), AppMessages.get(owner.getLocale(), "recovery_used.title"),
+                    AppMessages.get(owner.getLocale(), "recovery_used.body", left));
         });
         return found.isPresent();
     }

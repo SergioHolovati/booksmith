@@ -63,4 +63,12 @@ class ShelfNotifierTest {
                 .contains("Ver os comentários: https://booksmith.com.br/books/b1/estante")
                 .contains("não mandamos outro aviso desta obra");
     }
+
+    @Test
+    void theNoticeGoesInTheFollowersLanguage() {
+        assertThat(notifier.message(added, "en"))
+                .contains("Pena published 2 new chapters in \"O Farol\": A tempestade.")
+                .contains("https://booksmith.com.br/estante/obra/o-farol-abc123/4")
+                .contains("turn it off at https://booksmith.com.br/estante/biblioteca");
+    }
 }

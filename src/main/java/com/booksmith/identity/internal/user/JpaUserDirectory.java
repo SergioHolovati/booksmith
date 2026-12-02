@@ -18,6 +18,11 @@ class JpaUserDirectory implements UserDirectory {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<String> locale(UUID userId) {
+        return userRepository.findById(userId).map(User::getLocale);
+    }
+
+    @Override
     public Optional<String> email(UUID userId) {
         return userRepository.findById(userId).map(User::getEmail);
     }

@@ -1,5 +1,6 @@
 package com.booksmith.universe.web;
 
+import com.booksmith.universe.internal.FormTexts;
 import com.booksmith.identity.api.CurrentUser;
 import com.booksmith.universe.internal.CustomFieldService;
 import com.booksmith.universe.internal.LoreForm;
@@ -47,7 +48,7 @@ class LoreController {
     /** Tipos e campos das fichas. O app monta as telas a partir disto. */
     @GetMapping("/forms/lore")
     JsonNode form() {
-        return loreForm.definition();
+        return FormTexts.localized(loreForm.definition());
     }
 
     @GetMapping("/universes/{universeId}/lore")

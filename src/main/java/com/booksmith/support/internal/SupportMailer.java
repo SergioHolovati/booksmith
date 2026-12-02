@@ -1,5 +1,7 @@
 package com.booksmith.support.internal;
 
+import com.booksmith.common.i18n.AppMessages;
+import com.booksmith.notification.api.RecipientLocales;
 import com.booksmith.notification.api.EmailSender;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +25,7 @@ class SupportMailer {
             "other", "Outro assunto");
 
     private final EmailSender emailSender;
+    private final RecipientLocales recipientLocales;
     private final SupportProperties properties;
 
     void newRequest(SupportRequest request) {
@@ -39,8 +42,9 @@ class SupportMailer {
 
     void staffReplied(SupportRequest request, String body) {
         String app = properties.appUrl() == null ? "" : properties.appUrl() + "/ajuda/pedidos";
-        send(request.getEmail(), "Resposta ao seu pedido " + request.protocol(),
-                "%s%n%n---%nPara responder, abra o app em Ajuda > Meus pedidos: %s".formatted(body, app));
+        String locale = recipientLocales.localeOf(request.getEmail()).orElse(null);
+        send(request.getEmail(), AppMessages.get(locale, "support.reply.title", request.protocol()),
+                AppMessages.get(locale, "support.reply.body", body, app));
     }
 
     private String link(SupportRequest request) {

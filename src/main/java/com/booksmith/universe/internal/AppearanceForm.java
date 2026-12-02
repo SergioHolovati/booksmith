@@ -78,8 +78,10 @@ public class AppearanceForm {
             if (skipped(field, value.stringValue())) {
                 continue;
             }
-            String label = label(field, value.stringValue());
-            parts.add(template.stringValue().replace("{label}", label));
+            boolean english = FormTexts.english();
+            String label = label(field, value.stringValue(), english);
+            String text = english ? FormTexts.en(template.stringValue()) : template.stringValue();
+            parts.add(text.replace("{label}", label));
         }
         if (parts.isEmpty()) {
             return "";
@@ -103,12 +105,14 @@ public class AppearanceForm {
     }
 
     /** Rótulo da opção em minúsculas, ou o texto livre como o autor escreveu. */
-    private static String label(JsonNode field, String value) {
+    private static String label(JsonNode field, String value, boolean english) {
         JsonNode options = field.get("options");
         if (options != null) {
             for (JsonNode option : options) {
                 if (option.get("value").stringValue().equals(value)) {
-                    return option.get("label").stringValue().toLowerCase(Locale.forLanguageTag("pt-BR"));
+                    String label = option.get("label").stringValue();
+                    return english ? FormTexts.en(label).toLowerCase(Locale.ROOT)
+                            : label.toLowerCase(Locale.forLanguageTag("pt-BR"));
                 }
             }
         }

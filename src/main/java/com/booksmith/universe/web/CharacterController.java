@@ -1,5 +1,6 @@
 package com.booksmith.universe.web;
 
+import com.booksmith.universe.internal.FormTexts;
 import com.booksmith.identity.api.CurrentUser;
 import com.booksmith.universe.internal.CustomFieldService;
 import com.booksmith.universe.internal.GalleryService;
@@ -49,7 +50,7 @@ class CharacterController {
     /** Abas, campos e opções do formulário. O app monta a tela a partir disto. */
     @GetMapping("/forms/character-appearance")
     JsonNode appearanceForm() {
-        return appearanceForm.definition();
+        return FormTexts.localized(appearanceForm.definition());
     }
 
     @GetMapping("/universes/{universeId}/characters")

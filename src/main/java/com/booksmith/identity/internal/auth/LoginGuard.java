@@ -1,5 +1,6 @@
 package com.booksmith.identity.internal.auth;
 
+import com.booksmith.common.i18n.AppMessages;
 import com.booksmith.common.error.ApiException;
 import com.booksmith.common.alerts.SecurityIncident;
 import com.booksmith.identity.internal.user.TokenHasher;
@@ -82,9 +83,8 @@ class LoginGuard {
             log.warn("Login bloqueado por {} tentativas erradas{}", MAX_FAILURES,
                     user == null ? " (conta inexistente)" : " para userId: " + user.getId());
             if (user != null) {
-                emailSender.sendSecurityNotice(user.getEmail(), "Login bloqueado por 15 minutos",
-                        "Alguém errou a senha da sua conta %d vezes seguidas. Por segurança, bloqueamos novas tentativas por %d minutos."
-                                .formatted(MAX_FAILURES, LOCK.toMinutes()));
+                emailSender.sendSecurityNotice(user.getEmail(), AppMessages.get(user.getLocale(), "login_locked.title"),
+                        AppMessages.get(user.getLocale(), "login_locked.body", MAX_FAILURES, LOCK.toMinutes()));
             }
         }
     }
@@ -128,9 +128,9 @@ class LoginGuard {
         redis.expire(key, DEVICE_MEMORY);
         if (!firstEver && added != null && added > 0) {
             log.info("Novo aparelho para userId: {} ({})", user.getId(), device);
-            emailSender.sendSecurityNotice(user.getEmail(), "Novo acesso à sua conta",
-                    "Sua conta do Booksmith foi acessada de um aparelho novo: %s, em %s (horário de Brasília)."
-                            .formatted(device, WHEN.format(clock.instant().atZone(BRASILIA))));
+            emailSender.sendSecurityNotice(user.getEmail(), AppMessages.get(user.getLocale(), "new_device.title"),
+                    AppMessages.get(user.getLocale(), "new_device.body", device,
+                            WHEN.format(clock.instant().atZone(BRASILIA))));
         }
     }
 
