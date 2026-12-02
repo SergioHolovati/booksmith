@@ -136,12 +136,12 @@ public class ProofreadService {
         bookService.require(ownerId, bookId);
         String clean = word == null ? "" : word.strip();
         if (clean.isEmpty() || clean.length() > MAX_WORD || clean.contains(" ")) {
-            throw ApiException.unprocessable("word_invalid", "Adicione uma palavra só, de até %d letras.".formatted(MAX_WORD));
+            throw ApiException.unprocessable("word_invalid", "Adicione uma palavra só, de até %d letras.".formatted(MAX_WORD)).withArgs(MAX_WORD);
         }
         Long count = jdbc.sql("select count(*) from manuscript.book_dictionary where book_id = :book")
                 .param("book", bookId).query(Long.class).single();
         if (count >= MAX_DICTIONARY) {
-            throw ApiException.unprocessable("dictionary_full", "O dicionário do livro chegou a %d palavras.".formatted(MAX_DICTIONARY));
+            throw ApiException.unprocessable("dictionary_full", "O dicionário do livro chegou a %d palavras.".formatted(MAX_DICTIONARY)).withArgs(MAX_DICTIONARY);
         }
         jdbc.sql("insert into manuscript.book_dictionary (book_id, word) values (:book, :word) on conflict do nothing")
                 .param("book", bookId).param("word", clean).update();
@@ -256,17 +256,17 @@ public class ProofreadService {
 
     private void validate(List<BlockText> blocks) {
         if (blocks == null || blocks.size() > MAX_BLOCKS) {
-            throw ApiException.unprocessable("proofread_invalid", "Mande até %d parágrafos por vez.".formatted(MAX_BLOCKS));
+            throw ApiException.unprocessable("proofread_invalid", "Mande até %d parágrafos por vez.".formatted(MAX_BLOCKS)).withMessageKey("proofread_invalid.1").withArgs(MAX_BLOCKS);
         }
         int total = 0;
         for (BlockText block : blocks) {
             if (block.id() == null || block.text() == null || block.text().length() > MAX_BLOCK_CHARS) {
-                throw ApiException.unprocessable("proofread_invalid", "Parágrafo inválido ou longo demais.");
+                throw ApiException.unprocessable("proofread_invalid", "Parágrafo inválido ou longo demais.").withMessageKey("proofread_invalid.2");
             }
             total += block.text().length();
         }
         if (total > MAX_TOTAL_CHARS) {
-            throw ApiException.unprocessable("proofread_invalid", "Texto longo demais para uma correção só.");
+            throw ApiException.unprocessable("proofread_invalid", "Texto longo demais para uma correção só.").withMessageKey("proofread_invalid.3");
         }
     }
 

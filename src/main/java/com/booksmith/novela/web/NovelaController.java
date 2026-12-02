@@ -130,7 +130,7 @@ class NovelaController {
         }
         if (request.episodes() == null) {
             throw com.booksmith.common.error.ApiException.unprocessable("novela_script_invalid",
-                    "Diga quantos episódios ou escolha os momentos.");
+                    "Diga quantos episódios ou escolha os momentos.").withMessageKey("novela_script_invalid.1");
         }
         return studio.writeScript(currentUser.id(), bookId, request.episodes(), request.chapterId());
     }

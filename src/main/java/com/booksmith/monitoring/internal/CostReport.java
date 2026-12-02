@@ -237,21 +237,21 @@ public class CostReport {
     static String name(String name) {
         String text = name == null ? "" : name.strip();
         if (text.isEmpty() || text.length() > MAX_NAME) {
-            throw ApiException.unprocessable("fixed_cost_invalid", "Dê um nome ao custo (até %d letras).".formatted(MAX_NAME));
+            throw ApiException.unprocessable("fixed_cost_invalid", "Dê um nome ao custo (até %d letras).".formatted(MAX_NAME)).withMessageKey("fixed_cost_invalid.1").withArgs(MAX_NAME);
         }
         return text;
     }
 
     static BigDecimal amount(BigDecimal amount) {
         if (amount == null || amount.signum() < 0 || amount.compareTo(MAX_AMOUNT) >= 0) {
-            throw ApiException.unprocessable("fixed_cost_invalid", "Informe o valor do mês (zero ou mais).");
+            throw ApiException.unprocessable("fixed_cost_invalid", "Informe o valor do mês (zero ou mais).").withMessageKey("fixed_cost_invalid.3");
         }
         return amount.setScale(2, RoundingMode.HALF_UP);
     }
 
     static String currency(String currency) {
         if (!"BRL".equals(currency) && !"USD".equals(currency)) {
-            throw ApiException.unprocessable("fixed_cost_invalid", "Escolha a moeda: BRL ou USD.");
+            throw ApiException.unprocessable("fixed_cost_invalid", "Escolha a moeda: BRL ou USD.").withMessageKey("fixed_cost_invalid.2");
         }
         return currency;
     }

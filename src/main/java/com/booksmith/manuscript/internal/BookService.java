@@ -395,7 +395,7 @@ public class BookService {
                     ? "Este universo tem 1 livro. Excluir o universo leva o livro junto para a lixeira."
                     : "Este universo tem %d livros. Excluir o universo leva os livros juntos para a lixeira."
                             .formatted(books.size()),
-                    Map.of("books", linked));
+                    Map.of("books", linked)).withArgs(books.size());
         }
         Instant now = Instant.now(clock);
         books.forEach(book -> book.setDeletedAt(now));

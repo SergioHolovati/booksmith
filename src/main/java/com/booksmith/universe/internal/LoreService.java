@@ -55,7 +55,7 @@ public class LoreService {
         requireUniverse(ownerId, universeId);
         loreForm.requireType(type);
         if (lore(universeId).size() >= MAX_LORE) {
-            throw ApiException.unprocessable("too_much_lore", "Este universo chegou a %d itens.".formatted(MAX_LORE));
+            throw ApiException.unprocessable("too_much_lore", "Este universo chegou a %d itens.".formatted(MAX_LORE)).withArgs(MAX_LORE);
         }
         return entityRepository.save(UniverseEntity.builder()
                 .universeId(universeId)
@@ -133,7 +133,7 @@ public class LoreService {
                 continue;
             }
             if (++count > MAX_LORE) {
-                throw ApiException.unprocessable("too_much_lore", "Este universo chegou a %d itens.".formatted(MAX_LORE));
+                throw ApiException.unprocessable("too_much_lore", "Este universo chegou a %d itens.".formatted(MAX_LORE)).withArgs(MAX_LORE);
             }
             List<UUID> places = new ArrayList<>();
             for (String placeName : draft.placeNames() == null ? List.<String>of() : draft.placeNames()) {

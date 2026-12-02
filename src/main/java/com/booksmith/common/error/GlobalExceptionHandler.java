@@ -121,7 +121,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         List<Map<String, String>> errors = ex.getBindingResult().getFieldErrors().stream()
                 .map(error -> Map.of(
                         "field", error.getField(),
-                        "message", String.valueOf(error.getDefaultMessage())))
+                        "message", message(String.valueOf(error.getDefaultMessage()),
+                                String.valueOf(error.getDefaultMessage()))))
                 .toList();
 
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,

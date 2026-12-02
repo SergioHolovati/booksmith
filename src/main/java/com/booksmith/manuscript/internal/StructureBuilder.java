@@ -130,7 +130,7 @@ public final class StructureBuilder {
         }
         if (drafts.size() > ChapterSplitter.MAX_CHAPTERS) {
             throw ApiException.unprocessable("import_too_many_chapters",
-                    "A estrutura tem %d capítulos; o limite por importação é %d.".formatted(drafts.size(), ChapterSplitter.MAX_CHAPTERS));
+                    "A estrutura tem %d capítulos; o limite por importação é %d.".formatted(drafts.size(), ChapterSplitter.MAX_CHAPTERS)).withMessageKey("import_too_many_chapters.1").withArgs(drafts.size(), ChapterSplitter.MAX_CHAPTERS);
         }
         String dedicationText = dedication == null || dedication.isEmpty() ? null : dedication.toString();
         return new Result(drafts, dedicationText, warnings);
@@ -213,7 +213,7 @@ public final class StructureBuilder {
         }
         if (drafts.size() > ChapterSplitter.MAX_CHAPTERS) {
             throw ApiException.unprocessable("import_too_many_chapters",
-                    "O sumário tem %d capítulos; o limite é %d.".formatted(drafts.size(), ChapterSplitter.MAX_CHAPTERS));
+                    "O sumário tem %d capítulos; o limite é %d.".formatted(drafts.size(), ChapterSplitter.MAX_CHAPTERS)).withMessageKey("import_too_many_chapters.3").withArgs(drafts.size(), ChapterSplitter.MAX_CHAPTERS);
         }
         return new Result(drafts, null, List.of());
     }

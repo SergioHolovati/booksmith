@@ -55,7 +55,7 @@ public class TimelineService {
         List<TimelineEvent> events = events(universeId);
         if (events.size() >= MAX_EVENTS) {
             throw ApiException.unprocessable("too_many_events",
-                    "Esta linha do tempo chegou a %d eventos.".formatted(MAX_EVENTS));
+                    "Esta linha do tempo chegou a %d eventos.".formatted(MAX_EVENTS)).withArgs(MAX_EVENTS);
         }
         BigDecimal key = afterId == null && !events.isEmpty()
                 ? events.getLast().getSortKey().add(STEP)
@@ -318,7 +318,7 @@ public class TimelineService {
     }
 
     private static ApiException invalid(String reason) {
-        return ApiException.unprocessable("event_invalid", "Evento inválido: " + reason + ".");
+        return ApiException.unprocessable("event_invalid", "Evento inválido: " + reason + ".").withMessageKey("event_invalid.2");
     }
 
     /** {@code date}: objeto {era, year, month?, day?} conferido contra o calendário do universo. */

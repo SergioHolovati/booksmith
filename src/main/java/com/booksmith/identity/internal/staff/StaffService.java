@@ -65,10 +65,10 @@ public class StaffService {
         String cleanEmail = email == null ? "" : email.strip();
         String cleanName = name == null ? "" : name.strip();
         if (!cleanEmail.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+") || cleanEmail.length() > 200) {
-            throw ApiException.unprocessable("staff_invalid", "E-mail inválido.");
+            throw ApiException.unprocessable("staff_invalid", "E-mail inválido.").withMessageKey("staff_invalid.1");
         }
         if (cleanName.isEmpty() || cleanName.length() > 80 || role == null) {
-            throw ApiException.unprocessable("staff_invalid", "Informe o nome e o papel.");
+            throw ApiException.unprocessable("staff_invalid", "Informe o nome e o papel.").withMessageKey("staff_invalid.2");
         }
         if (!properties.allowed(cleanEmail)) {
             // Fica no registro (quem tentou) e no monitoramento: alguém tentando pôr um e-mail de fora na equipe
@@ -77,7 +77,7 @@ public class StaffService {
             log.warn("Backoffice: convite recusado para um e-mail de fora do domínio ({}), por {}", domain(cleanEmail),
                     admin.id());
             throw ApiException.unprocessable("staff_email_domain",
-                    "Só e-mails da empresa (%s) entram na equipe.".formatted(String.join(", ", properties.emailDomains())));
+                    "Só e-mails da empresa (%s) entram na equipe.".formatted(String.join(", ", properties.emailDomains()))).withArgs(String.join(", ", properties.emailDomains()));
         }
         if (store.byEmail(cleanEmail).isPresent()) {
             throw ApiException.conflict("staff_exists", "Esse e-mail já está na equipe.", Map.of());
@@ -107,7 +107,7 @@ public class StaffService {
     public MemberView role(AuthenticatedStaff admin, UUID id, StaffRole role) {
         StaffMember member = member(id);
         if (role == null) {
-            throw ApiException.unprocessable("staff_invalid", "Informe o papel.");
+            throw ApiException.unprocessable("staff_invalid", "Informe o papel.").withMessageKey("staff_invalid.3");
         }
         if (member.id().equals(admin.id())) {
             throw forbidden("Você não pode mudar o próprio papel.");
@@ -187,7 +187,7 @@ public class StaffService {
         if (member.role() == StaffRole.ADMIN && member.active() && member.passwordHash() != null
                 && store.activeAdmins() <= 1) {
             throw ApiException.conflict("staff_last_admin",
-                    "Não dá para %s o único administrador ativo.".formatted(action), Map.of());
+                    "Não dá para %s o único administrador ativo.".formatted(action), Map.of()).withArgs(action);
         }
     }
 

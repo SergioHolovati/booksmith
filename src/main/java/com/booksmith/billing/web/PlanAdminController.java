@@ -65,21 +65,21 @@ class PlanAdminController {
         AuthenticatedStaff staff = currentStaff.require(StaffRole.SUPPORT);
         UUID userId = account(request.email());
         if (request.plan() == null) {
-            throw ApiException.unprocessable("plan_invalid", "Escolha o plano.");
+            throw ApiException.unprocessable("plan_invalid", "Escolha o plano.").withMessageKey("plan_invalid.3");
         }
         String source = request.source() == null ? "courtesy" : request.source();
         if (!SOURCES.contains(source)) {
-            throw ApiException.unprocessable("plan_invalid", "Origem inválida (cortesia ou fundador).");
+            throw ApiException.unprocessable("plan_invalid", "Origem inválida (cortesia ou fundador).").withMessageKey("plan_invalid.4");
         }
         int months = request.months() == null ? 0 : request.months();
         if (months < 0 || months > 120) {
-            throw ApiException.unprocessable("plan_invalid", "De 0 (sem prazo) a 120 meses.");
+            throw ApiException.unprocessable("plan_invalid", "De 0 (sem prazo) a 120 meses.").withMessageKey("plan_invalid.2");
         }
         Instant expiresAt = months == 0 ? null
                 : Instant.now(clock).atOffset(ZoneOffset.UTC).plusMonths(months).toInstant();
         String note = request.note() == null || request.note().isBlank() ? null : request.note().strip();
         if (note != null && note.length() > 200) {
-            throw ApiException.unprocessable("plan_invalid", "A anotação passou de 200 caracteres.");
+            throw ApiException.unprocessable("plan_invalid", "A anotação passou de 200 caracteres.").withMessageKey("plan_invalid.1");
         }
         plans.grant(userId, request.plan(), source, "founder".equals(source), expiresAt, note, staff.id());
         audit.record("plan.grant", userId.toString(),

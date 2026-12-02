@@ -245,7 +245,9 @@ public final class PrintCover {
         if (flap != 0 && (profile.kdp() || flap < MIN_FLAP_MM || flap > MAX_FLAP_MM)) {
             throw ApiException.unprocessable("print_flap_invalid", profile.kdp()
                     ? "O KDP não imprime capa com orelhas."
-                    : "A orelha vai de %d a %d mm.".formatted(MIN_FLAP_MM, MAX_FLAP_MM));
+                    : "A orelha vai de %d a %d mm.".formatted(MIN_FLAP_MM, MAX_FLAP_MM))
+                    .withMessageKey(profile.kdp() ? "print_flap_invalid.kdp" : "print_flap_invalid.range")
+                    .withArgs(MIN_FLAP_MM, MAX_FLAP_MM);
         }
         Spec base = specWithoutFlaps(profile, layout, pages, customSpineMm, customBleedMm);
         if (flap == 0) {

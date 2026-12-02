@@ -233,13 +233,13 @@ final class CoverPdfReader {
 
     private static void validate(Declared declared) {
         if (declared.trim() != null && !BookLayout.TRIMS.contains(declared.trim())) {
-            throw ApiException.unprocessable("cover_pdf_spec_invalid", "Tamanho de livro desconhecido.");
+            throw ApiException.unprocessable("cover_pdf_spec_invalid", "Tamanho de livro desconhecido.").withMessageKey("cover_pdf_spec_invalid.3");
         }
         if (declared.spineMm() != null && (declared.spineMm() < 0 || declared.spineMm() > 100)) {
-            throw ApiException.unprocessable("cover_pdf_spec_invalid", "A lombada vai de 0 a 100 mm.");
+            throw ApiException.unprocessable("cover_pdf_spec_invalid", "A lombada vai de 0 a 100 mm.").withMessageKey("cover_pdf_spec_invalid.1");
         }
         if (declared.bleedMm() != null && (declared.bleedMm() < 0 || declared.bleedMm() > 10)) {
-            throw ApiException.unprocessable("cover_pdf_spec_invalid", "A sangria vai de 0 a 10 mm.");
+            throw ApiException.unprocessable("cover_pdf_spec_invalid", "A sangria vai de 0 a 10 mm.").withMessageKey("cover_pdf_spec_invalid.2");
         }
     }
 

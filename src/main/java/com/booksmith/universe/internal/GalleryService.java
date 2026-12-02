@@ -55,7 +55,7 @@ public class GalleryService {
         requireUniverse(ownerId, universeId);
         if (imageRepository.countByUniverseIdAndDeletedAtIsNull(universeId) >= MAX_IMAGES) {
             throw ApiException.unprocessable("too_many_images",
-                    "Este universo chegou a %d imagens. Exclua alguma para enviar outra.".formatted(MAX_IMAGES));
+                    "Este universo chegou a %d imagens. Exclua alguma para enviar outra.".formatted(MAX_IMAGES)).withArgs(MAX_IMAGES);
         }
         UUID[] links = checkLinks(universeId, entityIds);
         String text = checkCaption(caption);
@@ -120,7 +120,7 @@ public class GalleryService {
         }
         UniverseImage image = require(ownerId, imageId);
         if (!image.getUniverseId().equals(entity.getUniverseId())) {
-            throw ApiException.unprocessable("image_invalid", "A imagem precisa ser deste universo.");
+            throw ApiException.unprocessable("image_invalid", "A imagem precisa ser deste universo.").withMessageKey("image_invalid.1");
         }
         Set<UUID> links = new LinkedHashSet<>(Arrays.asList(image.getEntityIds()));
         if (links.add(entityId)) {
@@ -176,12 +176,12 @@ public class GalleryService {
         Set<UUID> unique = new LinkedHashSet<>(entityIds);
         unique.remove(null);
         if (unique.size() > MAX_LINKS) {
-            throw ApiException.unprocessable("image_invalid", "Uma imagem pode ter até %d ligações.".formatted(MAX_LINKS));
+            throw ApiException.unprocessable("image_invalid", "Uma imagem pode ter até %d ligações.".formatted(MAX_LINKS)).withMessageKey("image_invalid.5").withArgs(MAX_LINKS);
         }
         Map<UUID, UniverseEntity> alive = linkable(universeId);
         if (!alive.keySet().containsAll(unique)) {
             throw ApiException.unprocessable("image_invalid",
-                    "Só dá para ligar a imagem a personagens, lugares e fichas deste universo.");
+                    "Só dá para ligar a imagem a personagens, lugares e fichas deste universo.").withMessageKey("image_invalid.4");
         }
         return unique.toArray(UUID[]::new);
     }
@@ -189,7 +189,7 @@ public class GalleryService {
     private static String checkCaption(String caption) {
         String text = caption == null ? "" : caption.strip();
         if (text.length() > MAX_CAPTION) {
-            throw ApiException.unprocessable("image_invalid", "A legenda passou de %d caracteres.".formatted(MAX_CAPTION));
+            throw ApiException.unprocessable("image_invalid", "A legenda passou de %d caracteres.".formatted(MAX_CAPTION)).withMessageKey("image_invalid.2").withArgs(MAX_CAPTION);
         }
         return text.isEmpty() ? null : text;
     }

@@ -130,7 +130,7 @@ public class NovelaService {
         List<String> missing = missing(character);
         if (!missing.isEmpty()) {
             throw ApiException.unprocessable("novela_sheet_incomplete",
-                    "Complete a ficha de %s antes: %s.".formatted(character.name(), String.join(", ", missing)));
+                    "Complete a ficha de %s antes: %s.".formatted(character.name(), String.join(", ", missing))).withArgs(character.name(), String.join(", ", missing));
         }
         String style = jdbc.sql("select style from novela.novelas where id = :id").param("id", novela)
                 .query(String.class).single();

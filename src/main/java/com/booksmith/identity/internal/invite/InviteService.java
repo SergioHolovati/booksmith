@@ -82,7 +82,7 @@ public class InviteService {
         if (count < 1 || count > MAX_BATCH || maxUses < 1 || maxUses > MAX_USES
                 || expiresInDays != null && (expiresInDays < 1 || expiresInDays > 365)) {
             throw ApiException.unprocessable("invite_request_invalid",
-                    "De 1 a %d códigos, de 1 a %d usos cada, validade de 1 a 365 dias.".formatted(MAX_BATCH, MAX_USES));
+                    "De 1 a %d códigos, de 1 a %d usos cada, validade de 1 a 365 dias.".formatted(MAX_BATCH, MAX_USES)).withArgs(MAX_BATCH, MAX_USES);
         }
         Instant expires = expiresInDays == null ? null : Instant.now(clock).plus(Duration.ofDays(expiresInDays));
         String cleanNote = note == null || note.isBlank() ? null : note.strip();

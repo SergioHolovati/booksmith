@@ -84,7 +84,7 @@ public class TrashService {
     }
 
     private static ApiException notFound() {
-        return ApiException.notFound("trash_item_not_found", "Item não encontrado na lixeira.");
+        return ApiException.notFound("trash_item_not_found", "Item não encontrado na lixeira.").withMessageKey("trash_item_not_found.2");
     }
 
     public record Trash(List<Book> books, List<TrashedChapter> chapters) {

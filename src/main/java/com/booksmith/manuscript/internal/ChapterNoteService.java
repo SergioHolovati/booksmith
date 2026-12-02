@@ -41,7 +41,7 @@ public class ChapterNoteService {
         }
         if (repository.countByChapterId(chapterId) >= MAX_NOTES_PER_CHAPTER) {
             throw ApiException.unprocessable("too_many_notes",
-                    "Este capítulo chegou a %d notas.".formatted(MAX_NOTES_PER_CHAPTER));
+                    "Este capítulo chegou a %d notas.".formatted(MAX_NOTES_PER_CHAPTER)).withArgs(MAX_NOTES_PER_CHAPTER);
         }
         return repository.save(ChapterNote.builder()
                 .id(id)

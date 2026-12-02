@@ -86,7 +86,7 @@ final class ChapterSplitter {
         if (sections.size() > MAX_CHAPTERS) {
             throw ApiException.unprocessable("import_too_many_chapters",
                     "O arquivo tem %d capítulos; o limite por importação é %d. Divida o arquivo em partes."
-                            .formatted(sections.size(), MAX_CHAPTERS));
+                            .formatted(sections.size(), MAX_CHAPTERS)).withMessageKey("import_too_many_chapters.2").withArgs(sections.size(), MAX_CHAPTERS);
         }
 
         List<Draft> drafts = new ArrayList<>();
@@ -224,7 +224,7 @@ final class ChapterSplitter {
             if ("document_too_large".equals(e.getCode())) {
                 throw ApiException.unprocessable("import_chapter_too_large",
                         "O capítulo \"%s\" é grande demais para um capítulo só. Separe-o com títulos e importe de novo."
-                                .formatted(section.title)).causedBy(e);
+                                .formatted(section.title)).withArgs(section.title).causedBy(e);
             }
             throw e;
         }

@@ -40,7 +40,8 @@ final class TraitCheck {
             if (blocked(text)) {
                 throw ApiException.unprocessable("illustration_trait_blocked",
                         ("Na ficha de %s, \"%s\" não pode ir para a imagem. Reescreva sem nudez, roupa íntima, partes "
-                                + "íntimas ou sensualidade.").formatted(characterName, text));
+                                + "íntimas ou sensualidade.").formatted(characterName, text))
+                        .withArgs(characterName, text);
             }
         }
     }

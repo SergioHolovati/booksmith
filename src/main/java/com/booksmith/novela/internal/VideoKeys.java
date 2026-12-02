@@ -83,11 +83,11 @@ public class VideoKeys {
         String clean = key == null ? "" : key.strip();
         if (!FORMAT.matcher(clean).matches()) {
             throw ApiException.unprocessable("video_key_invalid",
-                    "Isso não parece uma chave da fal.ai. Copie a chave inteira (tem dois-pontos no meio).");
+                    "Isso não parece uma chave da fal.ai. Copie a chave inteira (tem dois-pontos no meio).").withMessageKey("video_key_invalid.2");
         }
         if (video.verifyKey(clean) == VideoModel.KeyCheck.INVALID) {
             throw ApiException.unprocessable("video_key_invalid",
-                    "A fal.ai não aceitou essa chave. Confira se copiou inteira ou crie outra.");
+                    "A fal.ai não aceitou essa chave. Confira se copiou inteira ou crie outra.").withMessageKey("video_key_invalid.1");
         }
         Timestamp now = Timestamp.from(Instant.now(clock));
         jdbc.sql("""

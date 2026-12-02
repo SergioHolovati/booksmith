@@ -187,7 +187,7 @@ public class NovelaStudio {
         List<UUID> ids = momentIds == null ? List.of() : momentIds.stream().distinct().toList();
         if (novelaId == null || ids.isEmpty() || ids.size() > NovelaScripts.MAX_EPISODES) {
             throw ApiException.unprocessable("novela_script_invalid",
-                    "Escolha de 1 a %d momentos.".formatted(NovelaScripts.MAX_EPISODES));
+                    "Escolha de 1 a %d momentos.".formatted(NovelaScripts.MAX_EPISODES)).withMessageKey("novela_script_invalid.3").withArgs(NovelaScripts.MAX_EPISODES);
         }
         List<Moment> chosen = moments(novelaId).stream().filter(m -> ids.contains(m.id())).toList();
         if (chosen.size() != ids.size()) {
@@ -383,7 +383,7 @@ public class NovelaStudio {
                            List<UUID> characterIds, UUID speakerId, String voice) {
         String line = narration == null ? "" : narration.strip();
         if (line.length() > MAX_LINE) {
-            throw ApiException.unprocessable("novela_scene_invalid", "A narração passa de 160 caracteres.");
+            throw ApiException.unprocessable("novela_scene_invalid", "A narração passa de 160 caracteres.").withMessageKey("novela_scene_invalid.1");
         }
         return editScene(ownerId, bookId, sceneId, description, characterIds,
                 line.isEmpty() ? List.of() : List.of(new Line(speakerId, line, voice)));
@@ -433,7 +433,7 @@ public class NovelaStudio {
             int position = last == null ? 1 : last + 1;
             if (position > MAX_SCENES_PER_EPISODE) {
                 throw ApiException.unprocessable("novela_scene_invalid",
-                        "Um episódio tem no máximo %d cenas.".formatted(MAX_SCENES_PER_EPISODE));
+                        "Um episódio tem no máximo %d cenas.".formatted(MAX_SCENES_PER_EPISODE)).withMessageKey("novela_scene_invalid.5").withArgs(MAX_SCENES_PER_EPISODE);
             }
             jdbc.sql("""
                             insert into novela.scenes (id, episode_id, position, description, narration, character_ids,
@@ -511,7 +511,7 @@ public class NovelaStudio {
     private static String sceneText(String description) {
         String text = description == null ? "" : description.strip();
         if (text.isEmpty() || text.length() > 400) {
-            throw ApiException.unprocessable("novela_scene_invalid", "Descreva a cena em até 400 caracteres.");
+            throw ApiException.unprocessable("novela_scene_invalid", "Descreva a cena em até 400 caracteres.").withMessageKey("novela_scene_invalid.3");
         }
         return text;
     }
@@ -537,18 +537,18 @@ public class NovelaStudio {
                 continue;
             }
             if (text.length() > MAX_LINE) {
-                throw ApiException.unprocessable("novela_scene_invalid", "Cada fala tem até 160 caracteres.");
+                throw ApiException.unprocessable("novela_scene_invalid", "Cada fala tem até 160 caracteres.").withMessageKey("novela_scene_invalid.2");
             }
             String voice = line.voice() == null ? "" : line.voice().strip();
             if (voice.length() > 80) {
-                throw ApiException.unprocessable("novela_scene_invalid", "Descreva a voz em até 80 caracteres.");
+                throw ApiException.unprocessable("novela_scene_invalid", "Descreva a voz em até 80 caracteres.").withMessageKey("novela_scene_invalid.4");
             }
             UUID speaker = line.speakerId() != null && who.contains(line.speakerId()) ? line.speakerId() : null;
             out.add(new Line(speaker, text, voice.isEmpty() ? null : voice));
         }
         if (out.size() > MAX_LINES) {
             throw ApiException.unprocessable("novela_scene_invalid",
-                    "Uma cena tem no máximo %d falas.".formatted(MAX_LINES));
+                    "Uma cena tem no máximo %d falas.".formatted(MAX_LINES)).withMessageKey("novela_scene_invalid.6").withArgs(MAX_LINES);
         }
         return out;
     }
@@ -585,7 +585,7 @@ public class NovelaStudio {
         String chosen = reference == null ? scene.frameReference() : reference;
         String what = change == null ? "" : change.strip();
         if (!what.isEmpty() && scene.frameImageId() == null) {
-            throw ApiException.unprocessable("novela_frame_missing", "Gere o quadro antes de pedir uma mudança nele.");
+            throw ApiException.unprocessable("novela_frame_missing", "Gere o quadro antes de pedir uma mudança nele.").withMessageKey("novela_frame_missing.1");
         }
         Map<UUID, NovelaService.CastMember> cast = new LinkedHashMap<>();
         novela.cast().forEach(m -> cast.put(m.characterId(), m));
@@ -610,7 +610,7 @@ public class NovelaStudio {
         novelas.get(ownerId, bookId);
         Scene scene = scene(ownerId, bookId, sceneId);
         if (scene.frameImageId() == null) {
-            throw ApiException.unprocessable("novela_frame_missing", "Gere o quadro da cena antes de aprovar.");
+            throw ApiException.unprocessable("novela_frame_missing", "Gere o quadro da cena antes de aprovar.").withMessageKey("novela_frame_missing.2");
         }
         jdbc.sql("update novela.scenes set frame_approved_at = :at, updated_at = :now where id = :id")
                 .param("at", approved ? now() : null).param("now", now()).param("id", sceneId).update();
@@ -646,7 +646,7 @@ public class NovelaStudio {
         UUID universeId = universeOf(ownerId, bookId);
         String image = universes.imageReference(universeId, scene.frameImageId())
                 .map(ref -> ref.startsWith("https://") ? ref : "data:image/jpeg;base64," + ref)
-                .orElseThrow(() -> ApiException.unprocessable("novela_frame_missing", "O quadro não está mais na galeria."));
+                .orElseThrow(() -> ApiException.unprocessable("novela_frame_missing", "O quadro não está mais na galeria.").withMessageKey("novela_frame_missing.4"));
         VideoModel.Shot shot = video.usesReferences() ? shot(scene, what, image, novela, universeId)
                 : new VideoModel.Shot(motionPrompt(scene, what), image, List.of());
         VideoModel.Job job = video.submit(new VideoModel.Shot(shot.prompt(), shot.frame(), shot.references(), apiKey));
@@ -908,7 +908,7 @@ public class NovelaStudio {
         List<UUID> ids = sceneIds == null ? List.of() : sceneIds.stream().distinct().toList();
         if (novelaId == null || ids.isEmpty() || ids.size() > MAX_FILM_SCENES) {
             throw ApiException.unprocessable("film_scenes_invalid",
-                    "Escolha de 1 a %d cenas com o vídeo pronto.".formatted(MAX_FILM_SCENES));
+                    "Escolha de 1 a %d cenas com o vídeo pronto.".formatted(MAX_FILM_SCENES)).withMessageKey("film_scenes_invalid.1").withArgs(MAX_FILM_SCENES);
         }
         Map<UUID, Object[]> ready = new LinkedHashMap<>();
         jdbc.sql("""
@@ -923,7 +923,7 @@ public class NovelaStudio {
                 .list().forEach(row -> ready.put((UUID) row[0], row));
         if (ready.size() != ids.size()) {
             throw ApiException.unprocessable("film_scenes_invalid",
-                    "Só entram no filme cenas desta novela com o vídeo pronto.");
+                    "Só entram no filme cenas desta novela com o vídeo pronto.").withMessageKey("film_scenes_invalid.2");
         }
         Boolean busy = jdbc.sql("""
                         select exists(select 1 from novela.films where novela_id = :novela and status = 'rendering'

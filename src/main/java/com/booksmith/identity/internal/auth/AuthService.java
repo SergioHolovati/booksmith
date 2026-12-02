@@ -181,7 +181,7 @@ public class AuthService {
             sessionRegistry.endAll(userId, null);
             log.info("Cadastro pelo Google recusado pela idade mínima para userId: {}", userId);
             throw ApiException.unprocessable("age_below_minimum",
-                    "É preciso ter pelo menos %d anos para usar o Booksmith.".formatted(identityProperties.minimumAge()))
+                    "É preciso ter pelo menos %d anos para usar o Booksmith.".formatted(identityProperties.minimumAge())).withMessageKey("age_below_minimum.2")
                     .withArgs(identityProperties.minimumAge());
         }
         user.setBirthDate(birthDate);
@@ -229,7 +229,7 @@ public class AuthService {
         LocalDate today = LocalDate.now(clock);
         if (Period.between(registration.birthDate(), today).getYears() < identityProperties.minimumAge()) {
             throw ApiException.unprocessable("age_below_minimum",
-                    "É preciso ter pelo menos %d anos para criar uma conta.".formatted(identityProperties.minimumAge()))
+                    "É preciso ter pelo menos %d anos para criar uma conta.".formatted(identityProperties.minimumAge())).withMessageKey("age_below_minimum.1")
                     .withArgs(identityProperties.minimumAge());
         }
 
@@ -354,11 +354,11 @@ public class AuthService {
         PasswordResetToken resetToken = passwordResetTokenRepository.findByTokenHash(TokenHasher.sha256(token))
                 .filter(t -> t.isUsable(now))
                 .orElseThrow(() -> ApiException.unprocessable("reset_token_invalid",
-                        "Link de redefinição inválido ou expirado. Peça um novo."));
+                        "Link de redefinição inválido ou expirado. Peça um novo.").withMessageKey("reset_token_invalid.2"));
         breachedPasswords.requireNotBreached(newPassword);
 
         User user = userRepository.findById(resetToken.getUserId())
-                .orElseThrow(() -> ApiException.unprocessable("reset_token_invalid", "Conta não encontrada."));
+                .orElseThrow(() -> ApiException.unprocessable("reset_token_invalid", "Conta não encontrada.").withMessageKey("reset_token_invalid.1"));
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         resetToken.setUsedAt(now);
         // Quem redefine a senha pode estar recuperando a conta: nenhum aparelho continua conectado

@@ -13,7 +13,8 @@ import java.util.Locale;
 
 /**
  * Idioma do pedido pelo {@code Accept-Language} (o app manda o idioma escolhido; sem cabeçalho, português) e as
- * traduções das mensagens de erro ({@code i18n/problems_en.properties}, pelo código do erro).
+ * traduções das mensagens de erro ({@code i18n/problems_en.properties}, pelo código do erro) e das de validação dos
+ * formulários ({@code i18n/validation_en.properties}, pela mensagem em português).
  */
 @Configuration
 class I18nConfig {
@@ -29,7 +30,7 @@ class I18nConfig {
     @Bean
     MessageSource messageSource() {
         ResourceBundleMessageSource source = new ResourceBundleMessageSource();
-        source.setBasenames("i18n/problems");
+        source.setBasenames("i18n/problems", "i18n/validation");
         source.setDefaultEncoding(StandardCharsets.UTF_8.name());
         // Sem tradução: fica o texto em português da exceção (não cai no idioma do servidor)
         source.setFallbackToSystemLocale(false);

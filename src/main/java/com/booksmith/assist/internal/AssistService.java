@@ -119,7 +119,7 @@ public class AssistService {
             List<Idea> cleaned = clean(model.ideas(prompt));
             if (cleaned.isEmpty()) {
                 throw new ApiException(HttpStatus.BAD_GATEWAY, "ai_bad_answer",
-                        "A IA não trouxe nenhuma ideia desta vez. Tente de novo.");
+                        "A IA não trouxe nenhuma ideia desta vez. Tente de novo.").withMessageKey("ai_bad_answer.2");
             }
             return cleaned;
         }, List::size);

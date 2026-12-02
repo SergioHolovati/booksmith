@@ -67,11 +67,11 @@ final class PdfBookReader {
                 IOUtils.createTempFileOnlyStreamCache())) {
             int count = document.getNumberOfPages();
             if (count == 0) {
-                throw ApiException.unprocessable("pdf_invalid", "O PDF não tem páginas.");
+                throw ApiException.unprocessable("pdf_invalid", "O PDF não tem páginas.").withMessageKey("pdf_invalid.3");
             }
             if (count > MAX_PAGES) {
                 throw ApiException.unprocessable("pdf_too_many_pages",
-                        "O PDF tem %d páginas; o limite é %d.".formatted(count, MAX_PAGES));
+                        "O PDF tem %d páginas; o limite é %d.".formatted(count, MAX_PAGES)).withArgs(count, MAX_PAGES);
             }
             for (PDPage page : document.getPages()) {
                 PDRectangle media = page.getMediaBox();
@@ -96,7 +96,7 @@ final class PdfBookReader {
             throw ApiException.unprocessable("pdf_protected", "O PDF tem senha. Salve uma cópia sem senha e envie de novo.")
                     .causedBy(e);
         } catch (IOException e) {
-            throw ApiException.unprocessable("pdf_invalid", "Não conseguimos abrir este PDF.").causedBy(e);
+            throw ApiException.unprocessable("pdf_invalid", "Não conseguimos abrir este PDF.").withMessageKey("pdf_invalid.2").causedBy(e);
         }
     }
 

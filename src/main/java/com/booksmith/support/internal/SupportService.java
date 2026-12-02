@@ -47,20 +47,20 @@ public class SupportService {
     @Transactional
     public SupportRequest create(AuthenticatedUser user, String category, String message, SupportContext context) {
         if (category == null || !CATEGORIES.contains(category)) {
-            throw ApiException.unprocessable("support_invalid", "Escolha o assunto do pedido.");
+            throw ApiException.unprocessable("support_invalid", "Escolha o assunto do pedido.").withMessageKey("support_invalid.3");
         }
         String text = message == null ? "" : message.strip();
         if (text.length() < MIN_MESSAGE) {
-            throw ApiException.unprocessable("support_invalid", "Conte um pouco mais do que aconteceu.");
+            throw ApiException.unprocessable("support_invalid", "Conte um pouco mais do que aconteceu.").withMessageKey("support_invalid.2");
         }
         if (text.length() > MAX_MESSAGE) {
             throw ApiException.unprocessable("support_invalid",
-                    "A mensagem passou de %d caracteres.".formatted(MAX_MESSAGE));
+                    "A mensagem passou de %d caracteres.".formatted(MAX_MESSAGE)).withMessageKey("support_invalid.1").withArgs(MAX_MESSAGE);
         }
         Instant dayAgo = Instant.now(clock).minus(Duration.ofDays(1));
         if (repository.countByUserIdAndCreatedAtAfter(user.id(), dayAgo) >= MAX_PER_DAY) {
             throw ApiException.unprocessable("too_many_support_requests",
-                    "Você já enviou muitos pedidos hoje. A equipe responde todos pelo e-mail da conta.");
+                    "Você já enviou muitos pedidos hoje. A equipe responde todos pelo e-mail da conta.").withMessageKey("too_many_support_requests.1");
         }
         String email = users.email(user.id())
                 .orElseThrow(() -> ApiException.unauthorized("Entre de novo para falar com o suporte."));
@@ -100,7 +100,7 @@ public class SupportService {
                 .count();
         if (today >= MAX_PER_DAY) {
             throw ApiException.unprocessable("too_many_support_requests",
-                    "Você já mandou muitas mensagens hoje neste pedido. A equipe vai responder.");
+                    "Você já mandou muitas mensagens hoje neste pedido. A equipe vai responder.").withMessageKey("too_many_support_requests.2");
         }
         messages.save(SupportMessage.builder().requestId(requestId).author(SupportMessage.USER).authorId(user.id())
                 .body(text).internal(false).build());
@@ -120,11 +120,11 @@ public class SupportService {
     static String text(String body) {
         String text = body == null ? "" : body.strip();
         if (text.isEmpty()) {
-            throw ApiException.unprocessable("support_invalid", "Escreva a mensagem.");
+            throw ApiException.unprocessable("support_invalid", "Escreva a mensagem.").withMessageKey("support_invalid.4");
         }
         if (text.length() > MAX_MESSAGE) {
             throw ApiException.unprocessable("support_invalid",
-                    "A mensagem passou de %d caracteres.".formatted(MAX_MESSAGE));
+                    "A mensagem passou de %d caracteres.".formatted(MAX_MESSAGE)).withMessageKey("support_invalid.1").withArgs(MAX_MESSAGE);
         }
         return text;
     }

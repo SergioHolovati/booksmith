@@ -36,7 +36,7 @@ class S3ImageStorage implements ImageStorage {
 
         if (bytes.length > properties.maxImageSize().toBytes()) {
             throw ApiException.unprocessable("image_too_large",
-                    "A imagem passa do limite de %d MB.".formatted(properties.maxImageSize().toMegabytes()));
+                    "A imagem passa do limite de %d MB.".formatted(properties.maxImageSize().toMegabytes())).withArgs(properties.maxImageSize().toMegabytes());
         }
 
         // Antivírus antes de qualquer outra leitura dos bytes
@@ -131,7 +131,7 @@ class S3ImageStorage implements ImageStorage {
         try {
             return Base64.getDecoder().decode(base64.strip());
         } catch (IllegalArgumentException e) {
-            throw ApiException.unprocessable("image_invalid", "Não foi possível ler a imagem enviada.").causedBy(e);
+            throw ApiException.unprocessable("image_invalid", "Não foi possível ler a imagem enviada.").withMessageKey("image_invalid.3").causedBy(e);
         }
     }
 }

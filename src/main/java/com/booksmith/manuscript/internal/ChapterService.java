@@ -102,7 +102,7 @@ public class ChapterService {
         String clean = title == null ? "" : title.strip();
         if (clean.length() > MAX_PART_TITLE) {
             throw ApiException.unprocessable("part_invalid",
-                    "O nome da parte passou de %d caracteres.".formatted(MAX_PART_TITLE));
+                    "O nome da parte passou de %d caracteres.".formatted(MAX_PART_TITLE)).withArgs(MAX_PART_TITLE);
         }
         chapter.setPartTitle(clean.isEmpty() ? null : clean);
         return chapterRepository.saveAndFlush(chapter);

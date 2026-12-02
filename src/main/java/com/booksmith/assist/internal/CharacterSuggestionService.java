@@ -73,11 +73,11 @@ public class CharacterSuggestionService {
 
     public Result suggest(UUID ownerId, UUID bookId) {
         if (bookId == null) {
-            throw ApiException.unprocessable("characters_invalid", "Diga de qual livro.");
+            throw ApiException.unprocessable("characters_invalid", "Diga de qual livro.").withMessageKey("characters_invalid.1");
         }
         Manuscripts.BookText book = manuscripts.bookText(ownerId, bookId);
         if (book.universeId() == null) {
-            throw ApiException.unprocessable("characters_invalid", "O livro precisa de um universo para as fichas.");
+            throw ApiException.unprocessable("characters_invalid", "O livro precisa de um universo para as fichas.").withMessageKey("characters_invalid.2");
         }
         List<String> known = new ArrayList<>();
         for (Universes.KnownEntity entity : universes.entities(book.universeId())) {

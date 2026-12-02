@@ -188,7 +188,7 @@ public class MfaService {
     @Transactional(readOnly = true)
     public void sendStepUpEmail(UUID userId) {
         if (factors.findByUserIdAndType(userId, MfaFactor.EMAIL).filter(MfaFactor::confirmed).isEmpty()) {
-            throw ApiException.conflict("mfa_email_off", "O código por e-mail não está ativado.", Map.of());
+            throw ApiException.conflict("mfa_email_off", "O código por e-mail não está ativado.", Map.of()).withMessageKey("mfa_email_off.2");
         }
         sendCode(CODE_PREFIX + userId, user(userId).getEmail());
     }
@@ -247,7 +247,7 @@ public class MfaService {
     public void sendChallengeEmail(String challengeId) {
         UUID userId = challengeUser(challengeId);
         if (factors.findByUserIdAndType(userId, MfaFactor.EMAIL).filter(MfaFactor::confirmed).isEmpty()) {
-            throw ApiException.conflict("mfa_email_off", "O código por e-mail não está ativado nesta conta.", Map.of());
+            throw ApiException.conflict("mfa_email_off", "O código por e-mail não está ativado nesta conta.", Map.of()).withMessageKey("mfa_email_off.1");
         }
         sendCode(CODE_PREFIX + "login:" + TokenHasher.sha256(challengeId), user(userId).getEmail());
     }
@@ -392,7 +392,7 @@ public class MfaService {
     }
 
     private static ApiException invalidCode() {
-        return ApiException.unprocessable("mfa_code_invalid", "Código incorreto ou vencido.");
+        return ApiException.unprocessable("mfa_code_invalid", "Código incorreto ou vencido.").withMessageKey("mfa_code_invalid.1");
     }
 
     private static ApiException expired(String message) {

@@ -73,11 +73,11 @@ public class AskService {
     public Result ask(UUID ownerId, Request request) {
         String question = request.question() == null ? "" : request.question().strip();
         if (request.bookId() == null) {
-            throw ApiException.unprocessable("ask_invalid", "Diga sobre qual livro é a pergunta.");
+            throw ApiException.unprocessable("ask_invalid", "Diga sobre qual livro é a pergunta.").withMessageKey("ask_invalid.1");
         }
         if (question.isEmpty() || question.length() > MAX_QUESTION) {
             throw ApiException.unprocessable("ask_invalid",
-                    "Escreva a pergunta em até " + MAX_QUESTION + " caracteres.");
+                    "Escreva a pergunta em até " + MAX_QUESTION + " caracteres.").withMessageKey("ask_invalid.2");
         }
         usage.requireAvailable(ownerId);
         BookText book = manuscripts.bookText(ownerId, request.bookId());
@@ -85,7 +85,7 @@ public class AskService {
                 .filter(c -> c.blocks().stream().anyMatch(AskService::hasText))
                 .toList();
         if (chapters.isEmpty()) {
-            throw ApiException.unprocessable("book_empty", "O livro ainda não tem texto para consultar.");
+            throw ApiException.unprocessable("book_empty", "O livro ainda não tem texto para consultar.").withMessageKey("book_empty.3");
         }
         IdeaModel.Prompt prompt = Prompts.ask(question, material(ownerId, request.bookId(), book), MATERIAL_BUDGET,
                 bookText(chapters, question, BOOK_BUDGET));
@@ -95,7 +95,7 @@ public class AskService {
         String text = answer.answer() == null ? "" : answer.answer().strip();
         if (text.isEmpty()) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "ai_bad_answer",
-                    "A IA não conseguiu responder agora. Tente de novo ou mude a pergunta.");
+                    "A IA não conseguiu responder agora. Tente de novo ou mude a pergunta.").withMessageKey("ai_bad_answer.1");
         }
         return new Result(text.length() > MAX_ANSWER ? text.substring(0, MAX_ANSWER) + "…" : text,
                 cite(answer.sources(), chapters), model.provider(), model.model(), model.local(),

@@ -262,7 +262,7 @@ public class ExportService {
     private ExportBook prepare(BookContent content, String author) {
         if (content.chapters().isEmpty()) {
             throw ApiException.unprocessable("book_empty",
-                    "O livro ainda não tem capítulos. Escreva o primeiro antes de exportar.");
+                    "O livro ainda não tem capítulos. Escreva o primeiro antes de exportar.").withMessageKey("book_empty.2");
         }
         List<ExportBook.Chapter> chapters = new ArrayList<>();
         for (int i = 0; i < content.chapters().size(); i++) {

@@ -86,7 +86,7 @@ class ImportController {
             temp = java.io.File.createTempFile("booksmith-pdf-", ".pdf");
             file.transferTo(temp);
             if (!isPdf(temp)) {
-                throw ApiException.unprocessable("pdf_invalid", "Este arquivo não é um PDF.");
+                throw ApiException.unprocessable("pdf_invalid", "Este arquivo não é um PDF.").withMessageKey("pdf_invalid.1");
             }
             // Antivírus antes de o PDF ser lido (lido do disco, sem carregar os 100 MB na memória)
             try (var in = new java.io.BufferedInputStream(new java.io.FileInputStream(temp))) {
@@ -112,7 +112,7 @@ class ImportController {
 
     private static ApiException tooLarge(int mb) {
         return new ApiException(HttpStatus.CONTENT_TOO_LARGE, "file_too_large",
-                "O arquivo é grande demais. O limite é de %d MB.".formatted(mb));
+                "O arquivo é grande demais. O limite é de %d MB.".formatted(mb)).withArgs(mb);
     }
 
     private byte[] read(MultipartFile file) {

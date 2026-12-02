@@ -68,7 +68,8 @@ public final class ShelfRules {
 
     static String require(String value, Set<String> allowed, String field) {
         if (value == null || !allowed.contains(value)) {
-            throw ApiException.unprocessable("shelf_invalid_" + field, "Valor inválido para " + field + ".");
+            throw ApiException.unprocessable("shelf_invalid_" + field, "Valor inválido para " + field + ".")
+                    .withMessageKey("shelf_invalid_value").withArgs(field);
         }
         return value;
     }
@@ -99,13 +100,13 @@ public final class ShelfRules {
             if (!tag.isEmpty()) {
                 if (tag.length() > MAX_TAG_LENGTH) {
                     throw ApiException.unprocessable("shelf_tag_too_long",
-                            "Cada tag pode ter até %d caracteres.".formatted(MAX_TAG_LENGTH));
+                            "Cada tag pode ter até %d caracteres.".formatted(MAX_TAG_LENGTH)).withArgs(MAX_TAG_LENGTH);
                 }
                 clean.add(tag);
             }
         }
         if (clean.size() > MAX_TAGS) {
-            throw ApiException.unprocessable("shelf_too_many_tags", "Use até %d tags.".formatted(MAX_TAGS));
+            throw ApiException.unprocessable("shelf_too_many_tags", "Use até %d tags.".formatted(MAX_TAGS)).withArgs(MAX_TAGS);
         }
         return List.copyOf(clean);
     }
@@ -139,7 +140,7 @@ public final class ShelfRules {
         }
         if (text.length() > MAX_COMMENT) {
             throw ApiException.unprocessable("shelf_comment_too_long",
-                    "O comentário pode ter até %d caracteres.".formatted(MAX_COMMENT));
+                    "O comentário pode ter até %d caracteres.".formatted(MAX_COMMENT)).withArgs(MAX_COMMENT);
         }
         return text;
     }

@@ -49,7 +49,7 @@ public class RelationService {
         requireUniverse(ownerId, universeId);
         if (relationRepository.findAllByUniverseIdAndDeletedAtIsNull(universeId).size() >= MAX_RELATIONS) {
             throw ApiException.unprocessable("too_many_relations",
-                    "Este universo chegou a %d relações.".formatted(MAX_RELATIONS));
+                    "Este universo chegou a %d relações.".formatted(MAX_RELATIONS)).withArgs(MAX_RELATIONS);
         }
         Relation relation = Relation.builder().universeId(universeId).build();
         apply(relation, data, null);

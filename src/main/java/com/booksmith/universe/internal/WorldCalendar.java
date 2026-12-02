@@ -254,6 +254,6 @@ public record WorldCalendar(List<Era> eras, List<Month> months, List<String> wee
     }
 
     private static ApiException invalidDate(String reason) {
-        return ApiException.unprocessable("event_invalid", "Data inválida: " + reason + ".");
+        return ApiException.unprocessable("event_invalid", "Data inválida: " + reason + ".").withMessageKey("event_invalid.1");
     }
 }

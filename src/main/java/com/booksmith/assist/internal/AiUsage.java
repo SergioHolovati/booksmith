@@ -92,7 +92,8 @@ public class AiUsage {
                     ("Você já usou os %d usos de IA %s (revisões, ideias e perguntas). A "
                             + "formatação e o resto do app continuam livres.%s").formatted(limit(ownerId),
                             week ? "dos últimos 7 dias" : "das últimas 24 horas",
-                            week ? " Nos planos pagos, a IA renova todo dia." : ""));
+                            week ? " Nos planos pagos, a IA renova todo dia." : ""))
+                    .withMessageKey(week ? "ai_daily_limit.week" : "ai_daily_limit.day").withArgs(limit(ownerId));
         }
     }
 

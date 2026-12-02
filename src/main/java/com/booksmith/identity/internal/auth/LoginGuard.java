@@ -141,7 +141,7 @@ class LoginGuard {
     private static ApiException locked() {
         return new ApiException(HttpStatus.TOO_MANY_REQUESTS, "login_locked",
                 "Muitas tentativas erradas. Por segurança, o login desta conta está bloqueado por %d minutos."
-                        .formatted(LOCK.toMinutes()), Map.of("retryAfterMinutes", LOCK.toMinutes()))
+                        .formatted(LOCK.toMinutes()), Map.of("retryAfterMinutes", LOCK.toMinutes())).withMessageKey("login_locked.2")
                 .withArgs(LOCK.toMinutes());
     }
 }
