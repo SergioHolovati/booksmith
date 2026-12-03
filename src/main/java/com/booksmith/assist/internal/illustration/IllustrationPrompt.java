@@ -250,15 +250,47 @@ final class IllustrationPrompt {
     /** A arte da capa, sem letras: o título e o autor entram depois, no editor de capa. */
     static String cover(Style style, String title, boolean fanfic, String subject, List<Person> people, String mood,
                         String extra) {
-        String text = required(subject, MAX_SUBJECT, "Diga o que a capa deve mostrar.", "O tema da capa");
+        return cover(style, title, fanfic, subject, null, null, people, mood, extra);
+    }
+
+    /**
+     * A arte da capa a partir do universo: o tema escrito pelo autor ou, em branco, a história (a sinopse) com quem
+     * e onde ele escolheu. Sem tema, sem sinopse, sem personagem e sem lugar, não há do que fazer a capa.
+     *
+     * @param story a sinopse do livro (já conferida), usada só quando o tema fica em branco
+     * @param place o lugar do universo onde a capa se passa (ou null)
+     */
+    static String cover(Style style, String title, boolean fanfic, String subject, String story, Place place,
+                        List<Person> people, String mood, String extra) {
+        String text = subject == null ? "" : subject.strip().replaceAll("\\s+", " ");
+        if (text.length() > MAX_SUBJECT) {
+            throw ApiException.unprocessable("illustration_invalid",
+                    "O tema da capa passa de %d caracteres.".formatted(MAX_SUBJECT));
+        }
+        String plot = story == null ? "" : story.strip().replaceAll("\\s+", " ").replaceAll("[.\\s]+$", "");
+        if (text.isEmpty() && plot.isEmpty() && place == null && people.isEmpty()) {
+            throw ApiException.unprocessable("illustration_invalid",
+                    "Diga o que a capa deve mostrar ou escolha quem e onde aparece.");
+        }
         List<String> parts = new ArrayList<>();
-        parts.add("Book cover artwork" + (fanfic ? " for a fan fiction" : "") + ": " + text);
+        String kind = "Book cover artwork" + (fanfic ? " for a fan fiction" : "");
+        if (!text.isEmpty()) {
+            parts.add(kind + ": " + text);
+        } else {
+            parts.add(kind + ": one striking, iconic image that captures the story and its world");
+            if (!plot.isEmpty()) {
+                parts.add("Story: " + clip(plot, MAX_SUBJECT));
+            }
+        }
         if (!people.isEmpty()) {
             List<String> who = new ArrayList<>();
             for (Person person : people) {
                 who.add(describe(person));
             }
             parts.add("Characters: " + String.join("; ", who) + " (match the reference images)");
+        }
+        if (place != null) {
+            parts.add("Setting: " + describe(place));
         }
         addOptional(parts, MOODS, mood, "mood");
         parts.add("vertical composition, main subject in the middle and lower part, calm empty area in the top third for the title");
@@ -333,6 +365,15 @@ final class IllustrationPrompt {
                     "O pedido extra passa de %d caracteres.".formatted(MAX_EXTRA));
         }
         parts.add(extra.strip());
+    }
+
+    /** Corta no último espaço antes do limite, com reticências. */
+    private static String clip(String text, int max) {
+        if (text.length() <= max) {
+            return text;
+        }
+        int cut = text.lastIndexOf(' ', max);
+        return text.substring(0, cut > max / 3 ? cut : max) + "…";
     }
 
     private static String required(String value, int max, String missing, String what) {

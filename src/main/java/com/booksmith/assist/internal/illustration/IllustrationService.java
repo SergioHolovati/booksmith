@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
 /**
  * Ilustrações com IA (Estúdio Visual, §4.8): o retrato de um personagem (a partir da aparência da ficha), a cena de
  * um capítulo (com o lugar do universo e os retratos dos personagens como referência) e a arte da capa de um livro
- * concluído (sem letras: o título entra no editor de capa). A imagem vai para a biblioteca do universo, marcada
+ * (sem letras: o título entra no editor de capa; com o tema em branco, sai da sinopse, de quem e de onde). A imagem vai para a biblioteca do universo, marcada
  * como IA. Limite por pessoa em 7 dias; só as que deram certo contam (o fornecedor não cobra as recusadas pelo
  * filtro nem as que falham). O pedido ao gerador é montado em {@link IllustrationPrompt}, só com dados
  * estruturados: nenhum modelo de texto participa, então não há custo de tokens.
@@ -85,7 +85,7 @@ public class IllustrationService {
 
     /**
      * @param kind          {@code portrait} (de {@code characterId}), {@code scene} (com {@code characterIds} e
-     *                      {@code placeId}) ou {@code cover} (de {@code bookId}, livro concluído)
+     *                      {@code placeId}) ou {@code cover} (de {@code bookId}, com {@code placeId} opcional)
      * @param format        cena: {@code page}, {@code opening} ou {@code vignette}
      * @param framing       retrato: {@code face}, {@code half} ou {@code full}
      * @param timeOfDay     cena: {@code dawn}, {@code day}, {@code dusk}, {@code night}, {@code storm}, {@code indoor}
@@ -205,10 +205,6 @@ public class IllustrationService {
         }
         Manuscripts.BookBrief book = manuscripts.bookBrief(ownerId, bookId)
                 .orElseThrow(() -> ApiException.notFound("book_not_found", "Livro não encontrado."));
-        if (!book.complete()) {
-            throw ApiException.unprocessable("book_not_complete",
-                    "A capa com IA é para o livro concluído: marque o livro como \"Concluído\" na tela do livro e volte aqui.");
-        }
         if (book.universeId() == null) {
             throw ApiException.unprocessable("illustration_invalid", "O livro precisa de um universo para guardar a capa.");
         }
@@ -293,10 +289,7 @@ public class IllustrationService {
     private Plan scenePlan(Request request, UUID universeId, IllustrationPrompt.Style style,
                            Map<UUID, KnownEntity> characters) {
         Cast cast = cast(request.characterIds(), universeId, characters);
-        IllustrationPrompt.Place place = request.placeId() == null ? null
-                : universes.placeBrief(universeId, request.placeId())
-                        .map(p -> new IllustrationPrompt.Place(p.name(), p.type(), p.description()))
-                        .orElseThrow(() -> ApiException.unprocessable("illustration_invalid", "Lugar não encontrado neste universo."));
+        IllustrationPrompt.Place place = place(universeId, request.placeId());
         int[] size = IllustrationPrompt.size(request.format());
         String prompt = IllustrationPrompt.scene(style, request.scene(), place, cast.people(), request.timeOfDay(),
                 request.mood(), request.shot(), request.extra());
@@ -312,11 +305,26 @@ public class IllustrationService {
     private Plan coverPlan(Request request, Manuscripts.BookBrief book, IllustrationPrompt.Style style,
                            Map<UUID, KnownEntity> characters) {
         Cast cast = cast(request.characterIds(), book.universeId(), characters);
-        String prompt = IllustrationPrompt.cover(style, book.title(), book.fanfic(), request.subject(), cast.people(),
-                request.mood(), request.extra());
+        IllustrationPrompt.Place place = place(book.universeId(), request.placeId());
+        // A sinopse entra só com o tema em branco, e só se não tiver as palavras barradas (nudez, sensualidade…)
+        String story = book.synopsis() == null || TraitCheck.blocked(book.synopsis()) ? null : book.synopsis();
+        String prompt = IllustrationPrompt.cover(style, book.title(), book.fanfic(), request.subject(), story, place,
+                cast.people(), request.mood(), request.extra());
         int[] size = IllustrationPrompt.COVER_SIZE;
-        return new Plan(COVER, prompt, size[0], size[1], cast.references(), cast.ids(),
+        List<UUID> entityIds = new ArrayList<>(cast.ids());
+        if (place != null) {
+            entityIds.add(request.placeId());
+        }
+        return new Plan(COVER, prompt, size[0], size[1], cast.references(), entityIds,
                 "Arte da capa de " + book.title() + " (IA)", null, cast.minors());
+    }
+
+    /** O lugar do universo escolhido (ou null); de outro universo ou apagado → 422. */
+    private IllustrationPrompt.Place place(UUID universeId, UUID placeId) {
+        return placeId == null ? null
+                : universes.placeBrief(universeId, placeId)
+                        .map(p -> new IllustrationPrompt.Place(p.name(), p.type(), p.description()))
+                        .orElseThrow(() -> ApiException.unprocessable("illustration_invalid", "Lugar não encontrado neste universo."));
     }
 
     /** Os personagens escolhidos (até 4): descrição da ficha e o retrato de quem tem, como referência. */
