@@ -1,5 +1,6 @@
 package com.booksmith.identity.internal.auth;
 
+import com.booksmith.common.i18n.AppMessages;
 import com.booksmith.common.error.ApiException;
 import com.booksmith.identity.internal.mfa.MfaService;
 import com.booksmith.identity.internal.security.OneTimeLoginCodes;
@@ -61,8 +62,8 @@ public class GoogleAccountService {
         user.setGoogleSubject(null);
         user.setGoogleEmail(null);
         log.info("Google desligado pelo usuário userId: {}", userId);
-        emailSender.sendSecurityNotice(user.getEmail(), "Google desligado da sua conta",
-                googleEmail == null ? "Sua conta do Booksmith não entra mais pelo Google."
-                        : "A conta Google " + googleEmail + " não entra mais no seu Booksmith.");
+        emailSender.sendSecurityNotice(user.getEmail(), AppMessages.get(user.getLocale(), "google_unlinked.title"),
+                googleEmail == null ? AppMessages.get(user.getLocale(), "google_unlinked.body")
+                        : AppMessages.get(user.getLocale(), "google_unlinked.body_named", googleEmail));
     }
 }

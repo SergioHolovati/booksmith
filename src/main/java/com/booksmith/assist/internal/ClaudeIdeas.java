@@ -135,7 +135,7 @@ class ClaudeIdeas implements IdeaModel {
         var builder = MessageCreateParams.builder()
                 .model(modelName)
                 .maxTokens(maxTokens)
-                .system(prompt.system())
+                .system(AnswerLanguage.adapt(prompt.system()))
                 .addUserMessage(prompt.user());
         if (supportsFallback(modelName)) {
             builder.putAdditionalHeader("anthropic-beta", FALLBACK_BETA)

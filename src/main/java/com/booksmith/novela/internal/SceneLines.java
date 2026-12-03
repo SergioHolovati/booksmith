@@ -24,7 +24,7 @@ final class SceneLines {
     static String sceneText(String description) {
         String text = description == null ? "" : description.strip();
         if (text.isEmpty() || text.length() > MAX_DESCRIPTION) {
-            throw ApiException.unprocessable("novela_scene_invalid", "Descreva a cena em até 400 caracteres.");
+            throw ApiException.unprocessable("novela_scene_invalid", "Descreva a cena em até 400 caracteres.").withMessageKey("novela_scene_invalid.3");
         }
         return text;
     }
@@ -51,18 +51,19 @@ final class SceneLines {
                 continue;
             }
             if (text.length() > MAX_LINE) {
-                throw ApiException.unprocessable("novela_scene_invalid", "Cada fala tem até 160 caracteres.");
+                throw ApiException.unprocessable("novela_scene_invalid", "Cada fala tem até 160 caracteres.").withMessageKey("novela_scene_invalid.2");
             }
             String voice = line.voice() == null ? "" : line.voice().strip();
             if (voice.length() > MAX_VOICE) {
-                throw ApiException.unprocessable("novela_scene_invalid", "Descreva a voz em até 80 caracteres.");
+                throw ApiException.unprocessable("novela_scene_invalid", "Descreva a voz em até 80 caracteres.").withMessageKey("novela_scene_invalid.4");
             }
             UUID speaker = line.speakerId() != null && who.contains(line.speakerId()) ? line.speakerId() : null;
             out.add(new Line(speaker, text, voice.isEmpty() ? null : voice));
         }
         if (out.size() > NovelaModel.MAX_LINES) {
             throw ApiException.unprocessable("novela_scene_invalid",
-                    "Uma cena tem no máximo %d falas.".formatted(NovelaModel.MAX_LINES));
+                    "Uma cena tem no máximo %d falas.".formatted(NovelaModel.MAX_LINES))
+                    .withMessageKey("novela_scene_invalid.6").withArgs(NovelaModel.MAX_LINES);
         }
         return out;
     }

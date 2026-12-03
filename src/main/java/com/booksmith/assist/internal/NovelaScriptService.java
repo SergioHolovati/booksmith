@@ -75,7 +75,7 @@ public class NovelaScriptService implements NovelaScripts {
                                UUID chapterId) {
         if (episodes < 1 || episodes > MAX_EPISODES) {
             throw ApiException.unprocessable("novela_script_invalid",
-                    "Escolha de 1 a %d episódios.".formatted(MAX_EPISODES));
+                    "Escolha de 1 a %d episódios.".formatted(MAX_EPISODES)).withMessageKey("novela_script_invalid.2").withArgs(MAX_EPISODES);
         }
         Manuscripts.BookText book = manuscripts.bookText(ownerId, bookId);
         List<ChapterText> chapters = book.chapters();
@@ -155,7 +155,7 @@ public class NovelaScriptService implements NovelaScripts {
         }
         String text = bookText(numbered(chapters), BOOK_BUDGET);
         if (text.isBlank()) {
-            throw ApiException.unprocessable("book_empty", "Ainda não há texto para separar os momentos.");
+            throw ApiException.unprocessable("book_empty", "Ainda não há texto para separar os momentos.").withMessageKey("book_empty.1");
         }
         usage.requireAvailable(ownerId);
         IdeaModel model = usage.model();
@@ -176,7 +176,7 @@ public class NovelaScriptService implements NovelaScripts {
                                           List<Moment> moments) {
         if (moments == null || moments.isEmpty() || moments.size() > MAX_EPISODES) {
             throw ApiException.unprocessable("novela_script_invalid",
-                    "Escolha de 1 a %d momentos.".formatted(MAX_EPISODES));
+                    "Escolha de 1 a %d momentos.".formatted(MAX_EPISODES)).withMessageKey("novela_script_invalid.3").withArgs(MAX_EPISODES);
         }
         Manuscripts.BookText book = manuscripts.bookText(ownerId, bookId);
         List<UUID> wanted = moments.stream().map(Moment::chapterId).distinct().toList();

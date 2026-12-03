@@ -1,5 +1,6 @@
 package com.booksmith.assist.internal;
 
+import com.booksmith.common.i18n.AppMessages;
 import com.booksmith.assist.internal.ReviewService.Item;
 import com.booksmith.manuscript.api.Manuscripts.Block;
 import com.booksmith.manuscript.api.Manuscripts.BookText;
@@ -118,21 +119,20 @@ final class FormatChecks {
         }
         Set<String> converted = new HashSet<>();
         if (dashBook >= MIN_PATTERN && dashBook > quoteBook && dashBook > quoteHere && quoteHere > 0) {
-            convertToDashes(chapter, "Fala com aspas; no resto do livro as falas usam travessão (—).", converted,
+            convertToDashes(chapter, AppMessages.current("server.formatChecks.quotes_book_dashes"), converted,
                     items);
         } else if (quoteBook >= MIN_PATTERN && quoteBook > dashBook && quoteBook > dashHere && dashHere > 0) {
             items.add(new Item(firstDash.blockId(), opening(firstDash.text()),
-                    "As falas deste capítulo usam travessão (" + dashHere + "), e no resto do livro usam aspas.",
-                    "Use aspas também aqui, para manter o padrão do livro.", false, "dialogue"));
+                    AppMessages.current("server.formatChecks.dashes_book_quotes", dashHere),
+                    AppMessages.current("server.formatChecks.use_quotes_here"), false, "dialogue"));
         } else if (dashHere > 0 && quoteHere > 0) {
             if (dashHere >= quoteHere) {
-                convertToDashes(chapter, "Fala com aspas; neste capítulo a maioria das falas usa travessão (—).",
+                convertToDashes(chapter, AppMessages.current("server.formatChecks.quotes_chapter_dashes"),
                         converted, items);
             } else {
                 items.add(new Item(firstDash.blockId(), opening(firstDash.text()),
-                        "Este capítulo mistura falas com travessão (" + dashHere + ") e com aspas (" + quoteHere
-                                + ").", "Escolha um jeito e use nas falas do livro todo; aqui o mais usado são as "
-                        + "aspas.", false, "dialogue"));
+                        AppMessages.current("server.formatChecks.mixed", dashHere, quoteHere),
+                        AppMessages.current("server.formatChecks.pick_one_quotes"), false, "dialogue"));
             }
         }
         return converted;
@@ -257,7 +257,7 @@ final class FormatChecks {
                 String quote = text.substring(start, end);
                 String fixed = text.substring(start, letter) + Character.toUpperCase(text.charAt(letter))
                         + text.substring(letter + 1, end);
-                items.add(new Item(block.blockId(), quote, "A fala começa com letra minúscula.", fixed, true,
+                items.add(new Item(block.blockId(), quote, AppMessages.current("server.formatChecks.lowercase_start"), fixed, true,
                         "capital"));
             }
         }
@@ -337,9 +337,8 @@ final class FormatChecks {
                 Integer previous = lastSeen.put(tag[0], index);
                 if (previous != null && index - previous <= TAG_WINDOW) {
                     items.add(new Item(block.blockId(), tag[1],
-                            "A mesma marcação de fala (\"" + tag[1] + "\") aparece de novo logo em seguida.",
-                            "Corte uma das marcações (o leitor já sabe quem fala) ou troque por uma ação do "
-                                    + "personagem.", false, "tag"));
+                            AppMessages.current("server.formatChecks.repeated_tag", tag[1]),
+                            AppMessages.current("server.formatChecks.cut_one_tag"), false, "tag"));
                 }
             }
         }

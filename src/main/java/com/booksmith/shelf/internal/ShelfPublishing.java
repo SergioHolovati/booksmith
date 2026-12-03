@@ -118,7 +118,7 @@ public class ShelfPublishing {
         Optional<WorkRow> existing = work(bookId);
         if (existing.isPresent() && existing.get().removedAt() != null) {
             throw new ApiException(HttpStatus.FORBIDDEN, "shelf_removed",
-                    "Esta obra foi tirada da Estante pela moderação: " + existing.get().removedReason());
+                    "Esta obra foi tirada da Estante pela moderação: " + existing.get().removedReason()).withMessageKey("shelf_removed.2");
         }
         UUID workId = existing.map(WorkRow::id).orElseGet(UUID::randomUUID);
         if (existing.isEmpty()) {
@@ -185,7 +185,7 @@ public class ShelfPublishing {
             if (!contest) {
                 throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "shelf_rating_too_low",
                         "A revisão automática indicou a classificação %s anos para esta obra.".formatted(required),
-                        Map.of("suggestedRating", required, "reasons", outcome.reasons(), "warnings", outcome.warnings()));
+                        Map.of("suggestedRating", required, "reasons", outcome.reasons(), "warnings", outcome.warnings())).withArgs(required);
             }
             jdbc.sql("update shelf.works set rating = :rating where id = :id")
                     .param("rating", required).param("id", workId).update();
@@ -254,7 +254,7 @@ public class ShelfPublishing {
         WorkRow work = work(bookId).orElseThrow(ShelfPublishing::notPublished);
         if (work.removedAt() != null) {
             throw new ApiException(HttpStatus.FORBIDDEN, "shelf_removed",
-                    "A obra foi tirada pela moderação; fale com o suporte.");
+                    "A obra foi tirada pela moderação; fale com o suporte.").withMessageKey("shelf_removed.1");
         }
         jdbc.sql("delete from shelf.works where id = :id").param("id", work.id()).update();
         log.info("Obra tirada da Estante pelo autor: workId {}", work.id());
@@ -310,7 +310,7 @@ public class ShelfPublishing {
         if (words == 0) {
             throw ApiException.unprocessable("shelf_empty_chapter",
                     "O capítulo \"%s\" está vazio. Escreva algo antes de publicar."
-                            .formatted(ShelfRules.chapterTitle(chapter.title(), chapter.position() + 1)));
+                            .formatted(ShelfRules.chapterTitle(chapter.title(), chapter.position() + 1))).withArgs(ShelfRules.chapterTitle(chapter.title(), chapter.position() + 1));
         }
         String title = ShelfRules.chapterTitle(chapter.title(), chapter.position() + 1);
         jdbc.sql("""

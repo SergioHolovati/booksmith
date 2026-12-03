@@ -10,6 +10,12 @@ import java.util.UUID;
 /** O pedido ao gerador de vídeo, em inglês: o movimento da cena, o estilo, quem aparece e o que cada um diz. */
 final class ScenePrompts {
 
+    /** A língua falada no vídeo: a de quem usa o app (inglês para quem usa em inglês). */
+    private static String spokenLanguage() {
+        return com.booksmith.common.i18n.AppLocale.EN.equals(com.booksmith.common.i18n.AppLocale.current())
+                ? "English" : "Brazilian Portuguese";
+    }
+
     private ScenePrompts() {
     }
 
@@ -81,10 +87,10 @@ final class ScenePrompts {
         String speaker = line.speakerId() == null ? null : names.get(line.speakerId());
         String voice = line.voice() == null || line.voice().isBlank() ? "" : ", with " + line.voice().strip();
         if (speaker != null) {
-            out.append(speaker).append(" says in Brazilian Portuguese, lips moving in sync").append(voice)
+            out.append(speaker).append(" says in ").append(spokenLanguage()).append(", lips moving in sync").append(voice)
                     .append(": \"").append(line.text()).append("\" ");
         } else {
-            out.append("Voice-over narration in Brazilian Portuguese")
+            out.append("Voice-over narration in ").append(spokenLanguage())
                     .append(voice.isEmpty() ? ", calm narrator voice" : voice).append(": \"").append(line.text())
                     .append("\" ");
         }

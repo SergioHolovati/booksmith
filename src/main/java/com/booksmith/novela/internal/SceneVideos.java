@@ -57,7 +57,7 @@ public class SceneVideos {
         String chosen = reference == null ? scene.frameReference() : reference;
         String what = change == null ? "" : change.strip();
         if (!what.isEmpty() && scene.frameImageId() == null) {
-            throw ApiException.unprocessable("novela_frame_missing", "Gere o quadro antes de pedir uma mudança nele.");
+            throw ApiException.unprocessable("novela_frame_missing", "Gere o quadro antes de pedir uma mudança nele.").withMessageKey("novela_frame_missing.1");
         }
         Map<UUID, NovelaService.CastMember> cast = castById(novela);
         List<UUID> sheets = scene.characterIds().stream().map(cast::get)
@@ -81,7 +81,7 @@ public class SceneVideos {
         novelas.get(ownerId, bookId);
         Scene scene = reads.scene(ownerId, bookId, sceneId);
         if (scene.frameImageId() == null) {
-            throw ApiException.unprocessable("novela_frame_missing", "Gere o quadro da cena antes de aprovar.");
+            throw ApiException.unprocessable("novela_frame_missing", "Gere o quadro da cena antes de aprovar.").withMessageKey("novela_frame_missing.2");
         }
         jdbc.sql("update novela.scenes set frame_approved_at = :at, updated_at = :now where id = :id")
                 .param("at", approved ? now() : null).param("now", now()).param("id", sceneId).update();
@@ -113,7 +113,7 @@ public class SceneVideos {
         }
         UUID universeId = reads.universeOf(ownerId, bookId);
         String image = imageReference(universeId, scene.frameImageId())
-                .orElseThrow(() -> ApiException.unprocessable("novela_frame_missing", "O quadro não está mais na galeria."));
+                .orElseThrow(() -> ApiException.unprocessable("novela_frame_missing", "O quadro não está mais na galeria.").withMessageKey("novela_frame_missing.4"));
         VideoModel.Shot shot = video.usesReferences() ? shot(scene, what, image, novela, universeId)
                 : new VideoModel.Shot(ScenePrompts.motionPrompt(scene, what), image, List.of());
         VideoModel.Job job = video.submit(new VideoModel.Shot(shot.prompt(), shot.frame(), shot.references(), apiKey));

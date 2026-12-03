@@ -83,7 +83,7 @@ public class AuthService {
         User found = userRepository.findByEmailIgnoreCase(email).orElse(null);
         if (found == null || found.getPasswordHash() == null || !passwordEncoder.matches(password, found.getPasswordHash())) {
             loginGuard.recordFailure(email, found);
-            throw ApiException.unauthorized("E-mail ou senha inválidos.");
+            throw ApiException.unauthorized("E-mail ou senha inválidos.").withMessageKey("invalid_credentials");
         }
         loginGuard.recordSuccess(email);
         if (!found.isEmailVerified()) {
@@ -111,7 +111,7 @@ public class AuthService {
     @Transactional
     public Session completeMfa(String challenge, String code, String userAgent) {
         UUID userId = mfaService.verifyChallenge(challenge, code);
-        User user = userRepository.findById(userId).orElseThrow(() -> ApiException.unauthorized("Usuário não encontrado."));
+        User user = userRepository.findById(userId).orElseThrow(() -> ApiException.unauthorized("Usuário não encontrado.").withMessageKey("user_not_found"));
         return open(user, userAgent);
     }
 
@@ -129,7 +129,8 @@ public class AuthService {
     public Session exchangeGoogleCode(String code, String userAgent) {
         User user = loginCodes.consume(code)
                 .flatMap(userRepository::findById)
-                .orElseThrow(() -> ApiException.unauthorized("O login com Google expirou. Tente de novo."));
+                .orElseThrow(() -> ApiException.unauthorized("O login com Google expirou. Tente de novo.")
+                        .withMessageKey("google_login_expired"));
         requireNoMfa(user);
         return open(user, userAgent);
     }
@@ -171,7 +172,7 @@ public class AuthService {
     public Session completeProfile(UUID userId, String sessionId, LocalDate birthDate, String username,
                                    Boolean acceptTerms) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> ApiException.unauthorized("Usuário não encontrado."));
+                .orElseThrow(() -> ApiException.unauthorized("Usuário não encontrado.").withMessageKey("user_not_found"));
         if (user.getBirthDate() != null) {
             throw ApiException.conflict("profile_already_complete", "O cadastro já está completo.", java.util.Map.of());
         }
@@ -180,7 +181,8 @@ public class AuthService {
             sessionRegistry.endAll(userId, null);
             log.info("Cadastro pelo Google recusado pela idade mínima para userId: {}", userId);
             throw ApiException.unprocessable("age_below_minimum",
-                    "É preciso ter pelo menos %d anos para usar o Booksmith.".formatted(identityProperties.minimumAge()));
+                    "É preciso ter pelo menos %d anos para usar o Booksmith.".formatted(identityProperties.minimumAge())).withMessageKey("age_below_minimum.2")
+                    .withArgs(identityProperties.minimumAge());
         }
         user.setBirthDate(birthDate);
         if (username != null && !username.isBlank()) {
@@ -198,7 +200,7 @@ public class AuthService {
     @Transactional
     public Session attachDocument(UUID userId, String sessionId, String cpf) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> ApiException.unauthorized("Usuário não encontrado."));
+                .orElseThrow(() -> ApiException.unauthorized("Usuário não encontrado.").withMessageKey("user_not_found"));
         if (user.getDocument() != null) {
             throw ApiException.conflict("document_already_set", "O CPF já está na conta. Para trocar, fale com o suporte.",
                     java.util.Map.of());
@@ -212,7 +214,7 @@ public class AuthService {
     @Transactional
     public Session acceptTerms(UUID userId, String sessionId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> ApiException.unauthorized("Usuário não encontrado."));
+                .orElseThrow(() -> ApiException.unauthorized("Usuário não encontrado.").withMessageKey("user_not_found"));
         termsService.accept(user);
         return session(user, tokenProvider.reissue(user, sessionId));
     }
@@ -227,7 +229,8 @@ public class AuthService {
         LocalDate today = LocalDate.now(clock);
         if (Period.between(registration.birthDate(), today).getYears() < identityProperties.minimumAge()) {
             throw ApiException.unprocessable("age_below_minimum",
-                    "É preciso ter pelo menos %d anos para criar uma conta.".formatted(identityProperties.minimumAge()));
+                    "É preciso ter pelo menos %d anos para criar uma conta.".formatted(identityProperties.minimumAge())).withMessageKey("age_below_minimum.1")
+                    .withArgs(identityProperties.minimumAge());
         }
 
         // Beta fechado: gasta um uso do convite (mesma transação: se o cadastro falhar, o uso volta)
@@ -251,6 +254,8 @@ public class AuthService {
                 .documentStatus(draft.getDocumentStatus())
                 .documentName(draft.getDocumentName())
                 .provider(AuthProvider.LOCAL)
+                // O idioma em que a pessoa se cadastrou (o app manda o que está em uso no aparelho)
+                .locale(com.booksmith.common.i18n.AppLocale.current())
                 .emailVerificationCodeHash(TokenHasher.sha256(code))
                 .emailVerificationExpiresAt(Instant.now(clock).plus(EMAIL_CODE_TTL))
                 .build());
@@ -296,7 +301,7 @@ public class AuthService {
     public Session refresh(String refreshToken) {
         var candidate = tokenProvider.verifyForRefresh(refreshToken);
         User user = userRepository.findById(candidate.userId())
-                .orElseThrow(() -> ApiException.unauthorized("Usuário não encontrado."));
+                .orElseThrow(() -> ApiException.unauthorized("Usuário não encontrado.").withMessageKey("user_not_found"));
         return session(user, tokenProvider.refresh(candidate, user));
     }
 
@@ -349,11 +354,11 @@ public class AuthService {
         PasswordResetToken resetToken = passwordResetTokenRepository.findByTokenHash(TokenHasher.sha256(token))
                 .filter(t -> t.isUsable(now))
                 .orElseThrow(() -> ApiException.unprocessable("reset_token_invalid",
-                        "Link de redefinição inválido ou expirado. Peça um novo."));
+                        "Link de redefinição inválido ou expirado. Peça um novo.").withMessageKey("reset_token_invalid.2"));
         breachedPasswords.requireNotBreached(newPassword);
 
         User user = userRepository.findById(resetToken.getUserId())
-                .orElseThrow(() -> ApiException.unprocessable("reset_token_invalid", "Conta não encontrada."));
+                .orElseThrow(() -> ApiException.unprocessable("reset_token_invalid", "Conta não encontrada.").withMessageKey("reset_token_invalid.1"));
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         resetToken.setUsedAt(now);
         // Quem redefine a senha pode estar recuperando a conta: nenhum aparelho continua conectado

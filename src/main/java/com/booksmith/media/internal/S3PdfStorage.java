@@ -34,7 +34,7 @@ class S3PdfStorage implements PdfStorage {
     public String store(UUID ownerId, byte[] pdf) {
         if (pdf == null || pdf.length < SIGNATURE.length
                 || !Arrays.equals(Arrays.copyOf(pdf, SIGNATURE.length), SIGNATURE)) {
-            throw ApiException.unprocessable("pdf_invalid", "O arquivo não é um PDF.");
+            throw ApiException.unprocessable("pdf_invalid", "O arquivo não é um PDF.").withMessageKey("pdf_invalid.4");
         }
         if (pdf.length > MAX_BYTES) {
             throw ApiException.unprocessable("pdf_too_large", "O PDF passa de 15 MB.");

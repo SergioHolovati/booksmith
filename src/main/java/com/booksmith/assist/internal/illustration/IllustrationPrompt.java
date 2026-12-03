@@ -330,7 +330,7 @@ final class IllustrationPrompt {
         }
         if (extra.strip().length() > MAX_EXTRA) {
             throw ApiException.unprocessable("illustration_invalid",
-                    "O pedido extra passa de %d caracteres.".formatted(MAX_EXTRA));
+                    "O pedido extra passa de %d caracteres.".formatted(MAX_EXTRA)).withMessageKey("illustration_invalid.9").withArgs(MAX_EXTRA);
         }
         parts.add(extra.strip());
     }
@@ -359,7 +359,7 @@ final class IllustrationPrompt {
     }
 
     private static ApiException invalid(String field) {
-        return ApiException.unprocessable("illustration_invalid", "Opção inválida no formulário (" + field + ").");
+        return ApiException.unprocessable("illustration_invalid", "Opção inválida no formulário (" + field + ").").withMessageKey("illustration_invalid.10");
     }
 
     private static Map<String, String> visualFields() {

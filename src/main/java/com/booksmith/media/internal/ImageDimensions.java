@@ -29,14 +29,14 @@ final class ImageDimensions {
     /** @throws ApiException 422 {@code image_invalid} ou {@code image_too_big} */
     static Size require(byte[] bytes, ImageFormat format) {
         Size size = read(bytes, format).orElseThrow(() ->
-                ApiException.unprocessable("image_invalid", "Não foi possível ler a imagem enviada."));
+                ApiException.unprocessable("image_invalid", "Não foi possível ler a imagem enviada.").withMessageKey("image_invalid.3"));
         if (size.width() <= 0 || size.height() <= 0) {
-            throw ApiException.unprocessable("image_invalid", "Não foi possível ler a imagem enviada.");
+            throw ApiException.unprocessable("image_invalid", "Não foi possível ler a imagem enviada.").withMessageKey("image_invalid.3");
         }
         if (size.width() > MAX_SIDE || size.height() > MAX_SIDE || (long) size.width() * size.height() > MAX_PIXELS) {
             throw ApiException.unprocessable("image_too_big",
                     "A imagem tem %d × %d pixels. O máximo é %d de lado e %d milhões de pixels."
-                            .formatted(size.width(), size.height(), MAX_SIDE, MAX_PIXELS / 1_000_000));
+                            .formatted(size.width(), size.height(), MAX_SIDE, MAX_PIXELS / 1_000_000)).withArgs(size.width(), size.height(), MAX_SIDE, MAX_PIXELS / 1_000_000);
         }
         return size;
     }

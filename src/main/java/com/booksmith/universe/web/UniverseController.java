@@ -1,5 +1,6 @@
 package com.booksmith.universe.web;
 
+import com.booksmith.universe.internal.FormTexts;
 import com.booksmith.identity.api.CurrentUser;
 import com.booksmith.universe.internal.Universe;
 import com.booksmith.universe.internal.UniverseForm;
@@ -46,7 +47,7 @@ class UniverseController {
     /** Passos, campos, opções e coleções do construtor. O app monta a tela a partir disto. */
     @GetMapping("/forms/universe-builder")
     JsonNode builderForm() {
-        return universeForm.definition();
+        return FormTexts.localized(universeForm.definition());
     }
 
     @GetMapping("/universes")

@@ -91,7 +91,7 @@ final class AuthDtos {
                     session.token().expiresIn().toSeconds(),
                     new UserSummary(user.getId(), user.getUsername(), user.displayName(), user.isEmailVerified(),
                             user.getBirthDate() == null, user.getBirthDate() != null && user.getDocument() == null,
-                            session.termsPending(), session.mfaPending()));
+                            session.termsPending(), session.mfaPending(), user.getLocale()));
         }
     }
 
@@ -101,6 +101,6 @@ final class AuthDtos {
      * (só consegue configurar o MFA). Resolvem-se nessa ordem.
      */
     record UserSummary(UUID id, String username, String displayName, boolean emailVerified, boolean profilePending,
-                       boolean documentPending, boolean termsPending, boolean mfaPending) {
+                       boolean documentPending, boolean termsPending, boolean mfaPending, String locale) {
     }
 }

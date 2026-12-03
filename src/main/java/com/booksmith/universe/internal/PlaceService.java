@@ -54,7 +54,7 @@ public class PlaceService {
         requireUniverse(ownerId, universeId);
         if (places(universeId).size() >= MAX_PLACES) {
             throw ApiException.unprocessable("too_many_places",
-                    "Este universo chegou a %d lugares.".formatted(MAX_PLACES));
+                    "Este universo chegou a %d lugares.".formatted(MAX_PLACES)).withArgs(MAX_PLACES);
         }
         return entityRepository.save(UniverseEntity.builder()
                 .universeId(universeId)
@@ -114,7 +114,7 @@ public class PlaceService {
             }
             if (existing.size() >= MAX_PLACES) {
                 throw ApiException.unprocessable("too_many_places",
-                        "Este universo chegou a %d lugares.".formatted(MAX_PLACES));
+                        "Este universo chegou a %d lugares.".formatted(MAX_PLACES)).withArgs(MAX_PLACES);
             }
             ObjectNode sheet = jsonMapper.createObjectNode();
             putIfPresent(sheet, "type", item.type());

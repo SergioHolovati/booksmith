@@ -124,7 +124,7 @@ public class UniverseTrashService {
                     UniverseEntity c = entityRepository.findById(character).orElse(null);
                     if (c == null || c.getDeletedAt() != null) {
                         throw ApiException.unprocessable("relation_needs_character",
-                                "Restaure antes %s, que também está na lixeira.".formatted(c == null ? "o personagem" : c.getName()));
+                                "Restaure antes %s, que também está na lixeira.".formatted(c == null ? "o personagem" : c.getName())).withArgs(c == null ? "o personagem" : c.getName());
                     }
                 }
                 relation.setDeletedAt(null);
@@ -187,7 +187,7 @@ public class UniverseTrashService {
     }
 
     private static ApiException notFound() {
-        return ApiException.notFound("trash_item_not_found", "Este item não está mais na lixeira.");
+        return ApiException.notFound("trash_item_not_found", "Este item não está mais na lixeira.").withMessageKey("trash_item_not_found.1");
     }
 
     public record TrashedItem(ItemType type, UUID id, String title, UUID universeId, String universeName,

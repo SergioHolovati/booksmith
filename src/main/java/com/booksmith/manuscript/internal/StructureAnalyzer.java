@@ -1,5 +1,6 @@
 package com.booksmith.manuscript.internal;
 
+import com.booksmith.common.i18n.AppMessages;
 import com.booksmith.manuscript.internal.ImportedText.Paragraph;
 
 import java.util.ArrayList;
@@ -193,7 +194,7 @@ final class StructureAnalyzer {
             }
             used.add(found);
             found.inOutline = true;
-            found.reasons.add("Está no sumário do arquivo");
+            found.reasons.add(AppMessages.current("server.structureAnalyzer.esta_no_sumario_do"));
             if (found.kind == Kind.TEXT) {
                 found.kind = item.kind() == OutlineParser.Kind.SECTION ? Kind.SECTION : Kind.CHAPTER;
             }
@@ -269,25 +270,25 @@ final class StructureAnalyzer {
         Candidate c = new Candidate(index, clip(raw), kind == null ? Kind.TEXT : kind, weight, keyword, level > 0);
         if (keyword) {
             c.reasons.add(switch (c.kind) {
-                case PART -> "Começa com \"Parte\"";
-                case CHAPTER -> "Começa com \"" + firstWord(raw) + "\" e um número";
-                case UNNUMBERED -> "\"" + firstWord(raw) + "\" costuma ser uma página sem número";
-                case DEDICATION -> "É a dedicatória";
-                case SECTION -> "Numerado como subcapítulo (1.1)";
+                case PART -> AppMessages.current("server.structureAnalyzer.comeca_com_parte");
+                case CHAPTER -> AppMessages.current("server.structureAnalyzer.starts_with_number", firstWord(raw));
+                case UNNUMBERED -> AppMessages.current("server.structureAnalyzer.unnumbered", firstWord(raw));
+                case DEDICATION -> AppMessages.current("server.structureAnalyzer.e_a_dedicatoria");
+                case SECTION -> AppMessages.current("server.structureAnalyzer.numerado_como_subcapitulo_1");
                 default -> "";
             });
         }
         if (level > 0) {
-            c.reasons.add(paragraph.title() ? "Estilo Título do Word" : "Estilo Título " + level + " do Word");
+            c.reasons.add(paragraph.title() ? AppMessages.current("server.structureAnalyzer.estilo_titulo_do_word") : AppMessages.current("server.structureAnalyzer.heading_level", level));
         }
         if (bigger) {
-            c.reasons.add("Letra maior que o texto (%d pt)".formatted(Math.round(paragraph.size() / 2.0)));
+            c.reasons.add(AppMessages.current("server.structureAnalyzer.bigger_font", Math.round(paragraph.size() / 2.0)));
         }
         if (bold && level == 0) {
-            c.reasons.add("Todo em negrito");
+            c.reasons.add(AppMessages.current("server.structureAnalyzer.all_bold"));
         }
         if (caps) {
-            c.reasons.add("Em maiúsculas");
+            c.reasons.add(AppMessages.current("server.structureAnalyzer.em_maiusculas"));
         }
         return c;
     }
@@ -322,10 +323,10 @@ final class StructureAnalyzer {
                 c.kind = c.headingStyle ? Kind.CHAPTER : Kind.TEXT;
             } else if (c.weight >= reference - 3) {
                 c.kind = Kind.CHAPTER;
-                c.reasons.add("Mesma aparência dos capítulos");
+                c.reasons.add(AppMessages.current("server.structureAnalyzer.mesma_aparencia_dos_capitulos"));
             } else if (c.weight > 0) {
                 c.kind = Kind.SECTION;
-                c.reasons.add("Título menor que o dos capítulos");
+                c.reasons.add(AppMessages.current("server.structureAnalyzer.titulo_menor_que_o"));
             }
         }
     }
@@ -349,7 +350,7 @@ final class StructureAnalyzer {
                 }
                 if (end == c.index + 1 || empty) {
                     c.kind = Kind.REMOVE;
-                    c.reasons.add("Sem texto antes da próxima divisão (subtítulo ou enfeite)");
+                    c.reasons.add(AppMessages.current("server.structureAnalyzer.sem_texto_antes_da"));
                     continue;
                 }
             }

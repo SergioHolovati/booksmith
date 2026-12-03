@@ -75,7 +75,7 @@ public class ImportService {
         // A dedicatória do arquivo entra no lugar da vazia ou do modelo com que todo livro nasce (desde 23/11)
         String current = book.getDedication();
         boolean free = current == null || current.isBlank()
-                || Manuscripts.BookPages.DEDICATION_TEMPLATE.equals(current.strip());
+                || Manuscripts.BookPages.isDedicationTemplate(current);
         if (result.dedication() != null && free) {
             book.setDedication(result.dedication().length() > 2_000 ? result.dedication().substring(0, 2_000) : result.dedication());
         }

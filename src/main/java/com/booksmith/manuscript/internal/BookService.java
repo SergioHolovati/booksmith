@@ -68,7 +68,7 @@ public class BookService {
         apply(book, data);
         book.setAgeRating(requireRating(data.ageRating()));
         // O livro já nasce com os créditos, o "sobre o autor" e o colofão em modelo, para completar
-        book.setPages(Manuscripts.BookPages.TEMPLATE);
+        book.setPages(Manuscripts.BookPages.template(book.getLanguage().tag()));
         if (data.coverDataUrl() != null) {
             book.setCoverUrl(imageStorage.store(ImageCategory.BOOK_COVER, ownerId, data.coverDataUrl()).url());
         }
@@ -286,7 +286,7 @@ public class BookService {
                     ? "Este universo tem 1 livro. Excluir o universo leva o livro junto para a lixeira."
                     : "Este universo tem %d livros. Excluir o universo leva os livros juntos para a lixeira."
                             .formatted(books.size()),
-                    Map.of("books", linked));
+                    Map.of("books", linked)).withArgs(books.size());
         }
         Instant now = Instant.now(clock);
         books.forEach(book -> book.setDeletedAt(now));

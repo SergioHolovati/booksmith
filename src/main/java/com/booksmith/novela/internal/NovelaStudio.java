@@ -103,7 +103,7 @@ public class NovelaStudio {
         List<UUID> ids = momentIds == null ? List.of() : momentIds.stream().distinct().toList();
         if (novelaId == null || ids.isEmpty() || ids.size() > NovelaScripts.MAX_EPISODES) {
             throw ApiException.unprocessable("novela_script_invalid",
-                    "Escolha de 1 a %d momentos.".formatted(NovelaScripts.MAX_EPISODES));
+                    "Escolha de 1 a %d momentos.".formatted(NovelaScripts.MAX_EPISODES)).withMessageKey("novela_script_invalid.3").withArgs(NovelaScripts.MAX_EPISODES);
         }
         List<Moment> chosen = reads.moments(novelaId).stream().filter(m -> ids.contains(m.id())).toList();
         if (chosen.size() != ids.size()) {
@@ -275,7 +275,7 @@ public class NovelaStudio {
                            List<UUID> characterIds, UUID speakerId, String voice) {
         String line = narration == null ? "" : narration.strip();
         if (line.length() > SceneLines.MAX_LINE) {
-            throw ApiException.unprocessable("novela_scene_invalid", "A narração passa de 160 caracteres.");
+            throw ApiException.unprocessable("novela_scene_invalid", "A narração passa de 160 caracteres.").withMessageKey("novela_scene_invalid.1");
         }
         return editScene(ownerId, bookId, sceneId, description, characterIds,
                 line.isEmpty() ? List.of() : List.of(new Line(speakerId, line, voice)));
@@ -325,7 +325,7 @@ public class NovelaStudio {
             int position = last == null ? 1 : last + 1;
             if (position > MAX_SCENES_PER_EPISODE) {
                 throw ApiException.unprocessable("novela_scene_invalid",
-                        "Um episódio tem no máximo %d cenas.".formatted(MAX_SCENES_PER_EPISODE));
+                        "Um episódio tem no máximo %d cenas.".formatted(MAX_SCENES_PER_EPISODE)).withMessageKey("novela_scene_invalid.5").withArgs(MAX_SCENES_PER_EPISODE);
             }
             jdbc.sql("""
                             insert into novela.scenes (id, episode_id, position, description, narration, character_ids,

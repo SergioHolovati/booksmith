@@ -1,5 +1,6 @@
 package com.booksmith.shelf.internal;
 
+import com.booksmith.common.i18n.AppMessages;
 import com.booksmith.identity.api.UserDirectory;
 import com.booksmith.notification.api.EmailSender;
 import lombok.extern.slf4j.Slf4j;
@@ -91,14 +92,14 @@ public class ShelfNotifier {
     }
 
     void send(List<UUID> followers, NewChapters added) {
-        String title = "Capítulo novo: " + added.workTitle();
-        String message = message(added);
         int sent = 0;
         for (UUID follower : followers) {
             try {
                 var address = users.email(follower);
                 if (address.isPresent()) {
-                    email.sendNotice(address.get(), title, message);
+                    String locale = users.locale(follower).orElse(null);
+                    email.sendNotice(address.get(), AppMessages.get(locale, "shelf.new_chapter.title", added.workTitle()),
+                            message(added, locale));
                     sent++;
                 }
             } catch (RuntimeException e) {
@@ -109,17 +110,16 @@ public class ShelfNotifier {
     }
 
     String message(NewChapters added) {
-        String what = added.count() == 1
-                ? "publicou um capítulo novo"
-                : "publicou %d capítulos novos".formatted(added.count());
-        return """
-                %s %s em "%s": %s.
+        return message(added, null);
+    }
 
-                Ler: %s/estante/obra/%s/%d
-
-                Você recebe este aviso porque segue %s na Estante. Para não receber mais, desligue em %s/estante/biblioteca."""
-                .formatted(added.authorName(), what, added.workTitle(), added.firstTitle(), siteUrl, added.slug(),
-                        added.firstNumber(), added.authorName(), siteUrl);
+    /** O e-mail no idioma de quem segue ({@code en} ou português). */
+    String message(NewChapters added, String locale) {
+        String what = added.count() == 1 ? AppMessages.get(locale, "shelf.new_chapter.one")
+                : AppMessages.get(locale, "shelf.new_chapter.many", added.count());
+        return AppMessages.get(locale, "shelf.new_chapter.body", added.authorName(), what, added.workTitle(),
+                added.firstTitle(), "%s/estante/obra/%s/%d".formatted(siteUrl, added.slug(), added.firstNumber()),
+                siteUrl + "/estante/biblioteca");
     }
 
     /**
@@ -160,8 +160,10 @@ public class ShelfNotifier {
         String link = siteUrl + "/books/" + target.bookId() + "/estante";
         Runnable send = () -> {
             try {
+                String locale = users.locale(target.ownerId()).orElse(null);
                 users.email(target.ownerId()).ifPresent(address -> email.sendNotice(address,
-                        "Comentários novos em " + target.title(), commentMessage(target.title(), link)));
+                        AppMessages.get(locale, "shelf.comments.title", target.title()),
+                        commentMessage(target.title(), link, locale)));
             } catch (RuntimeException e) {
                 log.warn("Aviso de comentário novo não saiu para userId {}: {}", target.ownerId(), e.getMessage());
             }
@@ -170,14 +172,11 @@ public class ShelfNotifier {
     }
 
     String commentMessage(String workTitle, String link) {
-        return """
-                Leitores comentaram em "%s" na Estante.
+        return commentMessage(workTitle, link, null);
+    }
 
-                Ver os comentários: %s
-
-                Enquanto você não abrir os comentários, não mandamos outro aviso desta obra. \
-                Para não receber mais estes e-mails, desligue em %s."""
-                .formatted(workTitle, link, link);
+    String commentMessage(String workTitle, String link, String locale) {
+        return AppMessages.get(locale, "shelf.comments.body", workTitle, link);
     }
 
     private void afterCommit(Runnable send) {

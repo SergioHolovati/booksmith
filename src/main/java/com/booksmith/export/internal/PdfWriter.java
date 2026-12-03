@@ -170,7 +170,7 @@ final class PdfWriter {
             opening.add(new Block("cover", "cover", "Capa", "cover"));
         }
         String start = artPages(book, arts, com.booksmith.manuscript.api.ExtraPage.START, pages, opening);
-        opening.add(new Block("title", "title", "Folha de rosto", "title-page"));
+        opening.add(new Block("title", "title", BookWords.t("title_page"), "title-page"));
         for (BookPagesHtml.Page extra : BookPagesHtml.back(book.pages(), book.author(), authorPhoto(book))) {
             String title = escape(extra.title());
             bookmarks.append("<bookmark name=\"%s\" href=\"#%s\"/>\n".formatted(title, extra.id()));
@@ -188,7 +188,7 @@ final class PdfWriter {
             notice.append("<div class=\"front\" id=\"%s\">%s</div>\n".formatted(extra.id(), extra.html()));
             opening.add(new Block("front", extra.id(), extra.title(), extra.id()));
         }
-        opening.add(new Block("toc", "toc", "Sumário", "toc"));
+        opening.add(new Block("toc", "toc", BookWords.t("contents"), "toc"));
         blocks.addAll(0, opening);
         if (map != null) {
             // Para a tela de organizar: um marcador por trecho, na ordem, no lugar dos marcadores do leitor
@@ -215,14 +215,14 @@ final class PdfWriter {
                 <p class="book-author">%3$s</p>
                 </div>
                 %7$s<div class="toc" id="toc">
-                <h1>Sumário</h1>
+                <h1>%12$s</h1>
                 <ol>
                 %8$s</ol>
                 </div>
                 %9$s</body>
                 </html>
                 """.formatted(book.language(), escape(book.title()), escape(book.author()), CSS, bookmarks, cover,
-                notice, toc, chapters, layoutCss(book.layout()), start);
+                notice, toc, chapters, layoutCss(book.layout()), start, escape(BookWords.t("contents")));
     }
 
     /** As páginas de ilustração do livro de texto, na ordem e no lugar escolhidos. */
@@ -249,7 +249,7 @@ final class PdfWriter {
             }
             String anchor = "art-" + art.id();
             html.append(page.replaceFirst("<div class=", "<div id=\"" + anchor + "\" class="));
-            blocks.add(new Block("illustration", art.id(), "Ilustração", anchor));
+            blocks.add(new Block("illustration", art.id(), BookWords.t("illustration"), anchor));
         }
         return html.toString();
     }
@@ -355,7 +355,7 @@ final class PdfWriter {
                 return null;
             }
             Placement.Fit fit = placement.fit(px[0], px[1], book.layout(), !caption.isEmpty());
-            String alt = escape(caption.isEmpty() ? "Ilustração" : caption);
+            String alt = escape(caption.isEmpty() ? BookWords.t("illustration") : caption);
             if (placement == Placement.PAGE) {
                 double top = (fit.boxHeightMm() - fit.heightMm()) / 2;
                 return "<div class=\"illustration-page\" style=\"padding-top: %smm\"><img src=\"%s\" alt=\"%s\" style=\"width: %smm; height: %smm\"/>%s</div>\n"

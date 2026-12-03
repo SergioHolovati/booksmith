@@ -156,7 +156,8 @@ final class DocxWriter {
         JsonNode imageId = attrs == null ? null : attrs.get("imageId");
         Images.Media media = images == null || imageId == null || imageId.isNull() ? null : images.media(imageId.stringValue());
         if (media == null) {
-            String text = caption.isEmpty() ? "[Ilustração]" : "[Ilustração: " + caption + "]";
+            String text = caption.isEmpty() ? BookWords.t("illustration_placeholder")
+                    : BookWords.t("illustration_placeholder_caption", caption);
             body.append(paragraph(style, "<w:jc w:val=\"center\"/>", escapedRun(text)));
             return;
         }
@@ -172,7 +173,7 @@ final class DocxWriter {
         String jc = "<w:jc w:val=\"%s\"/>".formatted("center".equals(align) ? "center" : align);
         String props = "<w:keepNext/>" + (placement.ownPage() ? "<w:pageBreakBefore/>" : "") + jc;
         int id = images.nextDrawing();
-        String descr = escape(caption.isEmpty() ? "Ilustração" : caption);
+        String descr = escape(caption.isEmpty() ? BookWords.t("illustration") : caption);
         String drawing = ("<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">"
                 + "<wp:extent cx=\"%1$d\" cy=\"%2$d\"/><wp:docPr id=\"%3$d\" name=\"Ilustração %3$d\" descr=\"%4$s\"/>"
                 + "<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect=\"1\"/></wp:cNvGraphicFramePr>"
@@ -196,10 +197,9 @@ final class DocxWriter {
         body.append(paragraph("Subtitle", null, escapedRun(book.author())));
         if (book.fanfic()) {
             body.append(paragraph("Subtitle", null, ""));
-            body.append(paragraph("Subtitle", null, escapedRun("Edição de fã")));
-            body.append(paragraph("Subtitle", null, escapedRun("Obra de fã baseada em " + book.fandom()
-                    + ". Os direitos sobre a obra original, seus personagens e seu universo pertencem aos seus criadores.")));
-            body.append(paragraph("Subtitle", null, escapedRun("Cópia para uso pessoal, sem fins comerciais. Não pode ser vendida.")));
+            body.append(paragraph("Subtitle", null, escapedRun(BookWords.t("fan.title"))));
+            body.append(paragraph("Subtitle", null, escapedRun(BookWords.t("fan.based_on", book.fandom()))));
+            body.append(paragraph("Subtitle", null, escapedRun(BookWords.t("fan.personal_use"))));
         }
         if (book.pages().hasHalfTitle()) {
             // Falsa folha de rosto: só o título, numa página; o texto em "Subtítulo", como o resto da capa

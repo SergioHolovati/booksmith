@@ -49,7 +49,7 @@ public class CharacterService {
         requireUniverse(ownerId, universeId);
         if (list(ownerId, universeId).size() >= MAX_CHARACTERS) {
             throw ApiException.unprocessable("too_many_characters",
-                    "Este universo chegou a %d personagens.".formatted(MAX_CHARACTERS));
+                    "Este universo chegou a %d personagens.".formatted(MAX_CHARACTERS)).withArgs(MAX_CHARACTERS);
         }
         return entityRepository.save(UniverseEntity.builder()
                 .universeId(universeId)

@@ -90,7 +90,7 @@ public class WritingStatsService {
     public Integer setGoal(UUID ownerId, Integer dailyWords) {
         if (dailyWords != null && (dailyWords < MIN_GOAL || dailyWords > MAX_GOAL)) {
             throw ApiException.unprocessable("goal_invalid",
-                    "A meta precisa ficar entre %d e %d palavras por dia.".formatted(MIN_GOAL, MAX_GOAL));
+                    "A meta precisa ficar entre %d e %d palavras por dia.".formatted(MIN_GOAL, MAX_GOAL)).withArgs(MIN_GOAL, MAX_GOAL);
         }
         jdbc.sql("""
                         insert into manuscript.writing_goals (owner_id, daily_words) values (:owner, :goal)

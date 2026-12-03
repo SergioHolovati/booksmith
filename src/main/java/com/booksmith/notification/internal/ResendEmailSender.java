@@ -1,5 +1,8 @@
 package com.booksmith.notification.internal;
 
+import com.booksmith.common.i18n.AppLocale;
+import com.booksmith.common.i18n.AppMessages;
+import com.booksmith.notification.api.RecipientLocales;
 import com.booksmith.notification.api.EmailSender;
 import com.resend.Resend;
 import com.resend.core.exception.ResendException;
@@ -12,42 +15,55 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 class ResendEmailSender implements EmailSender {
 
-    private static final String PASSWORD_RECOVERY_TEMPLATE = "email-templates/password-recovery.html";
-    private static final String EMAIL_VERIFICATION_TEMPLATE = "email-templates/email-verification.html";
-    private static final String SECURITY_NOTICE_TEMPLATE = "email-templates/security-notice.html";
-    private static final String MFA_CODE_TEMPLATE = "email-templates/mfa-code.html";
-    private static final String NOTICE_TEMPLATE = "email-templates/notice.html";
+    private static final String PASSWORD_RECOVERY_TEMPLATE = "password-recovery.html";
+    private static final String EMAIL_VERIFICATION_TEMPLATE = "email-verification.html";
+    private static final String SECURITY_NOTICE_TEMPLATE = "security-notice.html";
+    private static final String MFA_CODE_TEMPLATE = "mfa-code.html";
+    private static final String NOTICE_TEMPLATE = "notice.html";
 
     private final MailProperties properties;
+    /** O idioma de quem recebe (o módulo de contas responde); sem resposta, português. */
+    private final List<RecipientLocales> recipientLocales;
 
     @Override
     public void sendEmailVerification(String to, String code) {
-        send(to, "Confirme seu e-mail no Booksmith",
-                loadTemplate(EMAIL_VERIFICATION_TEMPLATE, Map.of("token", code)));
+        String locale = localeOf(to);
+        send(to, AppMessages.get(locale, "subject.email_verification"),
+                loadTemplate(locale, EMAIL_VERIFICATION_TEMPLATE, Map.of("token", code)));
     }
 
     @Override
     public void sendPasswordReset(String to, String resetLink) {
-        send(to, "Redefinição de senha do Booksmith",
-                loadTemplate(PASSWORD_RECOVERY_TEMPLATE, Map.of("resetLink", resetLink)));
+        String locale = localeOf(to);
+        send(to, AppMessages.get(locale, "subject.password_reset"),
+                loadTemplate(locale, PASSWORD_RECOVERY_TEMPLATE, Map.of("resetLink", resetLink)));
     }
 
     @Override
     public void sendMfaCode(String to, String code) {
-        send(to, "Seu código de acesso ao Booksmith", loadTemplate(MFA_CODE_TEMPLATE, Map.of("code", escape(code))));
+        String locale = localeOf(to);
+        send(to, AppMessages.get(locale, "subject.mfa_code"),
+                loadTemplate(locale, MFA_CODE_TEMPLATE, Map.of("code", escape(code))));
     }
 
     @Override
     public void sendSecurityNotice(String to, String title, String message) {
-        send(to, title + " | Booksmith",
-                loadTemplate(SECURITY_NOTICE_TEMPLATE, Map.of("title", escape(title), "message", escape(message))));
+        send(to, title + " | Booksmith", loadTemplate(localeOf(to), SECURITY_NOTICE_TEMPLATE,
+                Map.of("title", escape(title), "message", escape(message))));
+    }
+
+    private String localeOf(String to) {
+        return recipientLocales.stream().map(r -> r.localeOf(to)).flatMap(Optional::stream).findFirst()
+                .orElse(AppLocale.PT);
     }
 
     /** O texto entra no HTML: o aparelho vem do User-Agent, que quem acessa escolhe. */
@@ -57,8 +73,8 @@ class ResendEmailSender implements EmailSender {
 
     @Override
     public void sendNotice(String to, String title, String message) {
-        send(to, title + " | Booksmith",
-                loadTemplate(NOTICE_TEMPLATE, Map.of("title", escape(title), "message", escape(message))));
+        send(to, title + " | Booksmith", loadTemplate(localeOf(to), NOTICE_TEMPLATE,
+                Map.of("title", escape(title), "message", escape(message))));
     }
 
     private void send(String to, String subject, String html) {
@@ -81,7 +97,9 @@ class ResendEmailSender implements EmailSender {
         }
     }
 
-    private static String loadTemplate(String templatePath, Map<String, String> values) {
+    /** O modelo no idioma: {@code email-templates/en/} para inglês, {@code email-templates/} para português. */
+    private static String loadTemplate(String locale, String name, Map<String, String> values) {
+        String templatePath = (AppLocale.EN.equals(locale) ? "email-templates/en/" : "email-templates/") + name;
         try {
             String html = new ClassPathResource(templatePath).getContentAsString(StandardCharsets.UTF_8);
             for (var entry : values.entrySet()) {

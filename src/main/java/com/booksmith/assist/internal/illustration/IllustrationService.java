@@ -160,12 +160,12 @@ public class IllustrationService {
                     "As ilustrações com IA estão desligadas neste servidor.");
         }
         if (request == null || request.kind() == null) {
-            throw ApiException.unprocessable("illustration_invalid", "Escolha retrato, cena ou capa.");
+            throw ApiException.unprocessable("illustration_invalid", "Escolha retrato, cena ou capa.").withMessageKey("illustration_invalid.6");
         }
         Manuscripts.BookBrief book = COVER.equals(request.kind()) ? book(ownerId, request.bookId()) : null;
         UUID universeId = book != null ? book.universeId() : request.universeId();
         if (universeId == null) {
-            throw ApiException.unprocessable("illustration_invalid", "Escolha o universo da ilustração.");
+            throw ApiException.unprocessable("illustration_invalid", "Escolha o universo da ilustração.").withMessageKey("illustration_invalid.5");
         }
         universes.requireOwned(ownerId, universeId);
         Map<UUID, KnownEntity> characters = universes.entities(universeId).stream()
@@ -179,7 +179,7 @@ public class IllustrationService {
             case COVER -> coverPlan(request, book, style, characters);
             case SHEET -> sheetPlan(request, universeId, style, characters);
             case FRAME -> framePlan(request, universeId, style, characters);
-            default -> throw ApiException.unprocessable("illustration_invalid", "Escolha retrato, cena ou capa.");
+            default -> throw ApiException.unprocessable("illustration_invalid", "Escolha retrato, cena ou capa.").withMessageKey("illustration_invalid.6");
         };
         if (!FRAME.equals(request.kind())) {
             plan = adjusted(plan, request, universeId);
@@ -194,14 +194,14 @@ public class IllustrationService {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "illustration_weekly_limit",
                     "Você já criou as %d ilustrações com IA desta semana. A próxima vaga abre em 7 dias contados da mais antiga."
                             .formatted(status.limit()),
-                    status.nextAt() == null ? Map.of() : Map.of("nextAt", status.nextAt().toString()));
+                    status.nextAt() == null ? Map.of() : Map.of("nextAt", status.nextAt().toString())).withArgs(status.limit());
         }
         return run(ownerId, universeId, plan);
     }
 
     private Manuscripts.BookBrief book(UUID ownerId, UUID bookId) {
         if (bookId == null) {
-            throw ApiException.unprocessable("illustration_invalid", "Escolha o livro da capa.");
+            throw ApiException.unprocessable("illustration_invalid", "Escolha o livro da capa.").withMessageKey("illustration_invalid.2");
         }
         Manuscripts.BookBrief book = manuscripts.bookBrief(ownerId, bookId)
                 .orElseThrow(() -> ApiException.notFound("book_not_found", "Livro não encontrado."));
@@ -210,7 +210,7 @@ public class IllustrationService {
                     "A capa com IA é para o livro concluído: marque o livro como \"Concluído\" na tela do livro e volte aqui.");
         }
         if (book.universeId() == null) {
-            throw ApiException.unprocessable("illustration_invalid", "O livro precisa de um universo para guardar a capa.");
+            throw ApiException.unprocessable("illustration_invalid", "O livro precisa de um universo para guardar a capa.").withMessageKey("illustration_invalid.8");
         }
         return book;
     }
@@ -219,7 +219,7 @@ public class IllustrationService {
                               Map<UUID, KnownEntity> characters) {
         KnownEntity character = request.characterId() == null ? null : characters.get(request.characterId());
         if (character == null) {
-            throw ApiException.unprocessable("illustration_invalid", "Escolha o personagem do retrato.");
+            throw ApiException.unprocessable("illustration_invalid", "Escolha o personagem do retrato.").withMessageKey("illustration_invalid.4");
         }
         String prompt = IllustrationPrompt.portrait(style, person(character), request.framing(), request.expression(),
                 request.extra());
@@ -235,7 +235,7 @@ public class IllustrationService {
                            Map<UUID, KnownEntity> characters) {
         KnownEntity character = request.characterId() == null ? null : characters.get(request.characterId());
         if (character == null) {
-            throw ApiException.unprocessable("illustration_invalid", "Escolha o personagem da folha de referência.");
+            throw ApiException.unprocessable("illustration_invalid", "Escolha o personagem da folha de referência.").withMessageKey("illustration_invalid.3");
         }
         // O exemplo do autor (opcional) vai por último: o texto do pedido diz que é a última referência
         List<String> references = new ArrayList<>(universes.portraitReference(universeId, character.id()).stream().toList());
@@ -276,7 +276,7 @@ public class IllustrationService {
         if (request.editImageId() != null && !change.isEmpty()) {
             String previous = universes.imageReference(universeId, request.editImageId())
                     .orElseThrow(() -> ApiException.unprocessable("novela_frame_missing",
-                            "O quadro anterior não está mais na galeria. Gere do zero."));
+                            "O quadro anterior não está mais na galeria. Gere do zero.").withMessageKey("novela_frame_missing.3"));
             references.addFirst(previous);
             prompt = IllustrationPrompt.frameEdit(style, request.scene(), change, cast.people(), look);
             prompt = prompt + " " + IllustrationPrompt.whoIsWho(names, refNames, 2) + ".";
@@ -296,7 +296,7 @@ public class IllustrationService {
         IllustrationPrompt.Place place = request.placeId() == null ? null
                 : universes.placeBrief(universeId, request.placeId())
                         .map(p -> new IllustrationPrompt.Place(p.name(), p.type(), p.description()))
-                        .orElseThrow(() -> ApiException.unprocessable("illustration_invalid", "Lugar não encontrado neste universo."));
+                        .orElseThrow(() -> ApiException.unprocessable("illustration_invalid", "Lugar não encontrado neste universo.").withMessageKey("illustration_invalid.7"));
         int[] size = IllustrationPrompt.size(request.format());
         String prompt = IllustrationPrompt.scene(style, request.scene(), place, cast.people(), request.timeOfDay(),
                 request.mood(), request.shot(), request.extra());
@@ -324,7 +324,7 @@ public class IllustrationService {
         List<UUID> ids = requested == null ? List.of() : new ArrayList<>(new LinkedHashSet<>(requested));
         if (ids.size() > IllustrationPrompt.MAX_CHARACTERS) {
             throw ApiException.unprocessable("illustration_invalid",
-                    "Escolha até %d personagens.".formatted(IllustrationPrompt.MAX_CHARACTERS));
+                    "Escolha até %d personagens.".formatted(IllustrationPrompt.MAX_CHARACTERS)).withMessageKey("illustration_invalid.1").withArgs(IllustrationPrompt.MAX_CHARACTERS);
         }
         List<IllustrationPrompt.Person> people = new ArrayList<>();
         List<String> references = new ArrayList<>();
@@ -332,7 +332,7 @@ public class IllustrationService {
         for (UUID id : ids) {
             KnownEntity character = characters.get(id);
             if (character == null) {
-                throw ApiException.unprocessable("illustration_invalid", "Personagem não encontrado neste universo.");
+                throw ApiException.unprocessable("illustration_invalid", "Personagem não encontrado neste universo.").withMessageKey("illustration_invalid.11");
             }
             people.add(person(character));
             universes.portraitReference(universeId, id).ifPresent(ref -> {

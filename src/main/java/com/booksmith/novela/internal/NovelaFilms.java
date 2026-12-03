@@ -53,12 +53,13 @@ public class NovelaFilms {
         List<UUID> ids = sceneIds == null ? List.of() : sceneIds.stream().distinct().toList();
         if (novelaId == null || ids.isEmpty() || ids.size() > NovelaModel.MAX_FILM_SCENES) {
             throw ApiException.unprocessable("film_scenes_invalid",
-                    "Escolha de 1 a %d cenas com o vídeo pronto.".formatted(NovelaModel.MAX_FILM_SCENES));
+                    "Escolha de 1 a %d cenas com o vídeo pronto.".formatted(NovelaModel.MAX_FILM_SCENES))
+                    .withMessageKey("film_scenes_invalid.1").withArgs(NovelaModel.MAX_FILM_SCENES);
         }
         Map<UUID, ReadyScene> ready = readyScenes(novelaId, ids);
         if (ready.size() != ids.size()) {
             throw ApiException.unprocessable("film_scenes_invalid",
-                    "Só entram no filme cenas desta novela com o vídeo pronto.");
+                    "Só entram no filme cenas desta novela com o vídeo pronto.").withMessageKey("film_scenes_invalid.2");
         }
         if (rendering(novelaId)) {
             throw ApiException.conflict("film_running", "Já tem um filme sendo montado. Espere ele ficar pronto.", Map.of());

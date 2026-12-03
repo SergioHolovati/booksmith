@@ -211,14 +211,15 @@ final class PictureBookHtml {
         java.util.function.Consumer<String> extrasAt = place -> extras.stream()
                 .filter(extra -> place.equalsIgnoreCase(extra.after()))
                 .forEach(extra -> PictureBookExtras.render(book, extra, page, src, last[0], fill).forEach(x -> {
-                    parts.add(new Part(x.title(), x.html(), null, -1, x.title().equals("Página em branco") ? null
+                    parts.add(new Part(x.title(), x.html(), null, -1, x.title().equals(BookWords.t("blank_page")) ? null
                             : extra.key()));
                     last[0]++;
                 }));
         extrasAt.accept(ExtraPage.START);
         for (int i = 0; i < book.chapters().size(); i++) {
             for (Sheet sheet : chapterSheets(book, i, page, src, last[0])) {
-                parts.add(new Part(book.chapters().get(i).title() + ("right".equals(sheet.side()) ? " (continuação)" : ""),
+                parts.add(new Part("right".equals(sheet.side()) ? BookWords.t("continued", book.chapters().get(i).title())
+                        : book.chapters().get(i).title(),
                         sheet.html(), sheet.side(), i, null));
                 last[0] = sheet.number();
             }

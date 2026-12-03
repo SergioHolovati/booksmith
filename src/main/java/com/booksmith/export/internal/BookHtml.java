@@ -185,7 +185,7 @@ final class BookHtml {
 
     /** O título que o leitor vê: o do capítulo ou, sem título, "Capítulo N". */
     static String chapterTitle(String title, int number) {
-        return title == null || title.isBlank() ? "Capítulo " + number : title.strip();
+        return title == null || title.isBlank() ? BookWords.t("chapter_n", number) : title.strip();
     }
 
     private static void children(JsonNode node, StringBuilder html) {
@@ -265,7 +265,7 @@ final class BookHtml {
         html.append("<figure class=\"").append(figureClass(attrs, placement)).append("\">");
         if (url != null) {
             html.append("<img src=\"").append(escape(url)).append("\" alt=\"")
-                    .append(escape(caption.isEmpty() ? "Ilustração" : caption)).append("\"/>");
+                    .append(escape(caption.isEmpty() ? BookWords.t("illustration") : caption)).append("\"/>");
         }
         if (!caption.isEmpty()) {
             html.append("<figcaption>").append(escape(caption)).append("</figcaption>");
@@ -366,14 +366,8 @@ final class BookHtml {
     /** O nome que sai em cima do quadro de destaque. */
     static String calloutLabel(String kind) {
         return switch (kind) {
-            case "verse" -> "Versículo-chave";
-            case "reflect" -> "Para refletir";
-            case "prayer" -> "Oração";
-            case "exercise" -> "Exercício";
-            case "summary" -> "Resumo";
-            case "objectives" -> "Objetivos";
-            case "quote" -> "Em destaque";
-            default -> "Importante";
+            case "verse", "reflect", "prayer", "exercise", "summary", "objectives", "quote" -> BookWords.t("callout." + kind);
+            default -> BookWords.t("callout.important");
         };
     }
 

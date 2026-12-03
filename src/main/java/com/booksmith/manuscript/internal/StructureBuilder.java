@@ -1,5 +1,6 @@
 package com.booksmith.manuscript.internal;
 
+import com.booksmith.common.i18n.AppMessages;
 import com.booksmith.common.error.ApiException;
 import com.booksmith.manuscript.internal.ImportedText.Paragraph;
 import com.booksmith.manuscript.internal.ImportedText.Segment;
@@ -130,7 +131,7 @@ public final class StructureBuilder {
         }
         if (drafts.size() > ChapterSplitter.MAX_CHAPTERS) {
             throw ApiException.unprocessable("import_too_many_chapters",
-                    "A estrutura tem %d capítulos; o limite por importação é %d.".formatted(drafts.size(), ChapterSplitter.MAX_CHAPTERS));
+                    "A estrutura tem %d capítulos; o limite por importação é %d.".formatted(drafts.size(), ChapterSplitter.MAX_CHAPTERS)).withMessageKey("import_too_many_chapters.1").withArgs(drafts.size(), ChapterSplitter.MAX_CHAPTERS);
         }
         String dedicationText = dedication == null || dedication.isEmpty() ? null : dedication.toString();
         return new Result(drafts, dedicationText, warnings);
@@ -191,7 +192,7 @@ public final class StructureBuilder {
         for (TextChapter chapter : chapters) {
             if (!used.contains(chapter)) {
                 result.add(chapter);
-                warnings.add("\"%s\" não está no sumário: foi para o fim do livro.".formatted(chapter.title));
+                warnings.add(AppMessages.current("server.structureBuilder.s_nao_esta_no", chapter.title));
             }
         }
         return result;
@@ -213,7 +214,7 @@ public final class StructureBuilder {
         }
         if (drafts.size() > ChapterSplitter.MAX_CHAPTERS) {
             throw ApiException.unprocessable("import_too_many_chapters",
-                    "O sumário tem %d capítulos; o limite é %d.".formatted(drafts.size(), ChapterSplitter.MAX_CHAPTERS));
+                    "O sumário tem %d capítulos; o limite é %d.".formatted(drafts.size(), ChapterSplitter.MAX_CHAPTERS)).withMessageKey("import_too_many_chapters.3").withArgs(drafts.size(), ChapterSplitter.MAX_CHAPTERS);
         }
         return new Result(drafts, null, List.of());
     }

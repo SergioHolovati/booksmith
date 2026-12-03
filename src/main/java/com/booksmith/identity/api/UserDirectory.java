@@ -27,6 +27,11 @@ public interface UserDirectory {
     /** A idade foi confirmada: o CPF foi conferido na Receita com a data de nascimento do cadastro. */
     boolean ageVerified(UUID userId);
 
+    /** O idioma da conta ({@code pt-BR} ou {@code en}); vazio se ainda não escolheu (vale o português). */
+    default Optional<String> locale(UUID userId) {
+        return Optional.empty();
+    }
+
     /** A conta de um e-mail (o backoffice concede planos pelo e-mail do cliente). */
     Optional<UUID> idByEmail(String email);
 }

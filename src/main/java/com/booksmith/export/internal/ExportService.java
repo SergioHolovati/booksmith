@@ -205,8 +205,8 @@ public class ExportService {
             ExportBook book = prepare(content, author).withLayout(layout).withPreviewImages(PREVIEW_IMAGE_SIDE);
             // No livro de texto, com um marcador por trecho (a paginação é a mesma): o mapa da tela de organizar
             List<PdfWriter.Block> blocks = new ArrayList<>();
-            byte[] pdf = ebook && book.pictureBook() ? PdfWriter.writeEbookPreview(book)
-                    : PdfWriter.write(book, book.pictureBook() ? null : blocks);
+            byte[] pdf = BookWords.in(book.language(), () -> ebook && book.pictureBook()
+                    ? PdfWriter.writeEbookPreview(book) : PdfWriter.write(book, book.pictureBook() ? null : blocks));
             rendered = new Rendered(pdf, PdfPreview.pageCount(pdf) - (PdfWriter.hasCoverPage(book) ? 1 : 0),
                     List.copyOf(blocks));
             previews.put(key, rendered);
@@ -233,11 +233,11 @@ public class ExportService {
     public ExportFile export(UUID ownerId, String author, UUID bookId, ExportFormat format) {
         ExportBook book = prepare(manuscripts.bookContent(ownerId, bookId), author);
         long start = System.nanoTime();
-        byte[] bytes = switch (format) {
+        byte[] bytes = BookWords.in(book.language(), () -> switch (format) {
             case EPUB -> EpubWriter.write(book);
             case PDF -> PdfWriter.write(book);
             case DOCX -> DocxWriter.write(book);
-        };
+        });
         log.info("Exportação {} do livro {}: {} capítulos, {} KB em {} ms", format, bookId, book.chapters().size(),
                 bytes.length / 1024, (System.nanoTime() - start) / 1_000_000);
         return new ExportFile(filename(book.title(), format), format.contentType(), bytes);
@@ -252,7 +252,7 @@ public class ExportService {
     public ExportFile exportPrint(UUID ownerId, String author, UUID bookId) {
         ExportBook book = prepare(manuscripts.bookContent(ownerId, bookId), author);
         long start = System.nanoTime();
-        byte[] bytes = pdfx.convert(PdfWriter.write(book), book.title());
+        byte[] bytes = pdfx.convert(BookWords.in(book.language(), () -> PdfWriter.write(book)), book.title());
         log.info("PDF para gráfica do livro {}: {} KB em {} ms", bookId, bytes.length / 1024,
                 (System.nanoTime() - start) / 1_000_000);
         String name = filename(book.title(), ExportFormat.PDF).replaceFirst("\\.pdf$", "-grafica.pdf");
@@ -262,7 +262,7 @@ public class ExportService {
     private ExportBook prepare(BookContent content, String author) {
         if (content.chapters().isEmpty()) {
             throw ApiException.unprocessable("book_empty",
-                    "O livro ainda não tem capítulos. Escreva o primeiro antes de exportar.");
+                    "O livro ainda não tem capítulos. Escreva o primeiro antes de exportar.").withMessageKey("book_empty.2");
         }
         List<ExportBook.Chapter> chapters = new ArrayList<>();
         for (int i = 0; i < content.chapters().size(); i++) {

@@ -74,6 +74,9 @@ public class User {
 
     private Instant lastLoginAt;
 
+    /** Idioma da conta: {@code pt-BR} ou {@code en} (telas, e-mails e erros); nulo = ainda não escolhido. */
+    private String locale;
+
     /** O convite usado para criar a conta (beta fechado); null = conta de antes do beta ou sem convite. */
     private UUID inviteCodeId;
 

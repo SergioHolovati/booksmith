@@ -64,6 +64,19 @@ class ProfileController {
                 profile.author().map(AuthorView::from).orElse(null));
     }
 
+    /** {@code locale}: {@code pt-BR} ou {@code en}. */
+    record LocaleRequest(String locale) {
+    }
+
+    record LocaleResponse(String locale) {
+    }
+
+    /** O idioma da conta (telas, e-mails e mensagens de erro). */
+    @PutMapping("/locale")
+    LocaleResponse setLocale(@RequestBody LocaleRequest request) {
+        return new LocaleResponse(profileService.setLocale(currentUser.id(), request == null ? null : request.locale()));
+    }
+
     @PostMapping("/author")
     @ResponseStatus(HttpStatus.CREATED)
     AuthorView createAuthor(@RequestBody @Valid AuthorProfileRequest request) {
@@ -103,12 +116,12 @@ class ProfileController {
      */
     record UserView(UUID id, String username, String firstName, String lastName, String displayName,
                     String email, boolean emailVerified, LocalDate birthDate, boolean googleLinked,
-                    String googleEmail, boolean hasPassword) {
+                    String googleEmail, boolean hasPassword, String locale) {
 
         static UserView from(User user) {
             return new UserView(user.getId(), user.getUsername(), user.getFirstName(), user.getLastName(),
                     user.displayName(), user.getEmail(), user.isEmailVerified(), user.getBirthDate(),
-                    user.isGoogleLinked(), user.getGoogleEmail(), user.getPasswordHash() != null);
+                    user.isGoogleLinked(), user.getGoogleEmail(), user.getPasswordHash() != null, user.getLocale());
         }
     }
 

@@ -111,11 +111,11 @@ final class EpubWriter {
     private static void artFiles(ZipOutputStream zip, ExportBook book, List<com.booksmith.manuscript.api.ExtraPage> arts, String place)
             throws IOException {
         for (var art : artsAt(book, arts, place)) {
-            text(zip, "EPUB/art-" + art.id() + ".xhtml", page(book, "Ilustração", "bodymatter", """
+            text(zip, "EPUB/art-" + art.id() + ".xhtml", page(book, BookWords.t("illustration"), "bodymatter", """
                     <section class="art-page">
-                    <img src="%s" alt="Ilustração"/>
+                    <img src="%s" alt="%s"/>
                     </section>
-                    """.formatted(illustrationHref(book, art.imageId()))));
+                    """.formatted(illustrationHref(book, art.imageId()), escape(BookWords.t("illustration")))));
         }
     }
 
@@ -265,18 +265,18 @@ final class EpubWriter {
         String landmarks = """
                 <nav epub:type="landmarks" hidden="hidden">
                   <ol>
-                    <li><a epub:type="titlepage" href="title.xhtml">Folha de rosto</a></li>
-                    <li><a epub:type="bodymatter" href="%s">Início</a></li>
+                    <li><a epub:type="titlepage" href="title.xhtml">%s</a></li>
+                    <li><a epub:type="bodymatter" href="%s">%s</a></li>
                   </ol>
                 </nav>
-                """.formatted(chapterFile(0));
-        return page(book, "Sumário", "frontmatter", """
+                """.formatted(escape(BookWords.t("title_page")), chapterFile(0), escape(BookWords.t("start")));
+        return page(book, BookWords.t("contents"), "frontmatter", """
                 <nav epub:type="toc" id="toc">
-                  <h1>Sumário</h1>
+                  <h1>%s</h1>
                   <ol>
                 %s  </ol>
                 </nav>
-                %s""".formatted(items, landmarks));
+                %s""".formatted(escape(BookWords.t("contents")), items, landmarks));
     }
 
     private static String ncx(ExportBook book) {
@@ -348,12 +348,12 @@ final class EpubWriter {
     static String fanNotice(ExportBook book) {
         return """
                 <section epub:type="preface" class="fan-notice">
-                <h1>Edição de fã</h1>
-                <p>Esta é uma obra de fã baseada em %s. Todos os direitos sobre a obra original, seus personagens e seu \
-                universo pertencem aos seus criadores.</p>
-                <p>Cópia para uso pessoal, sem fins comerciais. Não pode ser vendida.</p>
+                <h1>%s</h1>
+                <p>%s</p>
+                <p>%s</p>
                 </section>
-                """.formatted(escape(book.fandom()));
+                """.formatted(escape(BookWords.t("fan.title")), escape(BookWords.t("fan.based_on_long", book.fandom())),
+                escape(BookWords.t("fan.personal_use")));
     }
 
     private static String page(ExportBook book, String title, String bodyType, String body) {

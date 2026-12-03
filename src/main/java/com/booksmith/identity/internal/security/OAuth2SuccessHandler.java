@@ -1,5 +1,6 @@
 package com.booksmith.identity.internal.security;
 
+import com.booksmith.common.i18n.AppMessages;
 import com.booksmith.identity.internal.user.AuthProvider;
 import com.booksmith.identity.internal.user.User;
 import com.booksmith.identity.internal.user.UserRepository;
@@ -130,8 +131,8 @@ class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         user.setGoogleSubject(subject);
         user.setGoogleEmail(email);
         if (!already) {
-            emailSender.sendSecurityNotice(user.getEmail(), "Sua conta foi ligada ao Google",
-                    "Agora também dá para entrar no Booksmith com a conta Google " + email + ".");
+            emailSender.sendSecurityNotice(user.getEmail(), AppMessages.get(user.getLocale(), "google_linked.title"),
+                    AppMessages.get(user.getLocale(), "google_linked.body", email));
         }
         return "linked";
     }

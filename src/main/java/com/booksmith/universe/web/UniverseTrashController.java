@@ -37,7 +37,7 @@ class UniverseTrashController {
         try {
             itemType = ItemType.valueOf(type.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw ApiException.notFound("trash_item_not_found", "Este item não está mais na lixeira.").causedBy(e);
+            throw ApiException.notFound("trash_item_not_found", "Este item não está mais na lixeira.").withMessageKey("trash_item_not_found.1").causedBy(e);
         }
         return trashService.restore(currentUser.id(), itemType, id);
     }

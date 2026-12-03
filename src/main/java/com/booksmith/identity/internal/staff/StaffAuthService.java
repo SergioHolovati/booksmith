@@ -80,7 +80,7 @@ public class StaffAuthService {
         String count = redis.opsForValue().get(failures);
         if (count != null && Integer.parseInt(count) >= MAX_FAILURES) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "login_locked",
-                    "Muitas tentativas erradas. Espere 15 minutos.", Map.of());
+                    "Muitas tentativas erradas. Espere 15 minutos.", Map.of()).withMessageKey("login_locked.1");
         }
         if (!properties.allowed(normalized)) {
             // E-mail de fora do domínio no login da equipe: nunca entra (nem conta antiga, se a regra mudou)
@@ -112,7 +112,7 @@ public class StaffAuthService {
         String value = redis.opsForValue().get(key);
         if (value == null) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "mfa_challenge_expired",
-                    "O tempo para digitar o código acabou. Entre de novo.", Map.of());
+                    "O tempo para digitar o código acabou. Entre de novo.", Map.of()).withMessageKey("mfa_challenge_expired.2");
         }
         String[] parts = value.split("\\|");
         UUID memberId = UUID.fromString(parts[0]);
@@ -125,10 +125,10 @@ public class StaffAuthService {
                 redis.delete(key);
                 events.publishEvent(new SecurityIncident(SecurityIncident.Kind.MFA_FAILED, "staff"));
                 throw new ApiException(HttpStatus.UNAUTHORIZED, "mfa_challenge_expired",
-                        "Códigos errados demais. Entre de novo.", Map.of());
+                        "Códigos errados demais. Entre de novo.", Map.of()).withMessageKey("mfa_challenge_expired.1");
             }
             redis.opsForValue().set(key, memberId + "|" + attempts, CHALLENGE_TTL);
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "mfa_code_invalid", "Código incorreto.", Map.of());
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "mfa_code_invalid", "Código incorreto.", Map.of()).withMessageKey("mfa_code_invalid.2");
         }
         redis.delete(key);
         store.loggedIn(memberId, Instant.now(clock));
@@ -188,7 +188,7 @@ public class StaffAuthService {
         OptionalLong step = Totp.match(secret, code == null ? "" : code.replaceAll("\\s", ""), now);
         if (step.isEmpty()) {
             throw ApiException.unprocessable("mfa_code_invalid",
-                    "Código incorreto. Confira se o app autenticador leu o QR code e digite o código atual.");
+                    "Código incorreto. Confira se o app autenticador leu o QR code e digite o código atual.").withMessageKey("mfa_code_invalid.3");
         }
         if (!store.useInvite(hash, now)) {
             throw inviteInvalid();

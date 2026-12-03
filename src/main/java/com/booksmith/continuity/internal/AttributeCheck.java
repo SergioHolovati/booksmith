@@ -1,5 +1,6 @@
 package com.booksmith.continuity.internal;
 
+import com.booksmith.common.i18n.AppMessages;
 import com.booksmith.continuity.internal.Finding.Evidence;
 import com.booksmith.continuity.internal.TextScan.Word;
 import com.booksmith.manuscript.api.Manuscripts.Block;
@@ -235,10 +236,9 @@ final class AttributeCheck {
         }
 
         Finding toFinding() {
-            String times = evidence.size() == 1 ? "" : " em %d trechos".formatted(evidence.size());
-            String message = "Na ficha, %s de %s: %s. O texto diz \"%s\"%s.".formatted(
-                    rule.subjectLabel(), character.name(), trait.label().toLowerCase(java.util.Locale.ROOT),
-                    color.word(), times);
+            String message = AppMessages.current(evidence.size() == 1 ? "server.attributeCheck.mismatch_one"
+                    : "server.attributeCheck.mismatch_other", rule.subjectLabel(), character.name(),
+                    trait.label().toLowerCase(java.util.Locale.ROOT), color.word(), evidence.size());
             return new Finding("attribute", "medium", confidence, message, List.copyOf(evidence),
                     "attribute|" + key);
         }

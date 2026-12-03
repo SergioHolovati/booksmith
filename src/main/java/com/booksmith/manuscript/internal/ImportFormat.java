@@ -42,24 +42,24 @@ enum ImportFormat {
             }
             if (mimetype.startsWith("application/vnd.oasis.opendocument.")) {
                 throw ApiException.unprocessable("import_unsupported_format",
-                        "Este arquivo é uma planilha ou apresentação. Importe um documento de texto (.odt ou .docx).");
+                        "Este arquivo é uma planilha ou apresentação. Importe um documento de texto (.odt ou .docx).").withMessageKey("import_unsupported_format.2");
             }
             throw extension.equals("docx") || extension.equals("odt") ? invalidFor(extension) : unsupported();
         }
         if (startsWith(file, 0x25, 0x50, 0x44, 0x46)) { // %PDF
             throw ApiException.unprocessable("import_unsupported_format",
                     "PDF não dá para importar: ele guarda páginas, não parágrafos, e o texto sairia quebrado. "
-                            + "Se você tem o original (Word, Google Docs, LibreOffice), baixe em .docx e importe esse.");
+                            + "Se você tem o original (Word, Google Docs, LibreOffice), baixe em .docx e importe esse.").withMessageKey("import_unsupported_format.5");
         }
         if (startsWith(file, 0xD0, 0xCF, 0x11, 0xE0)) { // .doc do Word 97–2003
             throw ApiException.unprocessable("import_unsupported_format",
                     "Este é um .doc, o formato antigo do Word. Abra no Word ou no Google Docs e use \"Salvar como\" "
-                            + "em .docx; depois importe o novo arquivo.");
+                            + "em .docx; depois importe o novo arquivo.").withMessageKey("import_unsupported_format.3");
         }
         if (startsWith(file, '{', '\\', 'r', 't', 'f')) {
             throw ApiException.unprocessable("import_unsupported_format",
                     "Arquivos .rtf ainda não são importados. Abra no Word, no LibreOffice ou no WordPad e salve "
-                            + "em .docx ou .odt.");
+                            + "em .docx ou .odt.").withMessageKey("import_unsupported_format.1");
         }
         if (extension.equals("docx") || extension.equals("odt")) {
             throw invalidFor(extension);
@@ -75,7 +75,7 @@ enum ImportFormat {
 
     static ApiException unsupported() {
         return ApiException.unprocessable("import_unsupported_format",
-                "O Booksmith importa documentos do Word (.docx), do LibreOffice (.odt), texto (.txt) e Markdown (.md).");
+                "O Booksmith importa documentos do Word (.docx), do LibreOffice (.odt), texto (.txt) e Markdown (.md).").withMessageKey("import_unsupported_format.4");
     }
 
     private static ApiException invalidFor(String extension) {
