@@ -93,6 +93,17 @@ public class ChapterService {
         return chapterRepository.saveAndFlush(chapter);
     }
 
+    /** Marca (ou desmarca) o capítulo como concluído. Não muda a versão: o editor aberto continua salvando. */
+    @Transactional
+    public Chapter setCompleted(UUID ownerId, UUID chapterId, boolean completed) {
+        Chapter chapter = require(ownerId, chapterId);
+        if (completed == (chapter.getCompletedAt() != null)) {
+            return chapter;
+        }
+        chapterRepository.setCompletedAt(chapter.getId(), completed ? Instant.now(clock) : null);
+        return require(ownerId, chapterId);
+    }
+
     static final int MAX_PART_TITLE = 120;
 
     /** Começa (ou renomeia) uma parte neste capítulo; {@code title} vazio ou null tira a parte. */

@@ -76,6 +76,10 @@ public class Chapter {
 
     private Instant deletedAt;
 
+    /** Marcado como concluído pelo autor (V64); null = em escrita. Não muda a versão (não atrapalha o editor aberto). */
+    @Column(name = "completed_at", insertable = false, updatable = false)
+    private Instant completedAt;
+
     void applyDocument(ManuscriptDocument document) {
         this.content = document.json();
         this.contentText = document.plainText();

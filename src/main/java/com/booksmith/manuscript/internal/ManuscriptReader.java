@@ -22,6 +22,7 @@ class ManuscriptReader implements Manuscripts {
 
     private final BookService bookService;
     private final BookRepository bookRepository;
+    private final ChapterRepository chapterRepository;
     private final ChapterNoteRepository noteRepository;
     private final JsonMapper jsonMapper;
     private final ProofreadService proofreadService;
@@ -79,7 +80,20 @@ class ManuscriptReader implements Manuscripts {
     public java.util.Optional<BookBrief> bookBrief(UUID ownerId, UUID bookId) {
         return bookRepository.findByIdAndOwnerIdAndDeletedAtIsNull(bookId, ownerId)
                 .map(book -> new BookBrief(book.getId(), book.getTitle(), book.getSynopsis(), book.getUniverseId(),
-                        book.getKind() == BookKind.FANFIC, book.getStatus() == BookStatus.COMPLETE));
+                        book.getKind() == BookKind.FANFIC, book.getStatus() == BookStatus.COMPLETE,
+                        chapterRepository.hasWrittenChapter(book.getId(), COVER_MIN_WORDS)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Optional<ChapterBrief> chapterBrief(UUID ownerId, UUID bookId, UUID chapterId) {
+        if (bookRepository.findByIdAndOwnerIdAndDeletedAtIsNull(bookId, ownerId).isEmpty() || chapterId == null) {
+            return java.util.Optional.empty();
+        }
+        return chapterRepository.findByIdAndDeletedAtIsNull(chapterId)
+                .filter(chapter -> chapter.getBookId().equals(bookId))
+                .map(chapter -> new ChapterBrief(chapter.getId(), chapter.getTitle(), chapter.getContentText(),
+                        chapter.getWordCount(), chapter.getCompletedAt() != null));
     }
 
     @Override

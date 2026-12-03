@@ -103,14 +103,17 @@ final class ManuscriptDtos {
         }
     }
 
-    /** {@code partTitle}: este capítulo abre uma parte do livro (null = continua a anterior). */
+    /**
+     * {@code partTitle}: este capítulo abre uma parte do livro (null = continua a anterior); {@code completedAt}:
+     * marcado como concluído pelo autor (null = em escrita).
+     */
     record ChapterSummary(UUID id, String title, int position, int wordCount, long version, Instant updatedAt,
-                          String partTitle, PageDesign page) {
+                          String partTitle, PageDesign page, Instant completedAt) {
 
         static ChapterSummary from(Chapter chapter) {
             return new ChapterSummary(chapter.getId(), chapter.getTitle(), chapter.getPosition(),
                     chapter.getWordCount(), chapter.getVersion(), chapter.getUpdatedAt(), chapter.getPartTitle(),
-                    ChapterService.pageOf(chapter));
+                    ChapterService.pageOf(chapter), chapter.getCompletedAt());
         }
     }
 

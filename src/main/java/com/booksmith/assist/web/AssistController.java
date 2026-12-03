@@ -4,6 +4,7 @@ import com.booksmith.assist.internal.AskService;
 import com.booksmith.assist.internal.AssistService;
 import com.booksmith.assist.internal.BookTextsService;
 import com.booksmith.assist.internal.CharacterSuggestionService;
+import com.booksmith.assist.internal.CoverIdeasService;
 import com.booksmith.assist.internal.ReviewService;
 import com.booksmith.identity.api.CurrentUser;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +28,7 @@ class AssistController {
     private final AskService askService;
     private final BookTextsService bookTextsService;
     private final CharacterSuggestionService characterSuggestions;
+    private final CoverIdeasService coverIdeas;
     private final CurrentUser currentUser;
 
     @GetMapping("/status")
@@ -79,6 +81,12 @@ class AssistController {
     @PostMapping("/ask")
     AskService.Result ask(@RequestBody AskService.Request request) {
         return askService.ask(currentUser.id(), request);
+    }
+
+    /** Temas de capa a partir de um capítulo: um uso de IA; o autor escolhe um no Estúdio. */
+    @PostMapping("/cover-ideas")
+    CoverIdeasService.Result coverIdeas(@RequestBody CoverIdeasService.Request request) {
+        return coverIdeas.suggest(currentUser.id(), request);
     }
 
     record CharactersRequest(UUID bookId) {

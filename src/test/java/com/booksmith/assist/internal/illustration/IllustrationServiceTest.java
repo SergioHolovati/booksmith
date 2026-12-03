@@ -238,6 +238,16 @@ class IllustrationServiceTest {
     }
 
     @Test
+    void coverWaitsForAWrittenOrFinishedChapter() {
+        when(manuscripts.bookBrief(OWNER, BOOK)).thenReturn(Optional.of(
+                new Manuscripts.BookBrief(BOOK, "O Farol", null, UNIVERSE, false, false, false)));
+
+        assertThatThrownBy(() -> service.generate(OWNER, cover(BOOK, "farol")))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("cover_needs_chapter"));
+        verify(model, never()).generate(anyString(), anyInt(), anyInt(), anyList(), anyBoolean());
+    }
+
+    @Test
     void coverNeedsABookOfTheOwner() {
         UUID other = UUID.randomUUID();
         when(manuscripts.bookBrief(OWNER, other)).thenReturn(Optional.empty());

@@ -205,6 +205,11 @@ public class IllustrationService {
         }
         Manuscripts.BookBrief book = manuscripts.bookBrief(ownerId, bookId)
                 .orElseThrow(() -> ApiException.notFound("book_not_found", "Livro não encontrado."));
+        if (!book.written()) {
+            throw ApiException.unprocessable("cover_needs_chapter",
+                    "A capa com IA abre quando o livro tiver um capítulo escrito (%d palavras ou mais) ou marcado como concluído."
+                            .formatted(Manuscripts.COVER_MIN_WORDS)).withArgs(Manuscripts.COVER_MIN_WORDS);
+        }
         if (book.universeId() == null) {
             throw ApiException.unprocessable("illustration_invalid", "O livro precisa de um universo para guardar a capa.").withMessageKey("illustration_invalid.8");
         }

@@ -33,7 +33,28 @@ public interface Manuscripts {
     /** Dados do livro para a capa com IA (título, sinopse, universo, se é fanfic e se está concluído). Vazio se não é do usuário. */
     java.util.Optional<BookBrief> bookBrief(UUID ownerId, UUID bookId);
 
-    record BookBrief(UUID bookId, String title, String synopsis, UUID universeId, boolean fanfic, boolean complete) {
+    /**
+     * @param written o livro já tem um capítulo concluído ou com pelo menos {@link #COVER_MIN_WORDS} palavras (a capa
+     *                com IA abre a partir daí)
+     */
+    record BookBrief(UUID bookId, String title, String synopsis, UUID universeId, boolean fanfic, boolean complete,
+                     boolean written) {
+
+        public BookBrief(UUID bookId, String title, String synopsis, UUID universeId, boolean fanfic, boolean complete) {
+            this(bookId, title, synopsis, universeId, fanfic, complete, true);
+        }
+    }
+
+    /** Palavras de um capítulo para a capa com IA abrir (ou o capítulo marcado como concluído). */
+    int COVER_MIN_WORDS = 500;
+
+    /**
+     * Um capítulo do livro da pessoa, em texto puro, para a IA tirar dele o tema da capa. Vazio se o capítulo não é
+     * desse livro ou o livro não é da pessoa.
+     */
+    java.util.Optional<ChapterBrief> chapterBrief(UUID ownerId, UUID bookId, UUID chapterId);
+
+    record ChapterBrief(UUID chapterId, String title, String text, int wordCount, boolean completed) {
     }
 
     /** Livros da pessoa que se passam no universo (fora da lixeira), do mais antigo ao mais novo. */

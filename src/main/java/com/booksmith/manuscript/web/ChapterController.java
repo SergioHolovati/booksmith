@@ -123,6 +123,16 @@ class ChapterController {
     record PartRequest(String title) {
     }
 
+    /** Marca ou desmarca o capítulo como concluído. Não muda a versão do capítulo. */
+    @PutMapping("/chapters/{chapterId}/completed")
+    ChapterSummary completed(@PathVariable UUID chapterId, @RequestBody CompletedRequest request) {
+        return ChapterSummary.from(chapterService.setCompleted(currentUser.id(), chapterId,
+                request != null && Boolean.TRUE.equals(request.completed())));
+    }
+
+    record CompletedRequest(Boolean completed) {
+    }
+
     @PatchMapping("/chapters/{chapterId}")
     ResponseEntity<ChapterSummary> rename(@PathVariable UUID chapterId, @RequestBody @Valid RenameChapterRequest request) {
         Chapter chapter = chapterService.rename(currentUser.id(), chapterId, request.title());

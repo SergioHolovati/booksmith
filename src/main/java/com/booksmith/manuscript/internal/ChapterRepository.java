@@ -27,6 +27,21 @@ public interface ChapterRepository extends JpaRepository<Chapter, UUID> {
             """)
     List<BookStats> statsFor(Collection<UUID> bookIds);
 
+    /** Marca ou desmarca o capítulo como concluído sem mudar a versão (o editor aberto continua salvando). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = "update manuscript.chapters set completed_at = :at where id = :id", nativeQuery = true)
+    int setCompletedAt(UUID id, Instant at);
+
+    /**
+     * O livro já tem do que fazer a capa com IA: um capítulo concluído ou com pelo menos {@code minWords} palavras.
+     */
+    @Query("""
+            select count(c) > 0 from Chapter c
+            where c.bookId = :bookId and c.deletedAt is null
+              and (c.completedAt is not null or c.wordCount >= :minWords)
+            """)
+    boolean hasWrittenChapter(UUID bookId, int minWords);
+
     // ===== Lixeira =====
 
     /** Capítulos excluídos individualmente, de livros que ainda estão ativos. */
