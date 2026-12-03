@@ -31,7 +31,7 @@ class ApplicationYamlTest {
         assertThat(illustrations).containsKeys("provider", "weekly-limit", "only-users", "unlimited-users",
                 "concurrency", "timeout", "flux");
         assertThat((Map<String, Object>) illustrations.get("flux")).containsKey("api-key");
-        assertThat((Map<String, Object>) booksmith.get("novela")).containsOnlyKeys("only-users", "video");
+        assertThat((Map<String, Object>) booksmith.get("novela")).containsOnlyKeys("only-users", "illustration-users", "unlimited-users", "video");
         assertThat((Map<String, Object>) booksmith.get("ai")).containsKeys("anthropic", "unlimited-users");
     }
 }

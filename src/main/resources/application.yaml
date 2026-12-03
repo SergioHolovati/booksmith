@@ -196,10 +196,12 @@ booksmith:
   # Estante fechada ao público: ids de conta separados por vírgula (vazio = aberta para todos)
   shelf:
     only-users: ${SHELF_ONLY_USERS:}
-  # Novela em vídeo: ids de conta separados por vírgula (vazio = todas). Sem a variável, vale a UNLIMITED_USERS (a conta
-  # do dono): liberar as ilustrações para todos não abre a novela junto.
+  # Novela em vídeo: quem a vê. Vale a primeira lista preenchida: NOVELA_ONLY_USERS, ILLUSTRATIONS_ONLY_USERS,
+  # UNLIMITED_USERS (a conta do dono). Só abre para todos com as três vazias: liberar as ilustrações não abre a novela.
   novela:
-    only-users: ${NOVELA_ONLY_USERS:${UNLIMITED_USERS:}}
+    only-users: ${NOVELA_ONLY_USERS:}
+    illustration-users: ${ILLUSTRATIONS_ONLY_USERS:}
+    unlimited-users: ${UNLIMITED_USERS:}
     # Vídeo das cenas: fal (Kling, Seedance, Veo pela mesma API), fake (teste, sem custo) ou off. Sem FAL_KEY, off.
     video:
       provider: ${NOVELA_VIDEO_PROVIDER:fal}
