@@ -120,9 +120,23 @@ final class IllustrationPrompt {
     }
 
     static String portrait(Style style, Person person, String framing, String expression, String extra) {
+        return portrait(style, person, framing, expression, extra, false);
+    }
+
+    /**
+     * @param example a última imagem de referência é o exemplo que o autor enviou para o visual do personagem (como na
+     *                folha): segue o desenho dele, redesenhado no estilo escolhido
+     */
+    static String portrait(Style style, Person person, String framing, String expression, String extra,
+                           boolean example) {
         List<String> parts = new ArrayList<>();
         parts.add(require(FRAMINGS, framing, "framing") + " of " + describe(person) + ", " + require(EXPRESSIONS, expression, "expression"));
         parts.add(styleLine(style));
+        if (example) {
+            parts.add("the LAST reference image is the author's visual example for this character: follow its design "
+                    + "closely (face, hair, body shape, colors, outfit and any creature features), redrawn in the art "
+                    + "style above; ignore its background, framing and any text in it");
+        }
         addExtra(parts, extra);
         parts.add("single character, no text, no watermark");
         return join(parts);

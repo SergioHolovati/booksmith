@@ -222,14 +222,24 @@ public class IllustrationService {
         if (character == null) {
             throw ApiException.unprocessable("illustration_invalid", "Escolha o personagem do retrato.").withMessageKey("illustration_invalid.4");
         }
+        // O retrato atual entra como referência (o novo continua parecido com ele) e, por último, a imagem de exemplo
+        // que o autor escolheu (opcional, da galeria do universo), como na folha
+        List<String> references = new ArrayList<>(universes.portraitReference(universeId, character.id()).stream().toList());
+        boolean example = false;
+        for (UUID imageId : exampleIds(request)) {
+            example = universes.imageReference(universeId, imageId).map(references::add).orElse(false);
+        }
         String prompt = IllustrationPrompt.portrait(style, person(character), request.framing(), request.expression(),
-                request.extra());
-        // O retrato atual entra como referência: o novo continua parecido com ele
-        List<String> references = universes.portraitReference(universeId, character.id()).stream().toList();
+                request.extra(), example);
         UUID portraitFor = Boolean.TRUE.equals(request.setAsPortrait()) ? character.id() : null;
         int[] size = IllustrationPrompt.PORTRAIT_SIZE;
         return new Plan(PORTRAIT, prompt, size[0], size[1], references, List.of(character.id()),
                 "Retrato de " + character.name() + " (IA)", portraitFor, isMinor(character));
+    }
+
+    /** A imagem de exemplo do autor: só uma (a primeira), para não diluir a referência do retrato atual. */
+    private static List<UUID> exampleIds(Request request) {
+        return request.referenceImageIds() == null ? List.of() : request.referenceImageIds().stream().limit(1).toList();
     }
 
     private Plan sheetPlan(Request request, UUID universeId, IllustrationPrompt.Style style,
@@ -240,9 +250,8 @@ public class IllustrationService {
         }
         // O exemplo do autor (opcional) vai por último: o texto do pedido diz que é a última referência
         List<String> references = new ArrayList<>(universes.portraitReference(universeId, character.id()).stream().toList());
-        List<UUID> examples = request.referenceImageIds() == null ? List.of() : request.referenceImageIds();
         boolean example = false;
-        for (UUID imageId : examples.stream().limit(1).toList()) {
+        for (UUID imageId : exampleIds(request)) {
             example = universes.imageReference(universeId, imageId).map(references::add).orElse(false);
         }
         String prompt = IllustrationPrompt.sheet(style, person(character), example);
