@@ -117,7 +117,7 @@ class VideoJobs {
                 charge(job);
                 String url;
                 try {
-                    url = storage.store(job.ownerId(), result.bytes());
+                    url = storage.store(job.ownerId(), result.bytes(), job.sceneId());
                 } catch (ApiException e) {
                     switch (e.getCode()) {
                         // A moderação recusou: o autor muda a cena; o vídeo não foi guardado

@@ -47,10 +47,13 @@ class S3ImageStorage implements ImageStorage {
         // Cabeçalho legível e tamanho em pixels dentro do limite (contra "bomba de descompressão")
         ImageDimensions.require(bytes, format);
 
-        // Moderação: imprópria demais é recusada (não é guardada); em dúvida, entra e vai para a revisão do admin
-        ImageModeration.Verdict verdict = moderation.check(bytes);
+        // Moderação: imprópria demais é recusada (fica só na quarentena, que a equipe confere); em dúvida, entra e vai
+        // para a revisão do admin. O arquivo que o moderador já liberou para esta pessoa entra direto.
+        ImageModeration.Verdict verdict = reviews.allowed(ownerId, bytes)
+                ? new ImageModeration.Verdict(ImageModeration.Decision.OK, 0, null) : moderation.check(bytes);
         if (verdict.decision() == ImageModeration.Decision.BLOCK) {
-            reviews.blocked(ownerId, category, verdict.score(), verdict.reason());
+            reviews.blocked(ownerId, category, verdict.score(), verdict.reason(), bytes, format.extension,
+                    format.contentType, null);
             events.publishEvent(new SecurityIncident(SecurityIncident.Kind.IMAGE_BLOCKED, category.name()));
             log.warn("Moderação: imagem recusada ({}, {}, {}) de userId: {}", category, verdict.reason(), verdict.score(),
                     ownerId);

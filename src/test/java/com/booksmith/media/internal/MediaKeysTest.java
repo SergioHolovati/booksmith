@@ -45,4 +45,10 @@ class MediaKeysTest {
         assertThat(MediaKeys.isType(OWNER + "/videos/" + FILE + ".mp4", MediaKeys.VIDEOS)).isTrue();
         assertThat(MediaKeys.isType(OWNER + "/gallery/" + FILE + ".jpg", MediaKeys.VIDEOS)).isFalse();
     }
+
+    @Test
+    void quarentenaEUmTipoConhecido() {
+        String key = MediaKeys.of(OWNER, MediaKeys.QUARANTINE, "jpg");
+        assertThat(MediaKeys.parse(key)).hasValueSatisfying(p -> assertThat(p.type()).isEqualTo("quarantine"));
+    }
 }

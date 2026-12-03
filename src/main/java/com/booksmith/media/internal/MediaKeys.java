@@ -18,9 +18,11 @@ public final class MediaKeys {
     static final String GALLERY = "gallery";
     static final String VIDEOS = "videos";
     static final String DOCUMENTS = "documents";
+    /** O que a moderação recusou: só a equipe abre (nem o dono), por 30 dias. */
+    public static final String QUARANTINE = "quarantine";
 
     private static final String ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-    private static final String TYPES = "avatars|covers|maps|gallery|videos|documents";
+    private static final String TYPES = "avatars|covers|maps|gallery|videos|documents|quarantine";
     /** Só o que nós mesmos gravamos: o nome do arquivo é um UUID e a extensão, uma das conhecidas. */
     private static final Pattern KEY = Pattern.compile("^(" + ID + ")/(" + TYPES + ")/" + ID + "\\.(png|jpg|webp|pdf|mp4)$");
     private static final Pattern LEGACY = Pattern.compile("^(" + TYPES + ")/(" + ID + ")/(" + ID + "\\.(png|jpg|webp|pdf|mp4))$");

@@ -27,7 +27,8 @@ import java.util.Set;
 /**
  * Os arquivos do bucket ({@code /media/<dono>/<tipo>/<arquivo>}; o Caddy e o proxy de desenvolvimento trazem para
  * cá). O bucket não é aberto para fora: cada arquivo passa por aqui e só abre para o dono (pelo cookie de mídia),
- * para a equipe (no backoffice) ou para todos quando está numa obra publicada na Estante. Qualquer outro caso é
+ * para a equipe (no backoffice) ou para todos quando está numa obra publicada na Estante. A quarentena da
+ * moderação ({@code <dono>/quarantine/…}) só para a equipe. Qualquer outro caso é
  * 404, sem dizer se o arquivo existe.
  */
 @Slf4j
@@ -91,13 +92,16 @@ class MediaController {
     }
 
     private boolean allowed(MediaKeys.Parsed parsed, String key, HttpServletRequest request) {
+        // A quarentena da moderação só abre para a equipe: nem o dono vê o que foi recusado, e nunca é pública
+        boolean quarantine = MediaKeys.QUARANTINE.equals(parsed.type());
         for (MediaViewers source : viewers) {
             Optional<MediaViewers.Viewer> viewer = source.viewer(request);
-            if (viewer.isPresent() && (viewer.get().staff() || viewer.get().userId().equals(parsed.ownerId()))) {
+            if (viewer.isPresent() && (viewer.get().staff()
+                    || (!quarantine && viewer.get().userId().equals(parsed.ownerId())))) {
                 return true;
             }
         }
-        return publicMedia.stream().anyMatch(p -> p.isPublic(key));
+        return !quarantine && publicMedia.stream().anyMatch(p -> p.isPublic(key));
     }
 
     private static ApiException notFound() {
