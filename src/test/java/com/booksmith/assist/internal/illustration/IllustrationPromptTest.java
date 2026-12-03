@@ -107,4 +107,14 @@ class IllustrationPromptTest {
         assertThat(story.length()).isLessThanOrEqualTo(IllustrationPrompt.MAX_SUBJECT + 1);
         assertThat(story).endsWith("palavra…");
     }
+
+    @Test
+    void thePortraitFollowsTheAuthorsExampleOnlyWhenThereIsOne() {
+        String with = IllustrationPrompt.portrait(WATERCOLOR, lia(), "half", "smile", null, true);
+        String without = IllustrationPrompt.portrait(WATERCOLOR, lia(), "half", "smile", null, false);
+
+        assertThat(with).contains("LAST reference image is the author's visual example").contains("ignore its background");
+        assertThat(without).doesNotContain("author's visual example");
+        assertThat(IllustrationPrompt.portrait(WATERCOLOR, lia(), "half", "smile", null)).isEqualTo(without);
+    }
 }
