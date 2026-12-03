@@ -32,15 +32,17 @@ public interface ChapterRepository extends JpaRepository<Chapter, UUID> {
     @Query(value = "update manuscript.chapters set completed_at = :at where id = :id", nativeQuery = true)
     int setCompletedAt(UUID id, Instant at);
 
-    /**
-     * O livro já tem do que fazer a capa com IA: um capítulo concluído ou com pelo menos {@code minWords} palavras.
-     */
-    @Query("""
-            select count(c) > 0 from Chapter c
-            where c.bookId = :bookId and c.deletedAt is null
-              and (c.completedAt is not null or c.wordCount >= :minWords)
-            """)
-    boolean hasWrittenChapter(UUID bookId, int minWords);
+    /** Há capítulo concluído no livro (a capa com IA abre). */
+    boolean existsByBookIdAndDeletedAtIsNullAndCompletedAtIsNotNull(UUID bookId);
+
+    /** Há capítulo com pelo menos {@code words} palavras no livro (a capa com IA abre). */
+    boolean existsByBookIdAndDeletedAtIsNullAndWordCountGreaterThanEqual(UUID bookId, int words);
+
+    /** O livro já tem do que fazer a capa com IA: um capítulo concluído ou com pelo menos {@code minWords} palavras. */
+    default boolean hasWrittenChapter(UUID bookId, int minWords) {
+        return existsByBookIdAndDeletedAtIsNullAndCompletedAtIsNotNull(bookId)
+                || existsByBookIdAndDeletedAtIsNullAndWordCountGreaterThanEqual(bookId, minWords);
+    }
 
     // ===== Lixeira =====
 

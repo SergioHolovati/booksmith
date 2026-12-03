@@ -20,10 +20,6 @@ public record NovelaProperties(Set<UUID> onlyUsers, Set<UUID> illustrationUsers,
         unlimitedUsers = unlimitedUsers == null ? Set.of() : Set.copyOf(unlimitedUsers);
     }
 
-    public NovelaProperties(Set<UUID> onlyUsers) {
-        this(onlyUsers, null, null);
-    }
-
     /** A lista que vale (vazia = todas as contas). */
     Set<UUID> effectiveUsers() {
         if (!onlyUsers.isEmpty()) {
