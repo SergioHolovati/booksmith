@@ -26,6 +26,8 @@ MAX_FRAMES = 12
 MAX_CAPTION = 200
 TIMEOUT = int(os.environ.get("VIDEOTOOLS_TIMEOUT", "240"))
 WIDTH, HEIGHT, FPS = 720, 1280, 24
+# Som do filme: 48 kHz estéreo (o que o AAC e os players esperam)
+RATE = 48000
 # Só arquivos locais e só MP4/MOV: o ffmpeg não abre rede nem outros formatos que um arquivo diga ser
 INPUT = ["-protocol_whitelist", "file", "-f", "mp4"]
 # Uma montagem por vez e até duas extrações de quadros (o contêiner tem pouca CPU)
@@ -56,6 +58,14 @@ def duration(path, cwd):
         return max(0.1, float(result.stdout.strip()))
     except ValueError:
         return None
+
+
+def has_audio(path, cwd):
+    """A cena tem trilha de som (o Seedance gera fala e som; o Kling e o vídeo de teste, não)."""
+    result = subprocess.run(["ffprobe", "-v", "error", *INPUT, "-i", path, "-select_streams", "a",
+                             "-show_entries", "stream=index", "-of", "csv=p=0"],
+                            capture_output=True, text=True, timeout=30, cwd=cwd)
+    return bool(result.stdout.strip())
 
 
 def frames(video):
@@ -97,9 +107,14 @@ def subtitles(captions, durations):
 
 
 def episode(scenes):
+    """
+    Junta as cenas num vídeo só, com o som de cada uma (fala e ambiente); a cena sem som entra com silêncio do mesmo
+    tamanho, senão o concat de áudio não fecha. A legenda (a narração) só entra se alguma cena tiver texto: o filtro
+    de legenda recusa arquivo vazio.
+    """
     work = tempfile.mkdtemp(prefix="episode-")
     try:
-        inputs, durations, captions = [], [], []
+        inputs, durations, captions, sound = [], [], [], []
         for i, scene in enumerate(scenes):
             name = f"s{i:02d}.mp4"
             with open(f"{work}/{name}", "wb") as f:
@@ -110,19 +125,34 @@ def episode(scenes):
             inputs += [*INPUT, "-i", name]
             durations.append(length)
             captions.append(scene["caption"])
-        with open(f"{work}/legenda.srt", "w", encoding="utf-8") as f:
-            f.write(subtitles(captions, durations))
+            sound.append(has_audio(name, work))
+        srt = subtitles(captions, durations)
+        if srt:
+            with open(f"{work}/legenda.srt", "w", encoding="utf-8") as f:
+                f.write(srt)
         fit = (f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease,"
                f"pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2,fps={FPS},setsar=1,format=yuv420p")
-        parts = [f"[{i}:v]{fit}[v{i}]" for i in range(len(scenes))]
-        chain = "".join(f"[v{i}]" for i in range(len(scenes)))
-        style = "FontName=DejaVu Sans,FontSize=11,Bold=1,Outline=2,Shadow=0,MarginV=70,Alignment=2,MarginL=30,MarginR=30"
-        graph = ";".join(parts) + f";{chain}concat=n={len(scenes)}:v=1:a=0[cat];[cat]subtitles=legenda.srt:" \
-                                  f"force_style='{style}'[out]"
+        parts = []
+        for i, length in enumerate(durations):
+            parts.append(f"[{i}:v]{fit}[v{i}]")
+            # O som com o tamanho exato do vídeo da cena (completa com silêncio ou corta o que sobra)
+            source = f"[{i}:a]" if sound[i] else f"anullsrc=r={RATE}:cl=stereo,"
+            parts.append(f"{source}aresample={RATE},aformat=channel_layouts=stereo,apad,"
+                         f"atrim=0:{length:.3f},asetpts=N/SR/TB[a{i}]")
+        chain = "".join(f"[v{i}][a{i}]" for i in range(len(scenes)))
+        graph = ";".join(parts) + f";{chain}concat=n={len(scenes)}:v=1:a=1[cat][aud]"
+        if srt:
+            style = ("FontName=DejaVu Sans,FontSize=11,Bold=1,Outline=2,Shadow=0,MarginV=70,Alignment=2,"
+                     "MarginL=30,MarginR=30")
+            graph += f";[cat]subtitles=legenda.srt:force_style='{style}'[out]"
+        else:
+            graph += ";[cat]null[out]"
         code, log = run(["ffmpeg", "-nostdin", "-v", "error", *inputs, "-filter_complex", graph, "-map", "[out]",
-                         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
-                         "-movflags", "+faststart", "-threads", "2", "episodio.mp4"], work)
+                         "-map", "[aud]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
+                         "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-threads", "2", "episodio.mp4"],
+                        work)
         if code != 0 or not os.path.exists(f"{work}/episodio.mp4"):
+            print(f"ffmpeg falhou ao montar o episódio: {log}", flush=True)
             return 500, "ffmpeg_failed", log
         with open(f"{work}/episodio.mp4", "rb") as f:
             return 200, f.read(), None

@@ -45,6 +45,14 @@ class VideoJobs {
         this.model = properties.model();
     }
 
+    /** Monta o filme dos episódios pedidos inteiros quando a última cena fica pronta (null nos testes). */
+    private EpisodeVideos episodes;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEpisodes(@org.springframework.context.annotation.Lazy EpisodeVideos episodes) {
+        this.episodes = episodes;
+    }
+
     VideoJobs(JdbcClient jdbc, VideoModel video, VideoStorage storage, VideoKeys keys, Clock clock) {
         this.keys = keys;
         this.jdbc = jdbc;
@@ -81,6 +89,13 @@ class VideoJobs {
                 check(job);
             } catch (RuntimeException e) {
                 log.warn("Vídeo da cena {}: falha ao acompanhar ({})", job.sceneId(), e.getMessage());
+            }
+        }
+        if (episodes != null) {
+            try {
+                episodes.assembleReady();
+            } catch (RuntimeException e) {
+                log.warn("Episódios inteiros: falha ao montar os filmes ({})", e.getMessage());
             }
         }
     }

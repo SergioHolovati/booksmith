@@ -50,6 +50,8 @@ public class NovelaReads {
     private final VideoModel video;
     private final VideoKeys keys;
     private final Clock clock;
+    @org.springframework.beans.factory.annotation.Value("${booksmith.novela.video.usd-per-second:0.48}")
+    private double usdPerSecond;
 
     /** O roteiro como a tela mostra: episódios com as cenas, filmes, momentos e o estado do gerador de vídeo. */
     @Transactional(readOnly = true)
@@ -69,7 +71,7 @@ public class NovelaReads {
         }
         return new Script(novelaId == null ? List.of() : episodes(novelaId, universeOf(ownerId, bookId)),
                 novelaId == null ? List.of() : films(novelaId), novelaId == null ? List.of() : moments(novelaId),
-                !"off".equals(video.provider()), video.seconds(), paused, credit);
+                !"off".equals(video.provider()), video.seconds(), paused, credit, usdPerSecond);
     }
 
     UUID novelaId(UUID bookId) {
@@ -176,21 +178,22 @@ public class NovelaReads {
         Map<UUID, String> sheetUrls = new LinkedHashMap<>();
         List<Episode> episodes = new ArrayList<>();
         List<Object[]> rows = jdbc.sql("""
-                        select id, number, title, synopsis, approved_at, chapter_id, chapter_title
+                        select id, number, title, synopsis, approved_at, chapter_id, chapter_title, film_wanted_at
                           from novela.episodes
                          where novela_id = :novela order by number
                         """)
                 .param("novela", novelaId)
                 .query((rs, i) -> new Object[]{rs.getObject("id", UUID.class), rs.getInt("number"),
                         rs.getString("title"), rs.getString("synopsis"), rs.getTimestamp("approved_at"),
-                        rs.getObject("chapter_id", UUID.class), rs.getString("chapter_title")})
+                        rs.getObject("chapter_id", UUID.class), rs.getString("chapter_title"),
+                        rs.getTimestamp("film_wanted_at")})
                 .list();
         for (Object[] row : rows) {
             UUID id = (UUID) row[0];
             List<Scene> scenes = jdbc.sql(SCENE_SELECT + " where s.episode_id = :episode order by s.position")
                     .param("episode", id).query((rs, i) -> sceneOf(rs, universeId, sheetUrls)).list();
             episodes.add(new Episode(id, (int) row[1], (String) row[2], (String) row[3], row[4] != null,
-                    (UUID) row[5], (String) row[6], scenes));
+                    (UUID) row[5], (String) row[6], scenes, row[7] != null));
         }
         return episodes;
     }

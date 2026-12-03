@@ -45,9 +45,12 @@ public final class NovelaModel {
     public record Line(UUID speakerId, String text, String voice) {
     }
 
-    /** {@code chapterId}/{@code chapterTitle}: o capítulo de onde o episódio veio (null = roteiro do livro inteiro). */
+    /**
+     * {@code chapterId}/{@code chapterTitle}: o capítulo de onde o episódio veio (null = roteiro do livro inteiro);
+     * {@code filmWanted}: o autor pediu o episódio inteiro e o filme sai sozinho quando a última cena ficar pronta.
+     */
     public record Episode(UUID id, int number, String title, String synopsis, boolean approved, UUID chapterId,
-                          String chapterTitle, List<Scene> scenes) {
+                          String chapterTitle, List<Scene> scenes, boolean filmWanted) {
     }
 
     /**
@@ -67,9 +70,10 @@ public final class NovelaModel {
     /**
      * {@code videoEnabled}: o servidor tem o gerador de vídeo ligado; {@code videoPaused}: ligado, mas sem crédito na
      * conta usada (os botões de vídeo ficam desligados até recarregar); {@code videoCredit}: de onde sai o crédito
-     * ({@code own}, {@code house} ou {@code missing}, que pede a chave).
+     * ({@code own}, {@code house} ou {@code missing}, que pede a chave); {@code videoUsdPerSecond}: quanto o gerador
+     * cobra por segundo, para a tela mostrar o custo antes de pedir o episódio inteiro.
      */
     public record Script(List<Episode> episodes, List<Film> films, List<Moment> moments, boolean videoEnabled,
-                         int sceneSeconds, boolean videoPaused, String videoCredit) {
+                         int sceneSeconds, boolean videoPaused, String videoCredit, double videoUsdPerSecond) {
     }
 }
