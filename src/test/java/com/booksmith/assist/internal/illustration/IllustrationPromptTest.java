@@ -93,5 +93,18 @@ class IllustrationPromptTest {
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("illustration_invalid"));
         assertThatThrownBy(() -> IllustrationPrompt.cover(WATERCOLOR, "t", false, "x".repeat(301), List.of(), null, null))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("illustration_invalid"));
+        // Capa sem tema, sem sinopse, sem ninguém e sem lugar: não há do que fazer
+        assertThatThrownBy(() -> IllustrationPrompt.cover(WATERCOLOR, "t", false, " ", null, null, List.of(), null, null))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("illustration_invalid"));
+    }
+
+    @Test
+    void aLongSynopsisIsCutAtAWordOnTheCover() {
+        String prompt = IllustrationPrompt.cover(WATERCOLOR, "t", false, null, "palavra ".repeat(80), null, List.of(),
+                null, null);
+
+        String story = prompt.substring(prompt.indexOf("Story: ") + 7, prompt.indexOf("…") + 1);
+        assertThat(story.length()).isLessThanOrEqualTo(IllustrationPrompt.MAX_SUBJECT + 1);
+        assertThat(story).endsWith("palavra…");
     }
 }

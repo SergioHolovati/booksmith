@@ -196,12 +196,49 @@ class IllustrationServiceTest {
     }
 
     @Test
-    void coverNeedsAFinishedBookOfTheOwner() {
+    void coverOfABookStillBeingWrittenWorksToo() {
         when(manuscripts.bookBrief(OWNER, BOOK)).thenReturn(Optional.of(
                 new Manuscripts.BookBrief(BOOK, "O Farol", null, UNIVERSE, false, false)));
-        assertThatThrownBy(() -> service.generate(OWNER, cover(BOOK, "farol")))
-                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("book_not_complete"));
 
+        service.generate(OWNER, cover(BOOK, "farol"));
+
+        verify(model).generate(argThat(p -> p.startsWith("Book cover artwork: farol.")), eq(800), eq(1280), anyList(),
+                anyBoolean());
+    }
+
+    @Test
+    void coverWithoutASubjectComesFromTheSynopsisThePlaceAndTheCharacters() {
+        when(manuscripts.bookBrief(OWNER, BOOK)).thenReturn(Optional.of(new Manuscripts.BookBrief(BOOK, "O Farol",
+                "Lia guarda o último farol de uma costa esquecida.", UNIVERSE, false, false)));
+        var c = cover(BOOK, " ");
+        var request = new IllustrationService.Request(c.kind(), c.universeId(), c.characterId(), c.characterIds(),
+                c.scene(), c.format(), c.framing(), c.expression(), c.art(), c.color(), c.palette(), c.detail(),
+                c.background(), c.extra(), c.setAsPortrait(), FAROL, c.timeOfDay(), c.mood(), c.shot(), c.bookId(),
+                c.subject(), c.referenceImageIds());
+
+        service.generate(OWNER, request);
+
+        verify(model).generate(argThat(p -> p.startsWith("Book cover artwork: one striking, iconic image that captures "
+                        + "the story and its world. Story: Lia guarda o último farol de uma costa esquecida. Characters: Lia (")
+                        && p.contains("Setting: Farol de Vel, a building: Farol de pedra na ponta do cais.")),
+                eq(800), eq(1280), eq(List.of("https://booksmith.com.br/media/lia.jpg")), eq(true));
+        verify(universes).addGeneratedImage(eq(OWNER), eq(UNIVERSE), any(), anyString(), anyString(),
+                eq(List.of(LIA, FAROL)), eq(null));
+    }
+
+    @Test
+    void aSynopsisWithBlockedWordsStaysOutOfTheCover() {
+        when(manuscripts.bookBrief(OWNER, BOOK)).thenReturn(Optional.of(new Manuscripts.BookBrief(BOOK, "O Farol",
+                "Uma história com nudez.", UNIVERSE, false, false)));
+
+        service.generate(OWNER, cover(BOOK, null));
+
+        verify(model).generate(argThat(p -> !p.contains("Story:") && !p.contains("nudez")), anyInt(), anyInt(), anyList(),
+                anyBoolean());
+    }
+
+    @Test
+    void coverNeedsABookOfTheOwner() {
         UUID other = UUID.randomUUID();
         when(manuscripts.bookBrief(OWNER, other)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.generate(OWNER, cover(other, "farol")))
