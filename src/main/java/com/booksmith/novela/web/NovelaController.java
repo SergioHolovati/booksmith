@@ -38,6 +38,7 @@ class NovelaController {
     private final SceneVideos sceneVideos;
     private final NovelaOrganizer organizer;
     private final NovelaFilms films;
+    private final com.booksmith.novela.internal.EpisodeVideos episodeVideos;
     private final com.booksmith.novela.internal.VideoKeys keys;
     private final CurrentUser currentUser;
 
@@ -250,6 +251,26 @@ class NovelaController {
     NovelaModel.Scene video(@PathVariable UUID bookId, @PathVariable UUID sceneId,
                              @RequestBody(required = false) VideoRequest request) {
         return sceneVideos.requestVideo(currentUser.id(), bookId, sceneId, request == null ? null : request.change());
+    }
+
+    /** {@code scenes}: quantas cenas sem vídeo o autor viu na confirmação do custo. */
+    record EpisodeVideoRequest(@NotNull Integer scenes) {
+    }
+
+    /**
+     * O episódio inteiro: pede o vídeo de todas as cenas que faltam (quadros aprovados) e monta o filme sozinho quando
+     * a última ficar pronta. Recusa (409) se o número de cenas mudou desde a confirmação.
+     */
+    @PostMapping(BASE + "/episodes/{episodeId}/video")
+    NovelaModel.Script episodeVideo(@PathVariable UUID bookId, @PathVariable UUID episodeId,
+                                    @RequestBody @Valid EpisodeVideoRequest request) {
+        return episodeVideos.requestEpisode(currentUser.id(), bookId, episodeId, request.scenes());
+    }
+
+    /** Desiste do filme automático do episódio (os vídeos pedidos continuam). */
+    @DeleteMapping(BASE + "/episodes/{episodeId}/video")
+    NovelaModel.Script cancelEpisodeFilm(@PathVariable UUID bookId, @PathVariable UUID episodeId) {
+        return episodeVideos.cancelFilm(currentUser.id(), bookId, episodeId);
     }
 
     /** {@code position}: 1 = o primeiro. */
