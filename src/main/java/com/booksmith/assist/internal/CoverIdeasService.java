@@ -79,13 +79,25 @@ public class CoverIdeasService {
 
     static String request(Manuscripts.BookBrief book, Manuscripts.ChapterBrief chapter) {
         StringBuilder text = new StringBuilder();
-        text.append("Livro: ").append(book.title()).append(book.fanfic() ? " (fanfic)" : "").append('\n');
+        text.append("Livro: ").append(fence(book.title())).append(book.fanfic() ? " (fanfic)" : "").append('\n');
         if (book.synopsis() != null && !book.synopsis().isBlank()) {
-            text.append("Sinopse do livro: ").append(book.synopsis().strip()).append('\n');
+            text.append("Sinopse do livro: ").append(fence(book.synopsis().strip())).append('\n');
         }
-        text.append("Capítulo: ").append(chapter.title() == null ? "" : chapter.title()).append("\n\n<material>\n")
-                .append(excerpt(chapter.text())).append("\n</material>");
+        text.append("Capítulo: ").append(fence(chapter.title())).append("\n\n<material>\n")
+                .append(fence(excerpt(chapter.text()))).append("\n</material>");
         return text.toString();
+    }
+
+    /** As marcas do bloco de material escritas pelo autor no texto. */
+    private static final java.util.regex.Pattern MATERIAL_TAG =
+            java.util.regex.Pattern.compile("<\\s*/?\\s*material\\s*>", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /**
+     * O texto do autor sem as marcas {@code <material>}/{@code </material>}: um capítulo com "</material>" não fecha
+     * o bloco antes da hora, e o que vem depois não passa por instrução para a IA.
+     */
+    static String fence(String text) {
+        return text == null ? "" : MATERIAL_TAG.matcher(text).replaceAll("[material]");
     }
 
     /** O capítulo inteiro se couber; senão o começo, o meio e o fim, marcados com "[…]". */
