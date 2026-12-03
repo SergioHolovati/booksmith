@@ -18,6 +18,14 @@ public interface VideoStorage {
      */
     String store(UUID ownerId, byte[] mp4);
 
+    /**
+     * Idem, dizendo a que o vídeo pertence ({@code subjectId}: a cena da novela). Se a moderação recusar e o moderador
+     * liberar depois, o vídeo volta para ela ({@link ImageReviews.Released}).
+     */
+    default String store(UUID ownerId, byte[] mp4, UUID subjectId) {
+        return store(ownerId, mp4);
+    }
+
     /** Uma cena do filme: o vídeo já guardado e a narração (vira legenda). */
     record FilmScene(String videoUrl, String caption) {
     }

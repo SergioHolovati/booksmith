@@ -22,8 +22,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Backoffice: as imagens que a moderação separou (para revisar e recusadas). Moderadores e administradores da
- * equipe. Remover tira a imagem do armazenamento; cada decisão vai para o registro da equipe.
+ * Backoffice: as imagens que a moderação separou (para revisar e recusadas, estas na quarentena por 30 dias).
+ * Moderadores e administradores da equipe. Remover tira a imagem do armazenamento; liberar deixa o mesmo arquivo
+ * entrar para aquela pessoa; cada decisão vai para o registro da equipe.
  */
 @RestController
 @RequestMapping("/api/v1/admin/image-reviews")
@@ -66,6 +67,19 @@ class ImageReviewAdminController {
             throw notPending();
         }
         audit.record("image.remove", id.toString(), null);
+    }
+
+    /** Libera a recusada que está na quarentena: o reenvio passa; o vídeo da novela vira o da cena. */
+    @PostMapping("/{id}/release")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void release(@PathVariable UUID id) {
+        UUID admin = requireAdmin();
+        if (!reviews.release(id, admin)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "review_not_releasable",
+                    "Esta imagem não está na quarentena (já foi decidida, passou de 30 dias ou é anterior a ela).",
+                    Map.of());
+        }
+        audit.record("image.release", id.toString(), null);
     }
 
     private UUID requireAdmin() {

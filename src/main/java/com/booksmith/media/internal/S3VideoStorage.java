@@ -46,6 +46,11 @@ class S3VideoStorage implements VideoStorage {
 
     @Override
     public String store(UUID ownerId, byte[] mp4) {
+        return store(ownerId, mp4, null);
+    }
+
+    @Override
+    public String store(UUID ownerId, byte[] mp4, UUID subjectId) {
         if (!isMp4(mp4)) {
             throw ApiException.unprocessable("video_invalid", "O arquivo não é um vídeo MP4.");
         }
@@ -54,7 +59,8 @@ class S3VideoStorage implements VideoStorage {
         }
         ImageModeration.Verdict verdict = check(mp4);
         if (verdict.decision() == ImageModeration.Decision.BLOCK) {
-            reviews.blocked(ownerId, ImageCategory.NOVELA_VIDEO, verdict.score(), verdict.reason());
+            reviews.blocked(ownerId, ImageCategory.NOVELA_VIDEO, verdict.score(), verdict.reason(), mp4, "mp4",
+                    "video/mp4", subjectId);
             events.publishEvent(new SecurityIncident(SecurityIncident.Kind.IMAGE_BLOCKED, ImageCategory.NOVELA_VIDEO.name()));
             log.warn("Moderação: vídeo recusado ({}, {}) de userId: {}", verdict.reason(), verdict.score(), ownerId);
             throw ApiException.unprocessable("video_blocked", "ilegível".equals(verdict.reason())
