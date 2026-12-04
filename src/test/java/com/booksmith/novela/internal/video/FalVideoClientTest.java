@@ -81,6 +81,22 @@ class FalVideoClientTest {
     }
 
     @Test
+    void seedanceAdjustsTheCurrentVideoWithTheSheetsAndKeepsItsLength() {
+        var seedance = new FalVideoClient(RestClient.builder(),
+                new VideoProperties("fal", "chave", VideoProperties.SEEDANCE, 5, "720p", null, null, null), clock);
+        var body = seedance.body(new VideoModel.Shot("Edit @Video1.", null, java.util.List.of("data:image/jpeg;base64,AA"),
+                null, "data:video/mp4;base64,BB"));
+        assertThat(seedance.canEdit()).isTrue();
+        assertThat(body).containsEntry("task", "editing")
+                .containsEntry("video_urls", java.util.List.of("data:video/mp4;base64,BB"))
+                .containsEntry("image_urls", java.util.List.of("data:image/jpeg;base64,AA"))
+                .containsEntry("generate_audio", true)
+                // a duração e o formato saem do vídeo atual
+                .doesNotContainKey("duration").doesNotContainKey("aspect_ratio");
+        assertThat(client.canEdit()).isFalse();
+    }
+
+    @Test
     void onlyFalAddressesAreFollowed() {
         FalVideoClient.requireFalHost("https://queue.fal.run/x");
         FalVideoClient.requireFalHost("https://v3.fal.media/files/a.mp4");

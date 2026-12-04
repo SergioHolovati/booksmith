@@ -19,6 +19,15 @@ class StoryboardService implements Storyboards {
     }
 
     @Override
+    public void requireAllowedChange(String change) {
+        if (TraitCheck.blocked(change)) {
+            throw ApiException.unprocessable("novela_video_change_blocked",
+                    "O pedido de mudança tem palavras que o vídeo não aceita (nudez, roupa íntima, sensualidade). "
+                            + "Reescreva o que mudar.");
+        }
+    }
+
+    @Override
     public Frame frame(UUID ownerId, UUID universeId, List<UUID> characterIds, List<UUID> sheetImageIds,
                        String description, String style, String reference, UUID editImageId, String change) {
         if (style == null || !CharacterSheets.STYLES.contains(style)) {

@@ -20,6 +20,14 @@ public interface Storyboards {
     Frame frame(UUID ownerId, UUID universeId, List<UUID> characterIds, List<UUID> sheetImageIds, String description,
                 String style, String reference, UUID editImageId, String change);
 
+    /**
+     * Confere o pedido de mudança de um vídeo da novela com as mesmas palavras barradas da ilustração (nudez, roupa
+     * íntima, sensualidade): vídeo gerado tem zero sexualização.
+     *
+     * @throws com.booksmith.common.error.ApiException 422 {@code novela_video_change_blocked}
+     */
+    void requireAllowedChange(String change);
+
     /** As referências do quadro. */
     java.util.Set<String> REFERENCES = java.util.Set.of("sheets", "portraits");
 

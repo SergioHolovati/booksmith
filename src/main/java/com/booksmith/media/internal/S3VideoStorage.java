@@ -157,8 +157,8 @@ class S3VideoStorage implements VideoStorage {
         return key;
     }
 
-    /** O vídeo guardado por nós; vazio se a URL não é daqui ou o arquivo sumiu. */
-    private java.util.Optional<byte[]> read(String url) {
+    @Override
+    public java.util.Optional<byte[]> read(String url) {
         String key = key(url);
         if (key == null) {
             return java.util.Optional.empty();

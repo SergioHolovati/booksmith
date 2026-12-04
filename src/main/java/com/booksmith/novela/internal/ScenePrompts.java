@@ -83,6 +83,23 @@ final class ScenePrompts {
         return out.toString();
     }
 
+    /**
+     * Ajuste do vídeo pronto: @Video1 é o vídeo atual e só muda o que o autor pediu; as folhas do elenco (@Image1…)
+     * seguram os rostos.
+     */
+    static String editPrompt(String change, List<Cast> cast) {
+        StringBuilder out = new StringBuilder();
+        out.append("Edit @Video1. Change only this: ").append(change.strip()).append(' ');
+        out.append("Keep everything else exactly as in @Video1: characters, faces, clothing, setting, lighting, "
+                + "camera movement, timing, dialogue, voices and sound. ");
+        for (int i = 0; i < cast.size(); i++) {
+            out.append(cast.get(i).name()).append(" looks exactly like @Image").append(i + 1)
+                    .append(" (same face, hair and body). ");
+        }
+        out.append("No text, no subtitles on screen.");
+        return out.toString();
+    }
+
     private static void appendLine(StringBuilder out, Line line, Map<UUID, String> names) {
         String speaker = line.speakerId() == null ? null : names.get(line.speakerId());
         String voice = line.voice() == null || line.voice().isBlank() ? "" : ", with " + line.voice().strip();

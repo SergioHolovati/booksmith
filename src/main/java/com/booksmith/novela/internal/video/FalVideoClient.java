@@ -232,6 +232,17 @@ class FalVideoClient implements VideoModel {
     Map<String, Object> body(Shot shot) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("prompt", shot.prompt());
+        if (properties.seedance() && shot.video() != null) {
+            // Ajuste: o gerador edita o vídeo atual (duração e formato saem dele); as folhas seguram os rostos
+            body.put("task", "editing");
+            body.put("video_urls", List.of(shot.video()));
+            if (shot.references() != null && !shot.references().isEmpty()) {
+                body.put("image_urls", shot.references());
+            }
+            body.put("resolution", properties.resolution());
+            body.put("generate_audio", true);
+            return body;
+        }
         body.put("duration", String.valueOf(properties.seconds()));
         if (properties.seedance()) {
             List<String> images = new ArrayList<>();

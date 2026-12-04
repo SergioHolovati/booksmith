@@ -39,6 +39,11 @@ public interface VideoStorage {
      */
     String film(UUID ownerId, List<FilmScene> scenes);
 
+    /** O vídeo guardado por nós (MP4); vazio se a URL não é daqui ou o arquivo sumiu. */
+    default java.util.Optional<byte[]> read(String url) {
+        return java.util.Optional.empty();
+    }
+
     /** Remove o vídeo; falhas são registradas e não propagadas. */
     void delete(String url);
 }

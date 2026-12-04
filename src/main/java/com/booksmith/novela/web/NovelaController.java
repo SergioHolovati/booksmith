@@ -244,17 +244,20 @@ class NovelaController {
 
     /** Pede o vídeo da cena a partir do quadro aprovado; fica pronto em alguns minutos (consulte o roteiro). */
     /** {@code change}: ao refazer, o que mudar no movimento. */
-    record VideoRequest(String change) {
+    /** {@code edit}: ajusta o vídeo pronto (o atual vai como referência e muda só o {@code change}). */
+    record VideoRequest(String change, Boolean edit) {
     }
 
     @PostMapping(BASE + "/scenes/{sceneId}/video")
     NovelaModel.Scene video(@PathVariable UUID bookId, @PathVariable UUID sceneId,
                              @RequestBody(required = false) VideoRequest request) {
-        return sceneVideos.requestVideo(currentUser.id(), bookId, sceneId, request == null ? null : request.change());
+        return sceneVideos.requestVideo(currentUser.id(), bookId, sceneId, request == null ? null : request.change(),
+                request != null && Boolean.TRUE.equals(request.edit()));
     }
 
     /** {@code scenes}: quantas cenas sem vídeo o autor viu na confirmação do custo. */
-    record EpisodeVideoRequest(@NotNull Integer scenes) {
+    /** {@code change}: refaz o episódio inteiro ajustando o vídeo pronto de cada cena com esta mudança. */
+    record EpisodeVideoRequest(@NotNull Integer scenes, String change) {
     }
 
     /**
@@ -264,7 +267,7 @@ class NovelaController {
     @PostMapping(BASE + "/episodes/{episodeId}/video")
     NovelaModel.Script episodeVideo(@PathVariable UUID bookId, @PathVariable UUID episodeId,
                                     @RequestBody @Valid EpisodeVideoRequest request) {
-        return episodeVideos.requestEpisode(currentUser.id(), bookId, episodeId, request.scenes());
+        return episodeVideos.requestEpisode(currentUser.id(), bookId, episodeId, request.scenes(), request.change());
     }
 
     /** Desiste do filme automático do episódio (os vídeos pedidos continuam). */

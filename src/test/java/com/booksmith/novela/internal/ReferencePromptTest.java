@@ -28,6 +28,15 @@ class ReferencePromptTest {
     }
 
     @Test
+    void theAdjustmentEditsTheCurrentVideoAndChangesOnlyWhatWasAsked() {
+        String prompt = ScenePrompts.editPrompt("  a capa dela fica vermelha ", List.of(new ScenePrompts.Cast("Lia", "a")));
+        assertThat(prompt).startsWith("Edit @Video1. Change only this: a capa dela fica vermelha ")
+                .contains("Keep everything else exactly as in @Video1")
+                .contains("Lia looks exactly like @Image1")
+                .endsWith("No text, no subtitles on screen.");
+    }
+
+    @Test
     void withoutASpeakerTheLineIsVoiceOverAndAChangeGoesLast() {
         String prompt = ScenePrompts.referencePrompt(scene("Nada era o mesmo.", null), "câmera parada", "anime",
                 List.of(), java.util.Map.of());

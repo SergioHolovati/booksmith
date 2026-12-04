@@ -49,6 +49,16 @@ public class EpisodeVideos {
      *                 recusa em vez de gastar diferente do combinado
      */
     public Script requestEpisode(UUID ownerId, UUID bookId, UUID episodeId, int expected) {
+        return requestEpisode(ownerId, bookId, episodeId, expected, null);
+    }
+
+    /**
+     * Idem; com {@code change}, refaz o episódio inteiro ajustando o vídeo pronto de cada cena (o vídeo atual vai como
+     * referência e muda só o que o autor pediu, como na imagem) e monta o filme de novo. Pede todas as cenas prontas.
+     */
+    public Script requestEpisode(UUID ownerId, UUID bookId, UUID episodeId, int expected, String change) {
+        boolean redo = change != null && !change.isBlank();
+        String what = redo ? sceneVideos.requireChange(change, true) : null;
         novelas.get(ownerId, bookId);
         UUID novelaId = reads.novelaId(bookId);
         reads.requireEpisode(novelaId, episodeId);
@@ -60,7 +70,11 @@ public class EpisodeVideos {
                             "O episódio inteiro vai de 1 a %d cenas.".formatted(NovelaModel.MAX_FILM_SCENES))
                     .withArgs(NovelaModel.MAX_FILM_SCENES);
         }
-        List<Scene> todo = missing(episode);
+        if (redo && !episode.scenes().stream().allMatch(s -> "ready".equals(s.videoState()))) {
+            throw ApiException.unprocessable("novela_episode_not_ready",
+                    "Para refazer o episódio com uma mudança, todas as cenas precisam ter o vídeo pronto.");
+        }
+        List<Scene> todo = redo ? episode.scenes() : missing(episode);
         long unapproved = todo.stream().filter(s -> !s.frameApproved()).count();
         if (unapproved > 0) {
             throw ApiException.unprocessable("novela_episode_frames_pending",
@@ -82,7 +96,7 @@ public class EpisodeVideos {
         int asked = 0;
         for (Scene scene : todo) {
             try {
-                sceneVideos.requestVideo(ownerId, bookId, scene.id(), null);
+                sceneVideos.requestVideo(ownerId, bookId, scene.id(), what, redo);
                 asked++;
             } catch (ApiException e) {
                 // As que já foram pedidas continuam (e o filme sai quando o autor refizer a que parou); se nenhuma
@@ -95,7 +109,8 @@ public class EpisodeVideos {
                 throw e;
             }
         }
-        log.info("Episódio {}: {} vídeos pedidos de uma vez ({} s cada)", episodeId, asked, video.seconds());
+        log.info("Episódio {}: {} vídeos pedidos de uma vez ({} s cada{})", episodeId, asked, video.seconds(),
+                redo ? ", ajustando os prontos" : "");
         assembleReady();
         return reads.script(ownerId, bookId);
     }

@@ -16,10 +16,18 @@ public interface VideoModel {
      *                   quadro é {@code @Image1}, a primeira referência {@code @Image2} e assim por diante
      * @param apiKey     a chave do fornecedor do próprio autor; null = a do Booksmith
      */
-    record Shot(String prompt, String frame, List<String> references, String apiKey) {
+    /**
+     * @param video ao ajustar: o vídeo atual da cena (data URL ou https), que o gerador edita só no que o prompt pede;
+     *              null = gerar do quadro
+     */
+    record Shot(String prompt, String frame, List<String> references, String apiKey, String video) {
 
         public Shot(String prompt, String frame, List<String> references) {
-            this(prompt, frame, references, null);
+            this(prompt, frame, references, null, null);
+        }
+
+        public Shot(String prompt, String frame, List<String> references, String apiKey) {
+            this(prompt, frame, references, apiKey, null);
         }
     }
 
@@ -29,6 +37,11 @@ public interface VideoModel {
      */
     default boolean usesReferences() {
         return false;
+    }
+
+    /** O modelo ajusta um vídeo pronto (o vídeo atual como referência e só o que mudar): o Seedance. */
+    default boolean canEdit() {
+        return usesReferences();
     }
 
     String provider();
