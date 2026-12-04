@@ -43,25 +43,27 @@ final class ManuscriptDtos {
             String cover,
             UUID universeId,
             BookGenre genre,
-            @Size(max = 3) String ageRating) {
+            @Size(max = 3) String ageRating,
+            List<String> literaryGenres) {
 
         BookService.BookData toData() {
             String coverDataUrl = cover != null && cover.startsWith("data:image") ? cover : null;
             BookLanguage bookLanguage = language == null || language.isBlank() ? null : BookLanguage.fromTag(language);
             return new BookService.BookData(title, synopsis, kind, fandom, status, bookLanguage, coverDataUrl, universeId,
-                    genre, ageRating);
+                    genre, ageRating, literaryGenres);
         }
     }
 
     record BookSummary(UUID id, String title, String synopsis, BookKind kind, String fandom, String language,
                        String coverUrl, BookStatus status, UUID universeId, long chapterCount, long wordCount,
-                       Instant updatedAt, BookGenre genre, String ageRating) {
+                       Instant updatedAt, BookGenre genre, String ageRating, List<String> literaryGenres) {
 
         static BookSummary from(Book book, BookStats stats) {
             return new BookSummary(book.getId(), book.getTitle(), book.getSynopsis(), book.getKind(),
                     book.getFandom(), book.getLanguage().tag(), book.getCoverUrl(), book.getStatus(), book.getUniverseId(),
                     stats.chapterCount(),
-                    stats.wordCount(), book.getUpdatedAt(), book.getGenre(), book.getAgeRating());
+                    stats.wordCount(), book.getUpdatedAt(), book.getGenre(), book.getAgeRating(),
+                    List.copyOf(book.getLiteraryGenres()));
         }
     }
 
@@ -70,7 +72,7 @@ final class ManuscriptDtos {
                               Instant updatedAt, List<ChapterSummary> chapters, Manuscripts.BookPages pages,
                               BookLayout layout, CoverDesign coverDesign, CoverPdf coverPdf,
                               com.booksmith.manuscript.api.Publishing publishing, BookGenre genre,
-                              boolean pictureBook, String ageRating) {
+                              boolean pictureBook, String ageRating, List<String> literaryGenres) {
 
         static BookDetailResponse from(BookService.BookDetail detail) {
             Book book = detail.book();
@@ -79,7 +81,8 @@ final class ManuscriptDtos {
                     book.getUniverseId(), book.getCreatedAt(),
                     book.getUpdatedAt(), detail.chapters().stream().map(ChapterSummary::from).toList(), book.pages(),
                     detail.layout(), detail.coverDesign(), detail.coverPdf(), detail.publishing(), book.getGenre(),
-                    book.getGenre() == BookGenre.CHILDREN || detail.layout().isFixedLayout(), book.getAgeRating());
+                    book.getGenre() == BookGenre.CHILDREN || detail.layout().isFixedLayout(), book.getAgeRating(),
+                    List.copyOf(book.getLiteraryGenres()));
         }
     }
 

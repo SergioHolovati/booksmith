@@ -90,7 +90,8 @@ class SecurityConfig {
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         // Estante: ler é público (sem conta); com o token, a resposta traz o que é da pessoa
                         .requestMatchers(HttpMethod.GET, "/api/v1/shelf/works/**", "/api/v1/shelf/authors/**",
-                                "/api/v1/shelf/share", "/api/v1/shelf/sitemap.xml", "/api/v1/shelf/status").permitAll()
+                                "/api/v1/shelf/share", "/api/v1/shelf/sitemap.xml", "/api/v1/shelf/status",
+                                "/api/v1/shelf/fandoms").permitAll()
                         // Arquivos do bucket: quem pode ver é decidido lá, pelo cookie de mídia (a <img> não manda token)
                         .requestMatchers(HttpMethod.GET, "/api/v1/media/**").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()

@@ -58,9 +58,17 @@ class ShelfController {
                                        @RequestParam(required = false) String status,
                                        @RequestParam(defaultValue = "0") int page,
                                        @RequestParam(required = false) List<String> excludeTags,
-                                       @RequestParam(defaultValue = "recent") String sort) {
+                                       @RequestParam(defaultValue = "recent") String sort,
+                                       @RequestParam(required = false) String fandom,
+                                       @RequestParam(required = false) String literaryGenre) {
         return reading.browse(new ShelfReading.Filter(q, genre, fanfic, tag, maxRating, status, page, excludeTags,
-                sort), reader());
+                sort, fandom, literaryGenre), reader());
+    }
+
+    /** Os fandoms com obras na vitrine, os mais escritos primeiro (até 40). */
+    @GetMapping("/fandoms")
+    List<ShelfReading.Fandom> fandoms() {
+        return reading.fandoms(reader());
     }
 
     @GetMapping("/works/{slug}")

@@ -60,6 +60,12 @@ public class Book {
 
     private String fandom;
 
+    /** Gêneros literários (V67): até 3 da lista de {@link com.booksmith.manuscript.api.LiteraryGenres}. */
+    @Builder.Default
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.ARRAY)
+    @Column(nullable = false)
+    private java.util.List<String> literaryGenres = new java.util.ArrayList<>();
+
     /** Idioma em que o livro é escrito (corretor ortográfico, hifenização, leitores de tela). */
     @Column(nullable = false)
     private BookLanguage language;

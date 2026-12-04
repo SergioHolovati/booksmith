@@ -323,6 +323,7 @@ public class BookService {
     }
 
     private static void validate(BookData data) {
+        com.booksmith.manuscript.api.LiteraryGenres.clean(data.literaryGenres());
         if (data.kind() == BookKind.FANFIC && (data.fandom() == null || data.fandom().isBlank())) {
             throw ApiException.unprocessable("fandom_required", "Informe o fandom (obra original) da fanfic.");
         }
@@ -337,15 +338,25 @@ public class BookService {
         if (data.genre() != null) {
             book.setGenre(data.genre());
         }
+        if (data.literaryGenres() != null) {
+            book.setLiteraryGenres(new java.util.ArrayList<>(com.booksmith.manuscript.api.LiteraryGenres.clean(data.literaryGenres())));
+        }
     }
 
     /** {@code language} nulo: pt-BR na criação, sem alteração na edição. */
     /** {@code universeId}: só na criação; nulo cria um universo novo para o livro. */
     /** {@code genre} nulo: ficção na criação, sem alteração na edição. */
     /** {@code ageRating}: obrigatória na criação; nula na edição, sem alteração. */
+    /** {@code literaryGenres}: até 3 da lista; nulo na edição, sem alteração. */
     public record BookData(String title, String synopsis, BookKind kind, String fandom, BookStatus status,
                            BookLanguage language,
-                           String coverDataUrl, UUID universeId, BookGenre genre, String ageRating) {
+                           String coverDataUrl, UUID universeId, BookGenre genre, String ageRating,
+                           List<String> literaryGenres) {
+
+        public BookData(String title, String synopsis, BookKind kind, String fandom, BookStatus status,
+                        BookLanguage language, String coverDataUrl, UUID universeId, BookGenre genre, String ageRating) {
+            this(title, synopsis, kind, fandom, status, language, coverDataUrl, universeId, genre, ageRating, null);
+        }
     }
 
     /**

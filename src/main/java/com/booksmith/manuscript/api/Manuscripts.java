@@ -98,7 +98,14 @@ public interface Manuscripts {
     /** {@code genre}: o gênero do livro (FICTION, CHILDREN…); no CHILDREN, os capítulos são as páginas ilustradas. */
     record BookContent(UUID bookId, String title, String synopsis, String language, boolean fanfic, String fandom,
                        String coverUrl, UUID universeId, List<ChapterContent> chapters, BookPages pages,
-                       BookLayout layout, String genre) {
+                       BookLayout layout, String genre, List<String> literaryGenres) {
+
+        public BookContent(UUID bookId, String title, String synopsis, String language, boolean fanfic, String fandom,
+                           String coverUrl, UUID universeId, List<ChapterContent> chapters, BookPages pages,
+                           BookLayout layout, String genre) {
+            this(bookId, title, synopsis, language, fanfic, fandom, coverUrl, universeId, chapters, pages, layout,
+                    genre, List.of());
+        }
 
         public BookContent(UUID bookId, String title, String synopsis, String language, boolean fanfic, String fandom,
                            String coverUrl, UUID universeId, List<ChapterContent> chapters, BookPages pages,

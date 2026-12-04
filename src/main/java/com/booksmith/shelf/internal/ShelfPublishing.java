@@ -124,10 +124,10 @@ public class ShelfPublishing {
         if (existing.isEmpty()) {
             jdbc.sql("""
                             insert into shelf.works (id, book_id, owner_id, slug, title, synopsis, cover_url, genre, fanfic,
-                                                     fandom, language, rating, warnings, tags, ai_use, status, visibility,
-                                                     published_at, updated_at)
+                                                     fandom, literary_genres, language, rating, warnings, tags, ai_use,
+                                                     status, visibility, published_at, updated_at)
                             values (:id, :book, :owner, :slug, :title, :synopsis, :cover, :genre, :fanfic, :fandom,
-                                    :language, :rating, :warnings, :tags, :aiUse, :status, :visibility, :now, :now)
+                                    :literaryGenres, :language, :rating, :warnings, :tags, :aiUse, :status, :visibility, :now, :now)
                             """)
                     .param("id", workId).param("book", bookId).param("owner", ownerId).param("slug", newSlug(book.title()))
                     .params(bookFields(book))
@@ -138,7 +138,8 @@ public class ShelfPublishing {
         } else {
             jdbc.sql("""
                             update shelf.works set title = :title, synopsis = :synopsis, cover_url = :cover, genre = :genre,
-                                   fanfic = :fanfic, fandom = :fandom, language = :language, rating = :rating,
+                                   fanfic = :fanfic, fandom = :fandom, literary_genres = :literaryGenres,
+                                   language = :language, rating = :rating,
                                    warnings = :warnings, tags = :tags, ai_use = :aiUse, status = :status,
                                    visibility = :visibility, updated_at = :now
                              where id = :id
@@ -336,6 +337,8 @@ public class ShelfPublishing {
         fields.put("genre", book.genre());
         fields.put("fanfic", book.fanfic());
         fields.put("fandom", book.fandom());
+        fields.put("literaryGenres", (book.literaryGenres() == null ? List.<String>of() : book.literaryGenres())
+                .toArray(String[]::new));
         fields.put("language", book.language() == null ? "pt-BR" : book.language());
         return fields;
     }

@@ -29,7 +29,8 @@ public class ShelfReading {
     static final int PAGE_SIZE = 24;
 
     private static final String CARD_COLUMNS = """
-            w.id, w.slug, w.title, w.synopsis, w.cover_url, w.genre, w.fanfic, w.fandom, w.rating, w.warnings, w.tags,
+            w.id, w.slug, w.title, w.synopsis, w.cover_url, w.genre, w.fanfic, w.fandom, w.literary_genres, w.rating,
+            w.warnings, w.tags,
             w.ai_use, w.status, w.owner_id, w.updated_at,
             (select count(*) from shelf.chapters c where c.work_id = w.id) as chapters,
             (select coalesce(sum(c.word_count), 0) from shelf.chapters c where c.work_id = w.id) as words,
@@ -48,7 +49,15 @@ public class ShelfReading {
     public record WorkCard(UUID id, String slug, String title, String synopsis, String coverUrl, String genre,
                            boolean fanfic, String fandom, String rating, List<String> warnings, List<String> tags,
                            String aiUse, String status, UUID authorId, String authorName, long chapters, long words,
-                           long likes, Instant updatedAt) {
+                           long likes, Instant updatedAt, List<String> literaryGenres) {
+
+        public WorkCard(UUID id, String slug, String title, String synopsis, String coverUrl, String genre,
+                        boolean fanfic, String fandom, String rating, List<String> warnings, List<String> tags,
+                        String aiUse, String status, UUID authorId, String authorName, long chapters, long words,
+                        long likes, Instant updatedAt) {
+            this(id, slug, title, synopsis, coverUrl, genre, fanfic, fandom, rating, warnings, tags, aiUse, status,
+                    authorId, authorName, chapters, words, likes, updatedAt, List.of());
+        }
     }
 
     /**
@@ -57,7 +66,12 @@ public class ShelfReading {
      * (mais curtidas nos últimos 7 dias).
      */
     public record Filter(String query, String genre, Boolean fanfic, String tag, String maxRating, String status,
-                         int page, List<String> excludeTags, String sort) {
+                         int page, List<String> excludeTags, String sort, String fandom, String literaryGenre) {
+
+        public Filter(String query, String genre, Boolean fanfic, String tag, String maxRating, String status,
+                      int page, List<String> excludeTags, String sort) {
+            this(query, genre, fanfic, tag, maxRating, status, page, excludeTags, sort, null, null);
+        }
 
         public Filter(String query, String genre, Boolean fanfic, String tag, String maxRating, String status, int page) {
             this(query, genre, fanfic, tag, maxRating, status, page, List.of(), "recent");
@@ -89,6 +103,30 @@ public class ShelfReading {
         return browse(filter, null);
     }
 
+    /** Um fandom da vitrine e quantas obras dele o leitor pode ver. */
+    public record Fandom(String name, long works) {
+    }
+
+    /**
+     * Os fandoms com obras na vitrine (até a faixa do leitor), os mais escritos primeiro: sugestões no formulário do
+     * livro e a lista para explorar. O mesmo fandom com letras diferentes conta junto (vale o nome mais usado).
+     */
+    @Transactional(readOnly = true)
+    public List<Fandom> fandoms(UUID readerId) {
+        return jdbc.sql("""
+                        select mode() within group (order by btrim(w.fandom)) as name, count(*) as works
+                          from shelf.works w
+                         where w.visibility = 'public' and w.removed_at is null and w.fanfic
+                           and w.fandom is not null and btrim(w.fandom) <> '' and w.rating = any(:ratings)
+                         group by lower(btrim(w.fandom))
+                         order by works desc, name
+                         limit 40
+                        """)
+                .param("ratings", ShelfRules.ratingsUpTo(maxRating(readerId)).toArray(String[]::new))
+                .query((rs, n) -> new Fandom(rs.getString("name"), rs.getLong("works")))
+                .list();
+    }
+
     /** A vitrine que {@code readerId} (null = sem conta) pode ver: nunca acima da faixa da idade. */
     @Transactional(readOnly = true)
     public List<WorkCard> browse(Filter filter, UUID readerId) {
@@ -105,6 +143,14 @@ public class ShelfReading {
         if (filter.fanfic() != null) {
             where.append(" and w.fanfic = :fanfic");
             params.put("fanfic", filter.fanfic());
+        }
+        if (filter.fandom() != null && !filter.fandom().isBlank()) {
+            where.append(" and lower(btrim(w.fandom)) = lower(:fandom)");
+            params.put("fandom", filter.fandom().strip());
+        }
+        if (filter.literaryGenre() != null && !filter.literaryGenre().isBlank()) {
+            where.append(" and w.literary_genres @> array[:literaryGenre]::text[]");
+            params.put("literaryGenre", filter.literaryGenre().strip().toLowerCase(java.util.Locale.ROOT));
         }
         if (filter.tag() != null && !filter.tag().isBlank()) {
             where.append(" and w.tags @> array[:tag]::text[]");
@@ -305,7 +351,7 @@ public class ShelfReading {
                             rs.getBoolean("fanfic"), rs.getString("fandom"), rs.getString("rating"),
                             strings(rs, "warnings"), strings(rs, "tags"), rs.getString("ai_use"), rs.getString("status"),
                             owner, author, rs.getLong("chapters"), rs.getLong("words"), rs.getLong("likes"),
-                            instant(rs, "updated_at"));
+                            instant(rs, "updated_at"), strings(rs, "literary_genres"));
                 })
                 .list();
     }
