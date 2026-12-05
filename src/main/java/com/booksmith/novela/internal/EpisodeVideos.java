@@ -5,7 +5,6 @@ import com.booksmith.novela.internal.NovelaModel.Episode;
 import com.booksmith.novela.internal.NovelaModel.Scene;
 import com.booksmith.novela.internal.NovelaModel.Script;
 import com.booksmith.novela.internal.video.VideoModel;
-import com.booksmith.novela.internal.video.VideoProviders;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -33,7 +32,7 @@ public class EpisodeVideos {
     private final NovelaReads reads;
     private final SceneVideos sceneVideos;
     private final NovelaFilms films;
-    private final VideoProviders providers;
+    private final VideoModel video;
     private final Clock clock;
 
     /** As cenas do episódio que ainda precisam de vídeo (nem prontas, nem sendo feitas). */
@@ -60,11 +59,11 @@ public class EpisodeVideos {
         return requestEpisode(ownerId, bookId, episodeId, expected, change, null);
     }
 
-    /** Idem, no gerador escolhido ({@code fal} ou {@code higgsfield}; ver {@link SceneVideos#requestVideo}). */
+
+    /** Idem, na qualidade escolhida ({@code final} ou {@code draft}, o rascunho em 480p). */
     public Script requestEpisode(UUID ownerId, UUID bookId, UUID episodeId, int expected, String change,
-                                 String provider) {
-        String name = providers.require(provider);
-        VideoModel video = providers.get(name);
+                                 String quality) {
+        String resolution = SceneVideos.resolutionOf(quality);
         boolean redo = change != null && !change.isBlank();
         String what = redo ? sceneVideos.requireChange(change, true) : null;
         novelas.get(ownerId, bookId);
@@ -93,25 +92,35 @@ public class EpisodeVideos {
                     "O episódio mudou desde a confirmação. Confira o custo de novo.", Map.of("scenes", todo.size()));
         }
         if (!todo.isEmpty()) {
-            String apiKey = sceneVideos.keyFor(ownerId, name);
+            String apiKey = sceneVideos.keyFor(ownerId);
             if (video.outOfCredit(apiKey)) {
                 throw apiKey == null ? VideoModel.noCredit() : VideoModel.noOwnCredit();
+            }
+            // Créditos pré-pagos: o episódio inteiro precisa caber antes de pedir a primeira cena
+            if (apiKey == null) {
+                long total = 0;
+                for (Scene scene : todo) {
+                    int seconds = redo ? video.seconds()
+                            : video.lengthOf(scene.seconds() == null ? 0 : scene.seconds());
+                    total += sceneVideos.walletPrice(ownerId, resolution, seconds, redo);
+                }
+                sceneVideos.requireBalance(ownerId, total);
             }
         }
         // Marca antes de pedir: se a última cena ficar pronta muito rápido, o filme ainda sai
         jdbc.sql("update novela.episodes set film_wanted_at = :now, updated_at = :now where id = :id")
                 .param("now", now()).param("id", episodeId).update();
         int asked = 0;
-        // Continuidade (só no Higgsfield): a cena no mesmo cenário da anterior espera o vídeo dela ficar pronto
-        boolean chain = !redo && VideoProviders.HIGGSFIELD.equals(name) && video.canContinue();
+        // Continuidade (só nos geradores que aceitam): a cena no mesmo cenário da anterior espera o vídeo dela
+        boolean chain = !redo && video.canContinue();
         for (Scene scene : todo) {
             try {
                 SceneVideos.Previous previous = chain ? sceneVideos.previousOf(scene.id()).orElse(null) : null;
                 if (previous != null && "queued".equals(previous.videoState())
                         && sceneVideos.continues(bookId, scene, previous)) {
-                    sceneVideos.queueAfter(scene.id(), previous.id(), name);
+                    sceneVideos.queueAfter(scene.id(), previous.id(), resolution);
                 } else {
-                    sceneVideos.requestVideo(ownerId, bookId, scene.id(), what, redo, name);
+                    sceneVideos.requestVideo(ownerId, bookId, scene.id(), what, redo, quality);
                 }
                 asked++;
             } catch (ApiException e) {
@@ -125,7 +134,7 @@ public class EpisodeVideos {
                 throw e;
             }
         }
-        log.info("Episódio {}: {} vídeos pedidos de uma vez ({}, {} s cada{})", episodeId, asked, name, video.seconds(),
+        log.info("Episódio {}: {} vídeos pedidos de uma vez ({}, {} s cada{})", episodeId, asked, SceneVideos.PROVIDER, video.seconds(),
                 redo ? ", ajustando os prontos" : "");
         assembleReady();
         return reads.script(ownerId, bookId);

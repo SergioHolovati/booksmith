@@ -8,7 +8,6 @@ import com.booksmith.novela.internal.NovelaModel.Moment;
 import com.booksmith.novela.internal.NovelaModel.Scene;
 import com.booksmith.novela.internal.NovelaModel.Script;
 import com.booksmith.novela.internal.video.VideoModel;
-import com.booksmith.novela.internal.video.VideoProviders;
 import com.booksmith.universe.api.Universes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -50,11 +49,17 @@ public class NovelaReads {
     private final Universes universes;
     private final Manuscripts manuscripts;
     private final VideoModel video;
-    private final VideoProviders providers;
     private final VideoKeys keys;
     private final Clock clock;
     @org.springframework.beans.factory.annotation.Value("${booksmith.novela.video.usd-per-second:0.48}")
     private double usdPerSecond;
+    /** O saldo pré-pago (null nos testes de unidade = desligado). */
+    private com.booksmith.billing.api.Wallet wallet;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setWallet(com.booksmith.billing.api.Wallet wallet) {
+        this.wallet = wallet;
+    }
 
     /** O roteiro como a tela mostra: episódios com as cenas, filmes, momentos e o estado do gerador de vídeo. */
     @Transactional(readOnly = true)
@@ -66,16 +71,19 @@ public class NovelaReads {
         if (!"off".equals(video.provider())) {
             try {
                 String key = keys.keyFor(ownerId).orElse(null);
-                credit = key == null ? "house" : "own";
+                credit = key != null ? "own" : keys.paysWithWallet(ownerId) ? "wallet" : "house";
                 paused = video.outOfCredit(key);
             } catch (ApiException e) {
                 credit = "missing";
             }
         }
+        boolean paysWallet = "wallet".equals(credit) && wallet != null;
         return new Script(novelaId == null ? List.of() : episodes(novelaId, universeOf(ownerId, bookId)),
                 novelaId == null ? List.of() : films(novelaId), novelaId == null ? List.of() : moments(novelaId),
                 !"off".equals(video.provider()), video.seconds(), paused, credit, usdPerSecond,
-                providers.hasHiggsfield() && keys.house(ownerId), providers.usdPerSecond(VideoProviders.HIGGSFIELD));
+                paysWallet ? wallet.balance(ownerId) : 0,
+                paysWallet ? wallet.videoCreditsPerSecond(null) : 0,
+                paysWallet ? wallet.videoCreditsPerSecond(SceneVideos.DRAFT_RESOLUTION) : 0);
     }
 
     UUID novelaId(UUID bookId) {

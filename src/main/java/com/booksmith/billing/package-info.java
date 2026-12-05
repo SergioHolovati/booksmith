@@ -3,7 +3,7 @@
  * um e a concessão pelo backoffice (fundadores pagos por link, cortesias). A cobrança automática (Asaas) entra
  * depois. Os outros módulos só leem {@code billing :: api} ({@link com.booksmith.billing.api.Entitlements}).
  */
-@ApplicationModule(displayName = "Planos", allowedDependencies = {"common", "identity :: api"})
+@ApplicationModule(displayName = "Planos", allowedDependencies = {"common", "identity :: api", "notification :: api"})
 package com.booksmith.billing;
 
 import org.springframework.modulith.ApplicationModule;

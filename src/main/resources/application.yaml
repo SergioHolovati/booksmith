@@ -123,6 +123,25 @@ booksmith:
       autor-fundador: ${OFFER_AUTOR_FUNDADOR:}
       escritor-mensal: ${OFFER_ESCRITOR_MENSAL:}
       autor-mensal: ${OFFER_AUTOR_MENSAL:}
+  # Saldo pré-pago (05/12/2026): o vídeo da novela sai do saldo de quem não é da casa nem tem a própria chave da
+  # fal.ai. Recarga por Pix no Asaas (ASAAS_BASE_URL https://api.asaas.com/v3 ou https://api-sandbox.asaas.com/v3;
+  # o webhook do painel do Asaas aponta para /api/v1/webhooks/asaas com o token ASAAS_WEBHOOK_TOKEN).
+  wallet:
+    enabled: ${WALLET_ENABLED:false}
+    provider: ${WALLET_PROVIDER:asaas}
+    min-age: 18
+    # Créditos por segundo de vídeo (1 crédito = R$ 0,10 no pacote base; custo no fal.ai ~R$ 3,20/s em 720p e
+    # ~R$ 1,47/s no rascunho em 480p)
+    video-credits-per-second: ${WALLET_VIDEO_CREDITS:60}
+    draft-credits-per-second: ${WALLET_DRAFT_CREDITS:30}
+    # Pacotes: o preço (centavos), quantos créditos cada real compra e o bônus de cada pacote (%)
+    packs: ${WALLET_PACKS:3000,6000,15000}
+    credits-per-real: ${WALLET_CREDITS_PER_REAL:10}
+    bonus-percent: ${WALLET_BONUS_PERCENT:0,5,10}
+    asaas:
+      base-url: ${ASAAS_BASE_URL:https://api.asaas.com/v3}
+      api-key: ${ASAAS_API_KEY:}
+      webhook-token: ${ASAAS_WEBHOOK_TOKEN:}
   # Equipe (backoffice): contas separadas das dos clientes. Só e-mails destes domínios entram (convite e login);
   # com a equipe vazia, STAFF_BOOTSTRAP_EMAIL recebe o convite de administrador ao subir.
   staff:
@@ -218,14 +237,6 @@ booksmith:
       house-users: ${NOVELA_VIDEO_HOUSE_USERS:${UNLIMITED_USERS:}}
       # Quanto o modelo cobra por segundo de vídeo (US$), para a aba Custos do backoffice (Seedance 2.5 em 720p)
       usd-per-second: ${NOVELA_VIDEO_USD_PER_SECOND:0.48}
-      # Segundo gerador (botão "Higgsfield"): Seedance 2.5 pela API do Higgsfield, paga por segundo. Sem as duas chaves
-      # (console.higgsfield.ai) fica desligado e o botão não aparece.
-      higgsfield:
-        provider: ${HIGGSFIELD_PROVIDER:higgsfield}
-        key-id: ${HIGGSFIELD_KEY_ID:}
-        key-secret: ${HIGGSFIELD_KEY_SECRET:}
-        resolution: ${HIGGSFIELD_RESOLUTION:720p}
-        usd-per-second: ${HIGGSFIELD_USD_PER_SECOND:0.27}
   mail:
     enabled: ${MAIL_ENABLED:true}
     resend-api-key: ${RESEND_API_KEY:}
@@ -297,11 +308,15 @@ booksmith:
   # Em desenvolvimento e nos testes, imagem de teste sem custo (para usar o FLUX de verdade: ILLUSTRATIONS_PROVIDER=flux)
   illustrations:
     provider: ${ILLUSTRATIONS_PROVIDER:fake}
+  # Saldo ligado com o Pix de teste: o webhook com este token confirma a recarga (os testes do Robot usam)
+  wallet:
+    enabled: ${WALLET_ENABLED:true}
+    provider: ${WALLET_PROVIDER:fake}
+    asaas:
+      webhook-token: ${ASAAS_WEBHOOK_TOKEN:local-webhook-token}
   novela:
     video:
       provider: ${NOVELA_VIDEO_PROVIDER:fake}
-      higgsfield:
-        provider: ${HIGGSFIELD_PROVIDER:fake}
   media:
     bucket: ${MEDIA_BUCKET:booksmith}
     region: ${AWS_REGION:us-east-1}

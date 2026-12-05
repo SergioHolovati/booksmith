@@ -18,18 +18,4 @@ class VideoConfig {
             default -> new OffVideoModel();
         };
     }
-
-    @Bean
-    VideoProviders videoProviders(VideoModel videoModel, VideoProperties properties, HiggsfieldProperties higgsfield,
-                                  @org.springframework.beans.factory.annotation.Value("${booksmith.novela.video.usd-per-second:0.48}")
-                                  double usdPerSecond) {
-        String provider = higgsfield.effectiveProvider();
-        log.info("Vídeo da novela, segundo gerador: {}", provider);
-        VideoModel second = switch (provider) {
-            case "higgsfield" -> new HiggsfieldVideoClient(higgsfield, properties.seconds());
-            case "fake" -> new FakeVideoModel();
-            default -> null;
-        };
-        return new VideoProviders(videoModel, second, usdPerSecond, higgsfield.usdPerSecond());
-    }
 }

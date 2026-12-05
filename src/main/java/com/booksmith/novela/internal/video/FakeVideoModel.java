@@ -39,11 +39,6 @@ class FakeVideoModel implements VideoModel {
     }
 
     @Override
-    public boolean canContinue() {
-        return true;
-    }
-
-    @Override
     public boolean canEdit() {
         return true;
     }

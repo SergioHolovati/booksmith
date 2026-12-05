@@ -25,10 +25,16 @@ public interface VideoModel {
      *                 continuar dele; só nos geradores que aceitam ({@link #canContinue()}); null = sem
      */
     /**
-     * @param seconds a duração pedida para esta cena; 0 = a do gerador ({@link #seconds()})
+     * @param seconds    a duração pedida para esta cena; 0 = a do gerador ({@link #seconds()})
+     * @param resolution {@code 480p} no rascunho; null = a do gerador (configurada)
      */
     record Shot(String prompt, String frame, List<String> references, String apiKey, String video, String previous,
-                int seconds) {
+                int seconds, String resolution) {
+
+        public Shot(String prompt, String frame, List<String> references, String apiKey, String video, String previous,
+                    int seconds) {
+            this(prompt, frame, references, apiKey, video, previous, seconds, null);
+        }
 
         public Shot(String prompt, String frame, List<String> references, String apiKey, String video,
                     String previous) {
@@ -56,7 +62,7 @@ public interface VideoModel {
         return false;
     }
 
-    /** O gerador aceita o vídeo da cena anterior como referência de continuidade (por enquanto, o Higgsfield). */
+    /** O gerador aceita o vídeo da cena anterior como referência de continuidade (nenhum dos atuais). */
     default boolean canContinue() {
         return false;
     }

@@ -32,6 +32,17 @@ public interface UserDirectory {
         return Optional.empty();
     }
 
+    /**
+     * Quem paga, para a cobrança (Pix do Asaas exige nome e CPF do pagador): o nome do cadastro (o conferido na
+     * Receita, quando houver) e o CPF só com dígitos. Vazio sem CPF. Nunca vai para log nem para a tela.
+     */
+    default Optional<Payer> payer(UUID userId) {
+        return Optional.empty();
+    }
+
+    record Payer(String name, String cpf, String email) {
+    }
+
     /** A conta de um e-mail (o backoffice concede planos pelo e-mail do cliente). */
     Optional<UUID> idByEmail(String email);
 }

@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * O pedido ao gerador de vídeo, em inglês, no formato do guia de prompts do Seedance 2.5 (Higgsfield): blocos com
+ * O pedido ao gerador de vídeo, em inglês, no formato do guia de prompts do Seedance 2.5: blocos com
  * rótulo, na ordem estilo, cena, primeiro quadro, personagens, lugar e objetos, continuidade, câmera, luz e áudio.
  * Cada bloco trava o que não pode mudar (rosto, roupa, lugar) e diz o que a câmera faz, com lente e movimento
  * definidos: é o que dá o ar de cinema e segura a continuidade entre as cenas.
@@ -146,7 +146,7 @@ final class ScenePrompts {
     /**
      * O pedido com referências (Seedance): o quadro aprovado é o primeiro quadro ({@code @Image1}), a folha de cada
      * personagem trava o rosto ({@code @Image2}…), depois as folhas do lugar e dos objetos. Com {@code continuing}, o
-     * vídeo da cena anterior vai como {@code @Video1} e a cena continua dele (só no Higgsfield).
+     * vídeo da cena anterior vai como {@code @Video1} e a cena continua dele (só nos geradores que aceitam).
      *
      * @param names   o nome de cada personagem do elenco (para dizer quem fala cada fala)
      * @param seconds a duração do vídeo (para marcar o tempo das falas)
