@@ -36,6 +36,16 @@ public interface CharacterSheets {
     Sheet generate(UUID ownerId, UUID universeId, UUID characterId, String style, UUID currentImageId, String change,
                    UUID exampleImageId);
 
+    /**
+     * Confere o que mudar na folha antes de pôr na fila (as mesmas regras de quando gera).
+     *
+     * @param minor criança, adolescente ou sem idade na ficha: a sensualidade também é barrada
+     * @throws com.booksmith.common.error.ApiException 422 {@code illustration_change_invalid} ou
+     *                                                 {@code illustration_change_blocked}
+     */
+    default void requireAllowedChange(String change, boolean minor) {
+    }
+
     /** Quantas opções de rosto saem de uma vez. */
     int FACES = 4;
 

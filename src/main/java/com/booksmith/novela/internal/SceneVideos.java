@@ -56,6 +56,22 @@ public class SceneVideos {
      * @param reference {@code sheets} ou {@code portraits}; null = a escolha guardada da cena
      * @param change    o que mudar no quadro atual (ajusta em vez de gerar do zero); vazio = do zero
      */
+    /** Confere o pedido do quadro antes de pôr na fila (os mesmos erros de quando gera, na hora). */
+    public void checkFrame(UUID ownerId, UUID bookId, UUID sceneId, String reference, String change) {
+        novelas.get(ownerId, bookId);
+        Scene scene = reads.scene(ownerId, bookId, sceneId);
+        if (reference != null && !Storyboards.REFERENCES.contains(reference)) {
+            throw ApiException.unprocessable("novela_frame_reference_invalid", "Escolha folha ou retrato.");
+        }
+        String what = change == null ? "" : change.strip();
+        if (!what.isEmpty() && scene.frameImageId() == null) {
+            throw ApiException.unprocessable("novela_frame_missing", "Gere o quadro antes de pedir uma mudança nele.").withMessageKey("novela_frame_missing.1");
+        }
+        if (what.length() > 300) {
+            throw ApiException.unprocessable("novela_frame_change_invalid", "Diga o que mudar em até 300 caracteres.");
+        }
+    }
+
     public Scene frame(UUID ownerId, UUID bookId, UUID sceneId, String reference, String change) {
         NovelaService.Novela novela = novelas.get(ownerId, bookId);
         Scene scene = reads.scene(ownerId, bookId, sceneId);

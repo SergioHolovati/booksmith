@@ -48,6 +48,11 @@ class CharacterSheetService implements CharacterSheets {
     }
 
     @Override
+    public void requireAllowedChange(String change, boolean minor) {
+        IllustrationService.checkChange(change, minor);
+    }
+
+    @Override
     public List<Sheet> faces(UUID ownerId, UUID universeId, UUID characterId, String style) {
         if (style == null || !STYLES.contains(style)) {
             throw ApiException.unprocessable("novela_invalid_style", "Escolha o estilo da novela.");

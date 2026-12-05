@@ -176,6 +176,25 @@ public class NovelaService {
     }
 
     /**
+     * Confere o pedido da folha ou dos rostos antes de pôr na fila: estilo, personagem, ficha completa e o que mudar.
+     * Os mesmos erros de quando gera, na hora.
+     */
+    public void checkCast(UUID ownerId, UUID bookId, UUID characterId, String change) {
+        Manuscripts.BookBrief book = book(ownerId, bookId);
+        novelaId(bookId).orElseThrow(() -> ApiException.unprocessable("novela_style_required",
+                "Escolha primeiro o estilo da novela."));
+        Universes.KnownEntity character = character(book, characterId);
+        List<String> missing = missing(character);
+        if (!missing.isEmpty()) {
+            throw ApiException.unprocessable("novela_sheet_incomplete",
+                    "Complete a ficha de %s antes: %s.".formatted(character.name(), String.join(", ", missing))).withArgs(character.name(), String.join(", ", missing));
+        }
+        if (change != null && !change.isBlank()) {
+            sheets.requireAllowedChange(change, !SceneVideos.adult(character));
+        }
+    }
+
+    /**
      * Gera as opções de rosto do personagem (cada uma conta como 1 ilustração) e guarda a leva no lugar da anterior.
      * A ficha precisa estar completa, como na folha: é dela que saem a idade, a pele, o cabelo e os olhos. Sem
      * transação, pelo mesmo motivo da folha.
