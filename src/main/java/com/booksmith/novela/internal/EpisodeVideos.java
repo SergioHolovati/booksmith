@@ -63,6 +63,13 @@ public class EpisodeVideos {
     /** Idem, no gerador escolhido ({@code fal} ou {@code higgsfield}; ver {@link SceneVideos#requestVideo}). */
     public Script requestEpisode(UUID ownerId, UUID bookId, UUID episodeId, int expected, String change,
                                  String provider) {
+        return requestEpisode(ownerId, bookId, episodeId, expected, change, provider, null);
+    }
+
+    /** Idem, na qualidade escolhida ({@code final} ou {@code draft}, o rascunho em 480p). */
+    public Script requestEpisode(UUID ownerId, UUID bookId, UUID episodeId, int expected, String change,
+                                 String provider, String quality) {
+        String resolution = SceneVideos.resolutionOf(quality);
         String name = providers.require(provider);
         VideoModel video = providers.get(name);
         boolean redo = change != null && !change.isBlank();
@@ -103,7 +110,7 @@ public class EpisodeVideos {
                 for (Scene scene : todo) {
                     int seconds = redo ? video.seconds()
                             : video.lengthOf(scene.seconds() == null ? 0 : scene.seconds());
-                    total += sceneVideos.walletPrice(ownerId, name, seconds, redo);
+                    total += sceneVideos.walletPrice(ownerId, name, resolution, seconds, redo);
                 }
                 sceneVideos.requireBalance(ownerId, total);
             }
@@ -119,9 +126,9 @@ public class EpisodeVideos {
                 SceneVideos.Previous previous = chain ? sceneVideos.previousOf(scene.id()).orElse(null) : null;
                 if (previous != null && "queued".equals(previous.videoState())
                         && sceneVideos.continues(bookId, scene, previous)) {
-                    sceneVideos.queueAfter(scene.id(), previous.id(), name);
+                    sceneVideos.queueAfter(scene.id(), previous.id(), name, resolution);
                 } else {
-                    sceneVideos.requestVideo(ownerId, bookId, scene.id(), what, redo, name);
+                    sceneVideos.requestVideo(ownerId, bookId, scene.id(), what, redo, name, quality);
                 }
                 asked++;
             } catch (ApiException e) {

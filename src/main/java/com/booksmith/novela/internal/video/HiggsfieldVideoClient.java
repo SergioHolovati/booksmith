@@ -152,7 +152,7 @@ class HiggsfieldVideoClient implements VideoModel {
             body.put("duration", lengthOf(shot.seconds()));
             body.put("aspect_ratio", "9:16");
         }
-        body.put("resolution", properties.resolution());
+        body.put("resolution", shot.resolution() != null ? shot.resolution() : properties.resolution());
         body.put("generate_audio", true);
         return body;
     }

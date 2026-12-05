@@ -53,3 +53,5 @@ create table billing.payment_customers (
 
 -- A reserva do vídeo da cena, para cobrar quando ficar pronto ou devolver.
 alter table novela.scenes add column video_hold_id uuid;
+-- Rascunho em 480p (mais barato) ou null = a resolução configurada do gerador
+alter table novela.scenes add column video_resolution text;

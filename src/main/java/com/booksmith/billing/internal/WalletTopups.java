@@ -30,6 +30,12 @@ public class WalletTopups {
     private final UserDirectory users;
     private final PixGateway pix;
     private final Clock clock;
+    private com.booksmith.notification.api.EmailSender email;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEmail(com.booksmith.notification.api.EmailSender email) {
+        this.email = email;
+    }
 
     WalletTopups(JdbcClient jdbc, WalletService wallet, WalletProperties properties, UserDirectory users, Clock clock) {
         this.jdbc = jdbc;
@@ -113,13 +119,17 @@ public class WalletTopups {
                 token.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
+    /** Quem recebeu a recarga e quanto entrou (com o bônus), para o aviso por e-mail. */
+    public record Credited(UUID userId, long cents) {
+    }
+
     /**
      * O Asaas avisou que a cobrança foi paga: o valor e o bônus entram no saldo. Repetir o aviso não credita de novo.
      *
-     * @return se creditou agora
+     * @return o que entrou agora (vazio se já tinha entrado ou a cobrança não é nossa)
      */
     @Transactional
-    public boolean paid(String paymentId, double value) {
+    public java.util.Optional<Credited> paid(String paymentId, double value) {
         record Pending(UUID id, UUID userId, long amount, long bonus) {
         }
         Pending topup = jdbc.sql("""
@@ -132,20 +142,50 @@ public class WalletTopups {
                         rs.getLong(4)))
                 .optional().orElse(null);
         if (topup == null) {
-            return false;
+            return java.util.Optional.empty();
         }
         long received = Math.round(value * 100);
         if (received < topup.amount()) {
             // Pagou menos do que a recarga: entra só o que chegou, sem bônus, e fica no log para a equipe ver
             log.warn("Saldo: recarga {} paga com {} centavos de {}", topup.id(), received, topup.amount());
             wallet.credit(topup.userId(), received, "topup", "pix", topup.id(), null, null);
-            return true;
+            return java.util.Optional.of(new Credited(topup.userId(), received));
         }
         wallet.credit(topup.userId(), topup.amount(), "topup", "pix", topup.id(), null, null);
         if (topup.bonus() > 0) {
             wallet.credit(topup.userId(), topup.bonus(), "grant", "bonus", topup.id(), null, null);
         }
-        return true;
+        return java.util.Optional.of(new Credited(topup.userId(), topup.amount() + topup.bonus()));
+    }
+
+    /** O aviso de recarga confirmada, no idioma da conta (falha de e-mail não desfaz o crédito). */
+    public void notifyPaid(Credited credited) {
+        if (email == null) {
+            return;
+        }
+        try {
+            users.email(credited.userId()).ifPresent(address -> {
+                String locale = users.locale(credited.userId()).orElse(null);
+                email.sendNotice(address, com.booksmith.common.i18n.AppMessages.get(locale, "wallet.paid.title"),
+                        com.booksmith.common.i18n.AppMessages.get(locale, "wallet.paid.body",
+                                WalletService.brl(credited.cents()), WalletService.brl(wallet.balance(credited.userId()))));
+            });
+        } catch (RuntimeException e) {
+            log.warn("Aviso de recarga não saiu para userId {}: {}", credited.userId(), e.getMessage());
+        }
+    }
+
+    /** Pix que venceu sem pagamento sai da lista de recargas esperando. */
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 600_000, initialDelay = 300_000)
+    void expireOld() {
+        int expired = jdbc.sql("""
+                        update billing.wallet_topups set status = 'expired'
+                         where status = 'pending' and expires_at is not null and expires_at < :now
+                        """)
+                .param("now", Timestamp.from(Instant.now(clock))).update();
+        if (expired > 0) {
+            log.info("Saldo: {} recargas venceram sem pagamento", expired);
+        }
     }
 
     /** A cobrança venceu ou foi apagada no Asaas. */

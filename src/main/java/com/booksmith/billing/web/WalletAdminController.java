@@ -36,6 +36,13 @@ class WalletAdminController {
     record GrantRequest(String email, Long cents, String note) {
     }
 
+    /** O balanço do saldo nos últimos dias (só administradores: é dinheiro). */
+    @GetMapping("/summary")
+    WalletService.Summary summary(@RequestParam(defaultValue = "30") int days) {
+        currentStaff.require(StaffRole.ADMIN);
+        return wallet.summary(days);
+    }
+
     @GetMapping
     AccountWallet get(@RequestParam String email) {
         currentStaff.require(StaffRole.SUPPORT);

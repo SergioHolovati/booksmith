@@ -15,11 +15,24 @@ public interface Wallet {
     /** Saldo disponível (sem as reservas em andamento). */
     long balance(UUID userId);
 
-    /** Preço do vídeo, em centavos: segundos × preço do gerador (o ajuste de um vídeo pronto conta em dobro). */
-    long videoCents(String provider, int seconds, boolean edit);
+    /**
+     * Preço do vídeo, em centavos: segundos × preço do gerador na resolução (o ajuste de um vídeo pronto conta em
+     * dobro).
+     *
+     * @param resolution {@code 480p} = rascunho (preço {@code <gerador>-draft}); null = a resolução normal
+     */
+    long videoCents(String provider, String resolution, int seconds, boolean edit);
 
-    /** Preço por segundo do gerador, em centavos (0 = sem preço, o gerador não aceita saldo). */
-    long videoCentsPerSecond(String provider);
+    default long videoCents(String provider, int seconds, boolean edit) {
+        return videoCents(provider, null, seconds, edit);
+    }
+
+    /** Preço por segundo do gerador na resolução, em centavos (0 = sem preço, não vende pelo saldo). */
+    long videoCentsPerSecond(String provider, String resolution);
+
+    default long videoCentsPerSecond(String provider) {
+        return videoCentsPerSecond(provider, null);
+    }
 
     /**
      * Reserva o valor (sai do saldo na hora).

@@ -87,7 +87,9 @@ public class NovelaReads {
                 !"off".equals(video.provider()), video.seconds(), paused, credit, usdPerSecond,
                 providers.hasHiggsfield() && (keys.house(ownerId) || higgsfieldCents > 0),
                 providers.usdPerSecond(VideoProviders.HIGGSFIELD),
-                paysWallet ? wallet.balance(ownerId) : 0, falCents, higgsfieldCents);
+                paysWallet ? wallet.balance(ownerId) : 0, falCents, higgsfieldCents,
+                paysWallet ? wallet.videoCentsPerSecond(VideoProviders.FAL, SceneVideos.DRAFT_RESOLUTION) : 0,
+                paysWallet ? wallet.videoCentsPerSecond(VideoProviders.HIGGSFIELD, SceneVideos.DRAFT_RESOLUTION) : 0);
     }
 
     UUID novelaId(UUID bookId) {

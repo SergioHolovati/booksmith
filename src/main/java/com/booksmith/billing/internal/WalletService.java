@@ -62,13 +62,14 @@ public class WalletService implements Wallet {
     }
 
     @Override
-    public long videoCentsPerSecond(String provider) {
-        return properties.videoCentsPerSecond().getOrDefault(provider == null ? "fal" : provider, 0L);
+    public long videoCentsPerSecond(String provider, String resolution) {
+        String key = (provider == null ? "fal" : provider) + ("480p".equals(resolution) ? "-draft" : "");
+        return properties.videoCentsPerSecond().getOrDefault(key, 0L);
     }
 
     @Override
-    public long videoCents(String provider, int seconds, boolean edit) {
-        return videoCentsPerSecond(provider) * Math.max(0, seconds) * (edit ? 2 : 1);
+    public long videoCents(String provider, String resolution, int seconds, boolean edit) {
+        return videoCentsPerSecond(provider, resolution) * Math.max(0, seconds) * (edit ? 2 : 1);
     }
 
     public List<Pack> packs() {
@@ -188,6 +189,49 @@ public class WalletService implements Wallet {
                         rs.getLong(4), rs.getString(5), rs.getObject(6, UUID.class), rs.getString(7),
                         rs.getTimestamp(8).toInstant()))
                 .list();
+    }
+
+    /**
+     * O balanço do saldo para o backoffice.
+     *
+     * @param liabilityCents o que os clientes têm de saldo (dinheiro recebido e ainda não usado: é dívida nossa)
+     * @param heldCents      reservado em vídeos em andamento
+     * @param topupCents     recargas pagas no período
+     * @param bonusCents     bônus dados nas recargas do período
+     * @param grantCents     créditos dados pela equipe no período
+     * @param chargedCents   vídeos cobrados no período (a receita do uso)
+     * @param refundedCents  reservas devolvidas no período (falha ou moderação)
+     * @param payers         contas que recarregaram no período
+     * @param pendingTopups  Pix gerados e ainda não pagos (no período)
+     */
+    public record Summary(int days, long liabilityCents, long heldCents, long topupCents, long bonusCents,
+                          long grantCents, long chargedCents, long refundedCents, long payers, long pendingTopups) {
+    }
+
+    public Summary summary(int days) {
+        int window = Math.max(1, Math.min(days, 365));
+        Timestamp since = Timestamp.from(Instant.now(clock).minus(Duration.ofDays(window)));
+        long liability = jdbc.sql("select coalesce(sum(balance_cents), 0) from billing.wallets").query(Long.class).single();
+        Map<String, Object> e = jdbc.sql("""
+                        select coalesce(sum(-amount_cents) filter (where kind = 'hold' and status = 'held'), 0),
+                               coalesce(sum(amount_cents) filter (where kind = 'topup' and created_at >= :since), 0),
+                               coalesce(sum(amount_cents) filter (where kind = 'grant' and reason = 'bonus' and created_at >= :since), 0),
+                               coalesce(sum(amount_cents) filter (where kind = 'grant' and reason <> 'bonus' and created_at >= :since), 0),
+                               coalesce(sum(-amount_cents) filter (where kind = 'hold' and status = 'captured' and settled_at >= :since), 0),
+                               coalesce(sum(-amount_cents) filter (where kind = 'hold' and status = 'released' and settled_at >= :since), 0),
+                               count(distinct user_id) filter (where kind = 'topup' and created_at >= :since)
+                          from billing.wallet_entries
+                        """)
+                .param("since", since)
+                .query((rs, i) -> Map.<String, Object>of("held", rs.getLong(1), "topup", rs.getLong(2),
+                        "bonus", rs.getLong(3), "grant", rs.getLong(4), "charged", rs.getLong(5),
+                        "refunded", rs.getLong(6), "payers", rs.getLong(7)))
+                .single();
+        long pending = jdbc.sql("select count(*) from billing.wallet_topups where status = 'pending' and created_at >= :since")
+                .param("since", since).query(Long.class).single();
+        return new Summary(window, liability, (long) e.get("held"), (long) e.get("topup"), (long) e.get("bonus"),
+                (long) e.get("grant"), (long) e.get("charged"), (long) e.get("refunded"), (long) e.get("payers"),
+                pending);
     }
 
     /** Reservas esquecidas (cena apagada no meio, servidor caiu): o valor volta. */

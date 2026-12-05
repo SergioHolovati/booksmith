@@ -204,11 +204,17 @@ class VideoJobs {
         }
         int seconds = jdbc.sql("select coalesce(video_seconds, 0) from novela.scenes where id = :id")
                 .param("id", job.sceneId()).query(Integer.class).optional().orElse(0);
+        String resolution = jdbc.sql("select video_resolution from novela.scenes where id = :id")
+                .param("id", job.sceneId()).query(String.class).optional().orElse(null);
+        // O rascunho em 480p custa ~45% do 720p nos dois geradores (Seedance 2.5, tabela de 12/2026)
+        double factor = SceneVideos.DRAFT_RESOLUTION.equals(resolution) ? DRAFT_COST_FACTOR : 1.0;
         if (seconds > 0) {
             ledger.record(video.provider(), video.model(), "video", job.ownerId(), seconds, "seconds",
-                    seconds * providers.usdPerSecond(job.provider()), job.ownKey());
+                    seconds * providers.usdPerSecond(job.provider()) * factor, job.ownKey());
         }
     }
+
+    static final double DRAFT_COST_FACTOR = 0.45;
 
     private void giveUpIfLate(Pending job) {
         if (job.requestedAt().plus(GIVE_UP).isBefore(Instant.now(clock))) {

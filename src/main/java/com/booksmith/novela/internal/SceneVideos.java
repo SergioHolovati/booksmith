@@ -58,11 +58,11 @@ public class SceneVideos {
     }
 
     /** Quanto o vídeo custa do saldo desta conta (0 = não sai do saldo: casa ou chave própria). */
-    long walletPrice(UUID ownerId, String provider, int seconds, boolean edit) {
+    long walletPrice(UUID ownerId, String provider, String resolution, int seconds, boolean edit) {
         if (wallet == null || !keys.paysWithWallet(ownerId)) {
             return 0;
         }
-        long cents = wallet.videoCents(provider, seconds, edit);
+        long cents = wallet.videoCents(provider, resolution, seconds, edit);
         if (cents <= 0) {
             throw ApiException.unprocessable("novela_video_provider_unpriced",
                     "Este gerador ainda não está à venda pelo saldo. Use o outro.");
@@ -161,30 +161,56 @@ public class SceneVideos {
      * (sempre a conta do Booksmith, só para as contas da casa). A cena guarda quem fez, para o acompanhamento.
      */
     public Scene requestVideo(UUID ownerId, UUID bookId, UUID sceneId, String change, boolean edit, String provider) {
-        return request(ownerId, bookId, sceneId, change, edit, provider, false);
+        return requestVideo(ownerId, bookId, sceneId, change, edit, provider, null);
     }
+
+    /**
+     * Idem, na qualidade escolhida: {@code final} (padrão, a resolução configurada) ou {@code draft} (rascunho em
+     * 480p: mais barato, para testar a cena antes do final).
+     */
+    public Scene requestVideo(UUID ownerId, UUID bookId, UUID sceneId, String change, boolean edit, String provider,
+                              String quality) {
+        return request(ownerId, bookId, sceneId, change, edit, provider, false, resolutionOf(quality));
+    }
+
+    /** A resolução da qualidade pedida: rascunho = 480p; final ou vazio = null (a do gerador). */
+    static String resolutionOf(String quality) {
+        if (quality == null || quality.isBlank() || "final".equals(quality)) {
+            return null;
+        }
+        if ("draft".equals(quality)) {
+            return DRAFT_RESOLUTION;
+        }
+        throw ApiException.unprocessable("novela_video_quality_invalid", "Qualidade inválida (rascunho ou final).");
+    }
+
+    /** A resolução do rascunho. */
+    public static final String DRAFT_RESOLUTION = "480p";
 
     /**
      * Pede o vídeo de uma cena que estava esperando a anterior (continuidade no Higgsfield). Chamado pelo
      * {@link VideoJobs} quando a anterior termina.
      */
     Scene startWaiting(UUID ownerId, UUID bookId, UUID sceneId, String provider) {
-        return request(ownerId, bookId, sceneId, null, false, provider, true);
+        String resolution = jdbc.sql("select video_resolution from novela.scenes where id = :id").param("id", sceneId)
+                .query(String.class).optional().orElse(null);
+        return request(ownerId, bookId, sceneId, null, false, provider, true, resolution);
     }
 
     /**
      * Marca a cena para esperar a anterior ficar pronta (continuidade no Higgsfield, no episódio inteiro): fica na
      * fila sem pedido no fornecedor até o {@link VideoJobs} pedir.
      */
-    void queueAfter(UUID sceneId, UUID afterSceneId, String provider) {
+    void queueAfter(UUID sceneId, UUID afterSceneId, String provider, String resolution) {
         jdbc.sql("""
                         update novela.scenes set video_status = 'queued', video_status_url = null,
                                video_response_url = null, video_error = null, video_requested_at = :now,
-                               video_after = :after, video_provider = :provider, updated_at = :now
+                               video_after = :after, video_provider = :provider, video_resolution = :resolution,
+                               updated_at = :now
                          where id = :id
                         """)
-                .param("now", now()).param("after", afterSceneId).param("provider", provider).param("id", sceneId)
-                .update();
+                .param("now", now()).param("after", afterSceneId).param("provider", provider)
+                .param("resolution", resolution).param("id", sceneId).update();
     }
 
     /** A cena anterior do mesmo episódio: id, estado do vídeo, o vídeo e os cenários e objetos dela. */
@@ -223,7 +249,7 @@ public class SceneVideos {
     }
 
     private Scene request(UUID ownerId, UUID bookId, UUID sceneId, String change, boolean edit, String provider,
-                          boolean fromQueue) {
+                          boolean fromQueue, String resolution) {
         String name = providers.require(provider);
         VideoModel video = providers.get(name);
         NovelaService.Novela novela = novelas.get(ownerId, bookId);
@@ -242,8 +268,8 @@ public class SceneVideos {
         }
         UUID universeId = reads.universeOf(ownerId, bookId);
         if (edit) {
-            return submit(ownerId, bookId, sceneId, editShot(video, bookId, scene, what, novela, universeId), apiKey,
-                    name);
+            return submit(ownerId, bookId, sceneId, withResolution(editShot(video, bookId, scene, what, novela, universeId),
+                    resolution), apiKey, name);
         }
         String image = imageReference(universeId, scene.frameImageId())
                 .orElseThrow(() -> ApiException.unprocessable("novela_frame_missing", "O quadro não está mais na galeria.").withMessageKey("novela_frame_missing.4"));
@@ -255,7 +281,12 @@ public class SceneVideos {
                 ? shot(bookId, scene, what, image, novela, universeId, seconds, previous)
                 : new VideoModel.Shot(ScenePrompts.motionPrompt(scene, what), image, List.of(), null, null, null,
                 seconds);
-        return submit(ownerId, bookId, sceneId, shot, apiKey, name);
+        return submit(ownerId, bookId, sceneId, withResolution(shot, resolution), apiKey, name);
+    }
+
+    private static VideoModel.Shot withResolution(VideoModel.Shot shot, String resolution) {
+        return new VideoModel.Shot(shot.prompt(), shot.frame(), shot.references(), shot.apiKey(), shot.video(),
+                shot.previous(), shot.seconds(), resolution);
     }
 
     /**
@@ -340,12 +371,12 @@ public class SceneVideos {
         // O ajuste mantém a duração do vídeo atual; o resto usa a da cena
         int seconds = shot.video() != null ? video.seconds() : video.lengthOf(shot.seconds());
         // Saldo pré-pago: reserva antes de pedir; cobra quando ficar pronto, devolve se falhar (VideoJobs)
-        long price = apiKey == null ? walletPrice(ownerId, provider, seconds, shot.video() != null) : 0;
+        long price = apiKey == null ? walletPrice(ownerId, provider, shot.resolution(), seconds, shot.video() != null) : 0;
         UUID hold = price > 0 ? wallet.reserve(ownerId, price, "novela_video", sceneId) : null;
         VideoModel.Job job;
         try {
             job = video.submit(new VideoModel.Shot(shot.prompt(), shot.frame(), shot.references(), apiKey,
-                    shot.video(), shot.previous(), seconds));
+                    shot.video(), shot.previous(), seconds, shot.resolution()));
         } catch (RuntimeException e) {
             if (hold != null) {
                 wallet.release(hold);
@@ -358,10 +389,11 @@ public class SceneVideos {
                         update novela.scenes set video_status = 'queued', video_status_url = :status,
                                video_response_url = :response, video_error = null, video_requested_at = :now,
                                video_seconds = :seconds, video_own_key = :own, video_provider = :provider,
-                               video_after = null, video_adults = :adults, video_hold_id = :hold, updated_at = :now
+                               video_after = null, video_adults = :adults, video_hold_id = :hold,
+                               video_resolution = :resolution, updated_at = :now
                          where id = :id
                         """)
-                .param("adults", adults).param("hold", hold)
+                .param("adults", adults).param("hold", hold).param("resolution", shot.resolution())
                 .param("status", job.statusUrl()).param("response", job.responseUrl()).param("now", now())
                 .param("own", apiKey != null).param("provider", provider)
                 .param("seconds", seconds).param("id", sceneId).update();

@@ -134,6 +134,9 @@ booksmith:
     video-cents-per-second:
       fal: ${WALLET_VIDEO_CENTS_FAL:600}
       higgsfield: ${WALLET_VIDEO_CENTS_HIGGSFIELD:390}
+      # Rascunho em 480p (custo ~R$ 1,47/s no fal.ai e ~R$ 0,79/s no Higgsfield)
+      fal-draft: ${WALLET_VIDEO_CENTS_FAL_DRAFT:300}
+      higgsfield-draft: ${WALLET_VIDEO_CENTS_HIGGSFIELD_DRAFT:190}
     # Pacotes de recarga (centavos) e o bônus de cada um (%)
     packs: ${WALLET_PACKS:3000,6000,15000}
     bonus-percent: ${WALLET_BONUS_PERCENT:0,5,10}

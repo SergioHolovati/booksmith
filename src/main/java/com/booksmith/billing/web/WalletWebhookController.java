@@ -46,8 +46,10 @@ class WalletWebhookController {
             return ResponseEntity.ok().build();
         }
         if (PAID.contains(event.event())) {
-            boolean credited = topups.paid(event.payment().id(), event.payment().value() == null ? 0 : event.payment().value());
-            log.info("Webhook do Asaas: {} {} ({})", event.event(), event.payment().id(), credited ? "creditado" : "já estava");
+            var credited = topups.paid(event.payment().id(), event.payment().value() == null ? 0 : event.payment().value());
+            credited.ifPresent(topups::notifyPaid);
+            log.info("Webhook do Asaas: {} {} ({})", event.event(), event.payment().id(),
+                    credited.isPresent() ? "creditado" : "já estava");
         } else if (GONE.contains(event.event())) {
             topups.expired(event.payment().id());
         }

@@ -248,7 +248,7 @@ class FalVideoClient implements VideoModel {
             if (shot.references() != null && !shot.references().isEmpty()) {
                 body.put("image_urls", shot.references());
             }
-            body.put("resolution", properties.resolution());
+            body.put("resolution", shot.resolution() != null ? shot.resolution() : properties.resolution());
             body.put("generate_audio", true);
             return body;
         }
@@ -259,7 +259,7 @@ class FalVideoClient implements VideoModel {
             images.addAll(shot.references() == null ? List.of() : shot.references());
             body.put("image_urls", images);
             body.put("task", "reference");
-            body.put("resolution", properties.resolution());
+            body.put("resolution", shot.resolution() != null ? shot.resolution() : properties.resolution());
             body.put("aspect_ratio", "9:16");
             body.put("generate_audio", true);
         } else {
