@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-/** Backoffice: o saldo de uma conta pelo e-mail e o crédito dado pela equipe (cortesia, compensação). */
+/** Backoffice: os créditos de uma conta pelo e-mail e os créditos dados pela equipe (cortesia, compensação). */
 @RestController
 @RequestMapping("/api/v1/admin/wallet")
 @RequiredArgsConstructor
@@ -30,13 +30,13 @@ class WalletAdminController {
     private final CurrentStaff currentStaff;
     private final StaffAudit audit;
 
-    record AccountWallet(UUID userId, String email, long balanceCents, List<WalletService.Entry> entries) {
+    record AccountWallet(UUID userId, String email, long credits, List<WalletService.Entry> entries) {
     }
 
-    record GrantRequest(String email, Long cents, String note) {
+    record GrantRequest(String email, Long credits, String note) {
     }
 
-    /** O balanço do saldo nos últimos dias (só administradores: é dinheiro). */
+    /** O balanço dos créditos nos últimos dias (só administradores: tem dinheiro). */
     @GetMapping("/summary")
     WalletService.Summary summary(@RequestParam(defaultValue = "30") int days) {
         currentStaff.require(StaffRole.ADMIN);
@@ -53,9 +53,9 @@ class WalletAdminController {
     AccountWallet grant(@RequestBody GrantRequest request) {
         AuthenticatedStaff staff = currentStaff.require(StaffRole.SUPPORT);
         UUID userId = account(request.email());
-        long cents = request.cents() == null ? 0 : request.cents();
-        wallet.grant(userId, cents, request.note(), staff.id());
-        audit.record("wallet.grant", userId.toString(), cents + " centavos");
+        long credits = request.credits() == null ? 0 : request.credits();
+        wallet.grant(userId, credits, request.note(), staff.id());
+        audit.record("wallet.grant", userId.toString(), credits + " créditos");
         return view(userId, request.email());
     }
 

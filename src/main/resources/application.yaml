@@ -130,15 +130,13 @@ booksmith:
     enabled: ${WALLET_ENABLED:false}
     provider: ${WALLET_PROVIDER:asaas}
     min-age: 18
-    # Preço de venda do segundo de vídeo, em centavos (custo ~R$ 3,20/s no fal.ai e ~R$ 1,80/s no Higgsfield, em 720p)
-    video-cents-per-second:
-      fal: ${WALLET_VIDEO_CENTS_FAL:600}
-      higgsfield: ${WALLET_VIDEO_CENTS_HIGGSFIELD:390}
-      # Rascunho em 480p (custo ~R$ 1,47/s no fal.ai e ~R$ 0,79/s no Higgsfield)
-      fal-draft: ${WALLET_VIDEO_CENTS_FAL_DRAFT:300}
-      higgsfield-draft: ${WALLET_VIDEO_CENTS_HIGGSFIELD_DRAFT:190}
-    # Pacotes de recarga (centavos) e o bônus de cada um (%)
+    # Créditos por segundo de vídeo (1 crédito = R$ 0,10 no pacote base; custo no fal.ai ~R$ 3,20/s em 720p e
+    # ~R$ 1,47/s no rascunho em 480p)
+    video-credits-per-second: ${WALLET_VIDEO_CREDITS:60}
+    draft-credits-per-second: ${WALLET_DRAFT_CREDITS:30}
+    # Pacotes: o preço (centavos), quantos créditos cada real compra e o bônus de cada pacote (%)
     packs: ${WALLET_PACKS:3000,6000,15000}
+    credits-per-real: ${WALLET_CREDITS_PER_REAL:10}
     bonus-percent: ${WALLET_BONUS_PERCENT:0,5,10}
     asaas:
       base-url: ${ASAAS_BASE_URL:https://api.asaas.com/v3}
@@ -239,14 +237,6 @@ booksmith:
       house-users: ${NOVELA_VIDEO_HOUSE_USERS:${UNLIMITED_USERS:}}
       # Quanto o modelo cobra por segundo de vídeo (US$), para a aba Custos do backoffice (Seedance 2.5 em 720p)
       usd-per-second: ${NOVELA_VIDEO_USD_PER_SECOND:0.48}
-      # Segundo gerador (botão "Higgsfield"): Seedance 2.5 pela API do Higgsfield, paga por segundo. Sem as duas chaves
-      # (console.higgsfield.ai) fica desligado e o botão não aparece.
-      higgsfield:
-        provider: ${HIGGSFIELD_PROVIDER:higgsfield}
-        key-id: ${HIGGSFIELD_KEY_ID:}
-        key-secret: ${HIGGSFIELD_KEY_SECRET:}
-        resolution: ${HIGGSFIELD_RESOLUTION:720p}
-        usd-per-second: ${HIGGSFIELD_USD_PER_SECOND:0.27}
   mail:
     enabled: ${MAIL_ENABLED:true}
     resend-api-key: ${RESEND_API_KEY:}
@@ -327,8 +317,6 @@ booksmith:
   novela:
     video:
       provider: ${NOVELA_VIDEO_PROVIDER:fake}
-      higgsfield:
-        provider: ${HIGGSFIELD_PROVIDER:fake}
   media:
     bucket: ${MEDIA_BUCKET:booksmith}
     region: ${AWS_REGION:us-east-1}

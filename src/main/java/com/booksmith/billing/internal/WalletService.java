@@ -18,18 +18,19 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * O saldo pré-pago (05/12/2026). O saldo de cada conta fica em {@code billing.wallets} e só muda por um
- * {@code update … where balance_cents >= :valor}, então nunca fica negativo nem com dois pedidos ao mesmo tempo; cada
- * movimento vai para o extrato ({@code billing.wallet_entries}).
+ * Os créditos pré-pagos (05/12/2026). Os créditos de cada conta ficam em {@code billing.wallets} e só mudam por um
+ * {@code update … where balance >= :creditos}, então nunca ficam negativos nem com dois pedidos ao mesmo tempo; cada
+ * movimento vai para o extrato ({@code billing.wallet_entries}). Para o cliente, só créditos: nenhum valor em reais do
+ * que ele tem.
  */
 @Slf4j
 @Service
 public class WalletService implements Wallet {
 
-    /** Reserva que ninguém resolveu depois disto foi esquecida (o vídeo desiste em 20 min): volta para o saldo. */
+    /** Reserva que ninguém resolveu depois disto foi esquecida (o vídeo desiste em 20 min): os créditos voltam. */
     static final Duration STALE_HOLD = Duration.ofHours(3);
-    /** Crédito dado pela equipe, por vez. */
-    static final long MAX_GRANT_CENTS = 50_000;
+    /** Créditos dados pela equipe, por vez. */
+    static final long MAX_GRANT = 5_000;
 
     private final JdbcClient jdbc;
     private final WalletProperties properties;
@@ -42,12 +43,16 @@ public class WalletService implements Wallet {
     }
 
     /** Uma linha do extrato. */
-    public record Entry(UUID id, String kind, String status, long amountCents, String reason, UUID refId, String note,
+    public record Entry(UUID id, String kind, String status, long credits, String reason, UUID refId, String note,
                         Instant createdAt) {
     }
 
-    /** Um pacote de recarga: o valor pago e o bônus que entra junto. */
-    public record Pack(long cents, long bonusCents) {
+    /** Um pacote: o preço (centavos, só para pagar), os créditos e o bônus que entra junto. */
+    public record Pack(long priceCents, long credits, long bonusCredits) {
+    }
+
+    /** Créditos por segundo de vídeo: final e rascunho em 480p. */
+    public record Prices(long videoPerSecond, long draftPerSecond) {
     }
 
     @Override
@@ -57,59 +62,64 @@ public class WalletService implements Wallet {
 
     @Override
     public long balance(UUID userId) {
-        return jdbc.sql("select balance_cents from billing.wallets where user_id = :user").param("user", userId)
+        return jdbc.sql("select balance from billing.wallets where user_id = :user").param("user", userId)
                 .query(Long.class).optional().orElse(0L);
     }
 
     @Override
-    public long videoCentsPerSecond(String provider, String resolution) {
-        String key = (provider == null ? "fal" : provider) + ("480p".equals(resolution) ? "-draft" : "");
-        return properties.videoCentsPerSecond().getOrDefault(key, 0L);
+    public long videoCreditsPerSecond(String resolution) {
+        return "480p".equals(resolution) ? properties.draftCreditsPerSecond() : properties.videoCreditsPerSecond();
     }
 
     @Override
-    public long videoCents(String provider, String resolution, int seconds, boolean edit) {
-        return videoCentsPerSecond(provider, resolution) * Math.max(0, seconds) * (edit ? 2 : 1);
+    public long videoCredits(String resolution, int seconds, boolean edit) {
+        return videoCreditsPerSecond(resolution) * Math.max(0, seconds) * (edit ? 2 : 1);
     }
 
     public List<Pack> packs() {
         List<Pack> packs = new java.util.ArrayList<>();
         for (int i = 0; i < properties.packs().size(); i++) {
             long cents = properties.packs().get(i);
-            packs.add(new Pack(cents, cents * properties.bonus(i) / 100));
+            long credits = cents * properties.creditsPerReal() / 100;
+            packs.add(new Pack(cents, credits, credits * properties.bonus(i) / 100));
         }
         return packs;
     }
 
-    public Map<String, Long> prices() {
-        return properties.videoCentsPerSecond();
+    /** Créditos de um pagamento menor que o pacote (sem bônus): o que chegou, na proporção do pacote base. */
+    long creditsFor(long cents) {
+        return cents * properties.creditsPerReal() / 100;
+    }
+
+    public Prices prices() {
+        return new Prices(properties.videoCreditsPerSecond(), properties.draftCreditsPerSecond());
     }
 
     @Override
     @Transactional
-    public UUID reserve(UUID userId, long cents, String reason, UUID refId) {
-        if (cents <= 0) {
-            throw new IllegalArgumentException("valor da reserva precisa ser positivo");
+    public UUID reserve(UUID userId, long credits, String reason, UUID refId) {
+        if (credits <= 0) {
+            throw new IllegalArgumentException("a reserva precisa ser positiva");
         }
         int taken = jdbc.sql("""
-                        update billing.wallets set balance_cents = balance_cents - :cents, updated_at = :now
-                         where user_id = :user and balance_cents >= :cents
+                        update billing.wallets set balance = balance - :credits, updated_at = :now
+                         where user_id = :user and balance >= :credits
                         """)
-                .param("cents", cents).param("now", now()).param("user", userId).update();
+                .param("credits", credits).param("now", now()).param("user", userId).update();
         if (taken == 0) {
             long balance = balance(userId);
             throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "wallet_insufficient",
-                    "Saldo insuficiente: custa " + brl(cents) + " e o seu saldo é " + brl(balance) + ". Recarregue em Saldo.",
-                    Map.of("priceCents", cents, "balanceCents", balance));
+                    "Créditos insuficientes: usa " + credits + " e você tem " + balance + ". Compre mais em Créditos.",
+                    Map.of("priceCredits", credits, "balanceCredits", balance));
         }
         UUID id = UUID.randomUUID();
         jdbc.sql("""
-                        insert into billing.wallet_entries (id, user_id, kind, status, amount_cents, reason, ref_id, created_at)
+                        insert into billing.wallet_entries (id, user_id, kind, status, credits, reason, ref_id, created_at)
                         values (:id, :user, 'hold', 'held', :amount, :reason, :ref, :now)
                         """)
-                .param("id", id).param("user", userId).param("amount", -cents).param("reason", reason)
+                .param("id", id).param("user", userId).param("amount", -credits).param("reason", reason)
                 .param("ref", refId).param("now", now()).update();
-        log.info("Saldo: reserva {} de {} centavos ({}) para userId {}", id, cents, reason, userId);
+        log.info("Créditos: reserva {} de {} ({}) para userId {}", id, credits, reason, userId);
         return id;
     }
 
@@ -125,7 +135,7 @@ public class WalletService implements Wallet {
                         """)
                 .param("now", now()).param("id", holdId).update();
         if (done > 0) {
-            log.info("Saldo: reserva {} cobrada", holdId);
+            log.info("Créditos: reserva {} usada", holdId);
         }
     }
 
@@ -140,47 +150,47 @@ public class WalletService implements Wallet {
         Held held = jdbc.sql("""
                         update billing.wallet_entries set status = 'released', settled_at = :now
                          where id = :id and status = 'held'
-                        returning user_id, amount_cents
+                        returning user_id, credits
                         """)
                 .param("now", now()).param("id", holdId)
                 .query((rs, i) -> new Held(rs.getObject(1, UUID.class), rs.getLong(2))).optional().orElse(null);
         if (held != null) {
             add(held.userId(), -held.amount());
-            log.info("Saldo: reserva {} devolvida", holdId);
+            log.info("Créditos: reserva {} devolvida", holdId);
         }
     }
 
-    /** Recarga paga ou crédito da equipe: entra no saldo e no extrato. */
+    /** Pacote pago, bônus ou créditos da equipe: entram na conta e no extrato. */
     @Transactional
-    public void credit(UUID userId, long cents, String kind, String reason, UUID refId, String note, UUID createdBy) {
-        add(userId, cents);
+    public void credit(UUID userId, long credits, String kind, String reason, UUID refId, String note, UUID createdBy) {
+        add(userId, credits);
         jdbc.sql("""
-                        insert into billing.wallet_entries (id, user_id, kind, status, amount_cents, reason, ref_id, note,
+                        insert into billing.wallet_entries (id, user_id, kind, status, credits, reason, ref_id, note,
                                                             created_by, created_at, settled_at)
                         values (:id, :user, :kind, 'posted', :amount, :reason, :ref, :note, :by, :now, :now)
                         """)
-                .param("id", UUID.randomUUID()).param("user", userId).param("kind", kind).param("amount", cents)
+                .param("id", UUID.randomUUID()).param("user", userId).param("kind", kind).param("amount", credits)
                 .param("reason", reason).param("ref", refId).param("note", note).param("by", createdBy)
                 .param("now", now()).update();
-        log.info("Saldo: +{} centavos ({}) para userId {}", cents, reason, userId);
+        log.info("Créditos: +{} ({}) para userId {}", credits, reason, userId);
     }
 
-    /** Crédito dado pela equipe (cortesia, compensação), até R$ 500 por vez. */
-    public void grant(UUID userId, long cents, String note, UUID staffId) {
-        if (cents <= 0 || cents > MAX_GRANT_CENTS) {
-            throw ApiException.unprocessable("wallet_grant_invalid", "Valor de R$ 0,01 a R$ 500,00.");
+    /** Créditos dados pela equipe (cortesia, compensação), até 5.000 por vez. */
+    public void grant(UUID userId, long credits, String note, UUID staffId) {
+        if (credits <= 0 || credits > MAX_GRANT) {
+            throw ApiException.unprocessable("wallet_grant_invalid", "De 1 a 5.000 créditos por vez.");
         }
         String clean = note == null || note.isBlank() ? null : note.strip();
         if (clean != null && clean.length() > 200) {
             throw ApiException.unprocessable("wallet_grant_invalid", "A anotação passou de 200 caracteres.")
                     .withMessageKey("wallet_grant_invalid.1");
         }
-        credit(userId, cents, "grant", "cortesia", null, clean, staffId);
+        credit(userId, credits, "grant", "cortesia", null, clean, staffId);
     }
 
     public List<Entry> entries(UUID userId, int limit) {
         return jdbc.sql("""
-                        select id, kind, status, amount_cents, reason, ref_id, note, created_at
+                        select id, kind, status, credits, reason, ref_id, note, created_at
                           from billing.wallet_entries where user_id = :user
                          order by created_at desc limit :limit
                         """)
@@ -192,46 +202,49 @@ public class WalletService implements Wallet {
     }
 
     /**
-     * O balanço do saldo para o backoffice.
+     * O balanço dos créditos para o backoffice.
      *
-     * @param liabilityCents o que os clientes têm de saldo (dinheiro recebido e ainda não usado: é dívida nossa)
-     * @param heldCents      reservado em vídeos em andamento
-     * @param topupCents     recargas pagas no período
-     * @param bonusCents     bônus dados nas recargas do período
-     * @param grantCents     créditos dados pela equipe no período
-     * @param chargedCents   vídeos cobrados no período (a receita do uso)
-     * @param refundedCents  reservas devolvidas no período (falha ou moderação)
-     * @param payers         contas que recarregaram no período
-     * @param pendingTopups  Pix gerados e ainda não pagos (no período)
+     * @param outstandingCredits créditos que os clientes têm e ainda não usaram (pagos e não entregues: é dívida nossa)
+     * @param heldCredits        reservados em vídeos em andamento
+     * @param revenueCents       pacotes pagos no período, em centavos (o dinheiro que entrou)
+     * @param soldCredits        créditos dos pacotes pagos no período
+     * @param bonusCredits       bônus dados nos pacotes do período
+     * @param grantCredits       créditos dados pela equipe no período
+     * @param usedCredits        créditos usados em vídeos prontos no período
+     * @param refundedCredits    reservas devolvidas no período (falha ou moderação)
+     * @param payers             contas que compraram no período
+     * @param pendingTopups      Pix gerados e ainda não pagos (no período)
      */
-    public record Summary(int days, long liabilityCents, long heldCents, long topupCents, long bonusCents,
-                          long grantCents, long chargedCents, long refundedCents, long payers, long pendingTopups) {
+    public record Summary(int days, long outstandingCredits, long heldCredits, long revenueCents, long soldCredits,
+                          long bonusCredits, long grantCredits, long usedCredits, long refundedCredits, long payers,
+                          long pendingTopups) {
     }
 
     public Summary summary(int days) {
         int window = Math.max(1, Math.min(days, 365));
         Timestamp since = Timestamp.from(Instant.now(clock).minus(Duration.ofDays(window)));
-        long liability = jdbc.sql("select coalesce(sum(balance_cents), 0) from billing.wallets").query(Long.class).single();
-        Map<String, Object> e = jdbc.sql("""
-                        select coalesce(sum(-amount_cents) filter (where kind = 'hold' and status = 'held'), 0),
-                               coalesce(sum(amount_cents) filter (where kind = 'topup' and created_at >= :since), 0),
-                               coalesce(sum(amount_cents) filter (where kind = 'grant' and reason = 'bonus' and created_at >= :since), 0),
-                               coalesce(sum(amount_cents) filter (where kind = 'grant' and reason <> 'bonus' and created_at >= :since), 0),
-                               coalesce(sum(-amount_cents) filter (where kind = 'hold' and status = 'captured' and settled_at >= :since), 0),
-                               coalesce(sum(-amount_cents) filter (where kind = 'hold' and status = 'released' and settled_at >= :since), 0),
+        long outstanding = jdbc.sql("select coalesce(sum(balance), 0) from billing.wallets").query(Long.class).single();
+        long[] e = jdbc.sql("""
+                        select coalesce(sum(-credits) filter (where kind = 'hold' and status = 'held'), 0),
+                               coalesce(sum(credits) filter (where kind = 'topup' and created_at >= :since), 0),
+                               coalesce(sum(credits) filter (where kind = 'grant' and reason = 'bonus' and created_at >= :since), 0),
+                               coalesce(sum(credits) filter (where kind = 'grant' and reason <> 'bonus' and created_at >= :since), 0),
+                               coalesce(sum(-credits) filter (where kind = 'hold' and status = 'captured' and settled_at >= :since), 0),
+                               coalesce(sum(-credits) filter (where kind = 'hold' and status = 'released' and settled_at >= :since), 0),
                                count(distinct user_id) filter (where kind = 'topup' and created_at >= :since)
                           from billing.wallet_entries
                         """)
                 .param("since", since)
-                .query((rs, i) -> Map.<String, Object>of("held", rs.getLong(1), "topup", rs.getLong(2),
-                        "bonus", rs.getLong(3), "grant", rs.getLong(4), "charged", rs.getLong(5),
-                        "refunded", rs.getLong(6), "payers", rs.getLong(7)))
+                .query((rs, i) -> new long[] {rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5),
+                        rs.getLong(6), rs.getLong(7)})
                 .single();
-        long pending = jdbc.sql("select count(*) from billing.wallet_topups where status = 'pending' and created_at >= :since")
-                .param("since", since).query(Long.class).single();
-        return new Summary(window, liability, (long) e.get("held"), (long) e.get("topup"), (long) e.get("bonus"),
-                (long) e.get("grant"), (long) e.get("charged"), (long) e.get("refunded"), (long) e.get("payers"),
-                pending);
+        long[] t = jdbc.sql("""
+                        select coalesce(sum(amount_cents) filter (where status = 'paid' and paid_at >= :since), 0),
+                               count(*) filter (where status = 'pending' and created_at >= :since)
+                          from billing.wallet_topups
+                        """)
+                .param("since", since).query((rs, i) -> new long[] {rs.getLong(1), rs.getLong(2)}).single();
+        return new Summary(window, outstanding, e[0], t[0], e[1], e[2], e[3], e[4], e[5], e[6], t[1]);
     }
 
     /** Reservas esquecidas (cena apagada no meio, servidor caiu): o valor volta. */
@@ -241,21 +254,23 @@ public class WalletService implements Wallet {
                 .param("before", Timestamp.from(Instant.now(clock).minus(STALE_HOLD))).query(UUID.class).list();
         stale.forEach(this::release);
         if (!stale.isEmpty()) {
-            log.warn("Saldo: {} reservas esquecidas devolvidas", stale.size());
+            log.warn("Créditos: {} reservas esquecidas devolvidas", stale.size());
         }
     }
 
-    private void add(UUID userId, long cents) {
+    private void add(UUID userId, long credits) {
         jdbc.sql("""
-                        insert into billing.wallets (user_id, balance_cents, updated_at) values (:user, :cents, :now)
-                        on conflict (user_id) do update set balance_cents = billing.wallets.balance_cents + :cents,
+                        insert into billing.wallets (user_id, balance, updated_at) values (:user, :credits, :now)
+                        on conflict (user_id) do update set balance = billing.wallets.balance + :credits,
                                                             updated_at = :now
                         """)
-                .param("user", userId).param("cents", cents).param("now", now()).update();
+                .param("user", userId).param("credits", credits).param("now", now()).update();
     }
 
-    static String brl(long cents) {
-        return String.format(java.util.Locale.forLanguageTag("pt-BR"), "R$ %,.2f", cents / 100.0);
+    /** "1.250" (pt) ou "1,250" (en): só o número, sem moeda. */
+    static String count(long credits, String locale) {
+        return String.format(locale != null && locale.startsWith("en") ? java.util.Locale.US
+                : java.util.Locale.forLanguageTag("pt-BR"), "%,d", credits);
     }
 
     private Timestamp now() {

@@ -14,10 +14,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
-/** "Saldo": quanto há, o extrato, os preços e a recarga por Pix. */
+/** "Créditos": quantos a conta tem, o extrato, quanto o vídeo usa e a compra de pacotes por Pix. */
 @RestController
 @RequestMapping("/api/v1/me/wallet")
 @RequiredArgsConstructor
@@ -29,11 +28,12 @@ class WalletController {
 
     /**
      * @param enabled          o saldo está ligado
-     * @param topupOpen        dá para recarregar (Pix configurado)
-     * @param videoCentsPerSecond preço do segundo de vídeo por gerador
+     * @param topupOpen        dá para comprar (Pix configurado)
+     * @param credits          quantos créditos a conta tem
+     * @param prices           créditos por segundo de vídeo (final e rascunho)
      */
-    record WalletView(boolean enabled, boolean topupOpen, long balanceCents, List<WalletService.Pack> packs,
-                      Map<String, Long> videoCentsPerSecond, List<WalletTopups.Topup> pending,
+    record WalletView(boolean enabled, boolean topupOpen, long credits, List<WalletService.Pack> packs,
+                      WalletService.Prices prices, List<WalletTopups.Topup> pending,
                       List<WalletService.Entry> entries) {
     }
 

@@ -62,7 +62,7 @@ public interface VideoModel {
         return false;
     }
 
-    /** O gerador aceita o vídeo da cena anterior como referência de continuidade (por enquanto, o Higgsfield). */
+    /** O gerador aceita o vídeo da cena anterior como referência de continuidade (nenhum dos atuais). */
     default boolean canContinue() {
         return false;
     }

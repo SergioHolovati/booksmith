@@ -3,7 +3,6 @@ package com.booksmith.novela.internal;
 import com.booksmith.common.error.ApiException;
 import com.booksmith.media.api.VideoStorage;
 import com.booksmith.novela.internal.video.VideoModel;
-import com.booksmith.novela.internal.video.VideoProviders;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -17,7 +16,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Acompanha os vídeos pedidos: a cada 15 segundos consulta o fornecedor que fez cada um (fal.ai ou Higgsfield); o pronto é baixado e guardado no nosso
+ * Acompanha os vídeos pedidos: a cada 15 segundos consulta o fornecedor (fal.ai); o pronto é baixado e guardado no nosso
  * armazenamento (o link do fornecedor expira). Pedido parado há mais de 20 minutos vira falha.
  */
 @Slf4j
@@ -27,7 +26,9 @@ class VideoJobs {
     static final Duration GIVE_UP = Duration.ofMinutes(20);
 
     private final JdbcClient jdbc;
-    private final VideoProviders providers;
+    private final VideoModel video;
+    @org.springframework.beans.factory.annotation.Value("${booksmith.novela.video.usd-per-second:0.48}")
+    private double usdPerSecond = 0.48;
     private final VideoStorage storage;
     private final VideoKeys keys;
     private final Clock clock;
@@ -43,7 +44,7 @@ class VideoJobs {
     /** Monta o filme dos episódios pedidos inteiros quando a última cena fica pronta (null nos testes). */
     private EpisodeVideos episodes;
 
-    /** Pede as cenas que esperavam a anterior (continuidade no Higgsfield); null nos testes. */
+    /** Pede as cenas que esperavam a anterior (continuidade); null nos testes. */
     private SceneVideos sceneVideos;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -56,15 +57,15 @@ class VideoJobs {
         this.episodes = episodes;
     }
 
-    VideoJobs(JdbcClient jdbc, VideoProviders providers, VideoStorage storage, VideoKeys keys, Clock clock) {
+    VideoJobs(JdbcClient jdbc, VideoModel video, VideoStorage storage, VideoKeys keys, Clock clock) {
         this.keys = keys;
         this.jdbc = jdbc;
-        this.providers = providers;
+        this.video = video;
         this.storage = storage;
         this.clock = clock;
     }
 
-    /** {@code provider}: quem fez o vídeo ({@code fal} nos pedidos de antes do Higgsfield). */
+    /** {@code provider}: quem fez o vídeo (sempre {@code fal}; a coluna vem de quando havia dois). */
     /** {@code adults}: só adultos na cena quando o vídeo foi pedido (a moderação é menos rígida com decote). */
     record Pending(UUID sceneId, UUID ownerId, String statusUrl, String responseUrl, Instant requestedAt,
                    boolean ownKey, String provider, boolean adults) {
@@ -75,7 +76,7 @@ class VideoJobs {
         }
 
         Pending(UUID sceneId, UUID ownerId, String statusUrl, String responseUrl, Instant requestedAt) {
-            this(sceneId, ownerId, statusUrl, responseUrl, requestedAt, false, VideoProviders.FAL);
+            this(sceneId, ownerId, statusUrl, responseUrl, requestedAt, false, SceneVideos.PROVIDER);
         }
     }
 
@@ -120,10 +121,10 @@ class VideoJobs {
         if (sceneVideos == null) {
             return;
         }
-        record Waiting(UUID sceneId, UUID ownerId, UUID bookId, String provider) {
+        record Waiting(UUID sceneId, UUID ownerId, UUID bookId) {
         }
         List<Waiting> waiting = jdbc.sql("""
-                        select s.id, n.owner_id, n.book_id, coalesce(s.video_provider, 'fal')
+                        select s.id, n.owner_id, n.book_id
                           from novela.scenes s
                           join novela.episodes e on e.id = s.episode_id
                           join novela.novelas n on n.id = e.novela_id
@@ -134,11 +135,11 @@ class VideoJobs {
                          limit 10
                         """)
                 .query((rs, i) -> new Waiting(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
-                        rs.getObject(3, UUID.class), rs.getString(4)))
+                        rs.getObject(3, UUID.class)))
                 .list();
         for (Waiting w : waiting) {
             try {
-                sceneVideos.startWaiting(w.ownerId(), w.bookId(), w.sceneId(), w.provider());
+                sceneVideos.startWaiting(w.ownerId(), w.bookId(), w.sceneId());
             } catch (ApiException e) {
                 if ("video_busy".equals(e.getCode())) {
                     // Fila cheia no fornecedor: tenta na próxima volta
@@ -162,11 +163,12 @@ class VideoJobs {
                 return;
             }
         }
-        if (VideoProviders.HIGGSFIELD.equals(job.provider()) && !providers.hasHiggsfield()) {
-            finish(job.sceneId(), "failed", null, "O gerador do Higgsfield foi desligado antes de o vídeo ficar pronto. Refaça.");
+        if (!SceneVideos.PROVIDER.equals(job.provider())) {
+            // Vídeo pedido a um gerador que saiu (o Higgsfield, até 05/12/2026): não há onde consultar
+            finish(job.sceneId(), "failed", null, "O gerador deste vídeo foi desligado antes de ficar pronto. Refaça.");
             return;
         }
-        VideoModel.Check result = providers.get(job.provider()).check(new VideoModel.Job(job.statusUrl(), job.responseUrl(), apiKey));
+        VideoModel.Check result = video.check(new VideoModel.Job(job.statusUrl(), job.responseUrl(), apiKey));
         switch (result.state()) {
             case "ready" -> {
                 // A fal.ai cobra ao gerar, mesmo se a nossa moderação recusar depois
@@ -198,7 +200,6 @@ class VideoJobs {
 
     private void charge(Pending job) {
         // O gerador de teste (ambiente local) não custa nada
-        VideoModel video = providers.get(job.provider());
         if (ledger == null || "fake".equals(video.provider())) {
             return;
         }
@@ -206,11 +207,11 @@ class VideoJobs {
                 .param("id", job.sceneId()).query(Integer.class).optional().orElse(0);
         String resolution = jdbc.sql("select video_resolution from novela.scenes where id = :id")
                 .param("id", job.sceneId()).query(String.class).optional().orElse(null);
-        // O rascunho em 480p custa ~45% do 720p nos dois geradores (Seedance 2.5, tabela de 12/2026)
+        // O rascunho em 480p custa ~45% do 720p (Seedance 2.5, tabela de 12/2026)
         double factor = SceneVideos.DRAFT_RESOLUTION.equals(resolution) ? DRAFT_COST_FACTOR : 1.0;
         if (seconds > 0) {
             ledger.record(video.provider(), video.model(), "video", job.ownerId(), seconds, "seconds",
-                    seconds * providers.usdPerSecond(job.provider()) * factor, job.ownKey());
+                    seconds * usdPerSecond * factor, job.ownKey());
         }
     }
 
@@ -241,7 +242,7 @@ class VideoJobs {
                         """)
                 .param("state", state).param("url", url).param("error", error)
                 .param("now", Timestamp.from(Instant.now(clock))).param("id", sceneId).update();
-        // Pronto cobra; falha ou recusa da moderação devolve o saldo
+        // Pronto cobra; falha ou recusa da moderação devolve os créditos
         if (hold != null && wallet != null) {
             if ("ready".equals(state)) {
                 wallet.capture(hold);

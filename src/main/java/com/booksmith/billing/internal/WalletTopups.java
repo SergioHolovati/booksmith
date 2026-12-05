@@ -16,9 +16,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Recarga do saldo por Pix (05/12/2026): a pessoa escolhe um pacote, recebe o QR code e o copia e cola; quando o
- * Asaas avisa que foi pago (webhook), o valor e o bônus entram no saldo, uma vez só. Só maiores de idade com o CPF
- * conferido na Receita recarregam.
+ * Compra de créditos por Pix (05/12/2026): a pessoa escolhe um pacote, recebe o QR code e o copia e cola; quando o
+ * Asaas avisa que foi pago (webhook), os créditos e o bônus entram, uma vez só. Só maiores de idade com o CPF
+ * conferido na Receita compram.
  */
 @Slf4j
 @Service
@@ -51,15 +51,16 @@ public class WalletTopups {
         if (properties.enabled() && "asaas".equals(properties.provider())
                 && (blank(properties.asaas().apiKey()) || blank(properties.asaas().baseUrl())
                 || blank(properties.asaas().webhookToken()))) {
-            throw new IllegalStateException("Saldo com Asaas exige ASAAS_API_KEY, ASAAS_BASE_URL e ASAAS_WEBHOOK_TOKEN");
+            throw new IllegalStateException("Créditos com Asaas exigem ASAAS_API_KEY, ASAAS_BASE_URL e ASAAS_WEBHOOK_TOKEN");
         }
     }
 
     /**
-     * @param pixImage o QR code em PNG, base64 (null no Pix de teste)
+     * @param priceCents o preço do pacote (o que o Pix cobra)
+     * @param pixImage   o QR code em PNG, base64 (null no Pix de teste)
      */
-    public record Topup(UUID id, long amountCents, long bonusCents, String status, String pixPayload, String pixImage,
-                        Instant expiresAt, Instant createdAt, Instant paidAt) {
+    public record Topup(UUID id, long priceCents, long credits, long bonusCredits, String status, String pixPayload,
+                        String pixImage, Instant expiresAt, Instant createdAt, Instant paidAt) {
     }
 
     public boolean available() {
@@ -69,13 +70,13 @@ public class WalletTopups {
     @Transactional
     public Topup create(UUID userId, long cents) {
         if (!available()) {
-            throw ApiException.unprocessable("wallet_topup_off", "A recarga ainda não está aberta.");
+            throw ApiException.unprocessable("wallet_topup_off", "A compra de créditos ainda não está aberta.");
         }
-        WalletService.Pack pack = wallet.packs().stream().filter(p -> p.cents() == cents).findFirst()
-                .orElseThrow(() -> ApiException.unprocessable("wallet_pack_invalid", "Escolha um dos valores de recarga."));
+        WalletService.Pack pack = wallet.packs().stream().filter(p -> p.priceCents() == cents).findFirst()
+                .orElseThrow(() -> ApiException.unprocessable("wallet_pack_invalid", "Escolha um dos pacotes de créditos."));
         if (!users.ageVerified(userId) || users.age(userId).orElse(0) < properties.minAge()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "wallet_adult_only",
-                    "A recarga é só para maiores de 18 anos com o CPF conferido.");
+                    "A compra de créditos é só para maiores de 18 anos com o CPF conferido.");
         }
         UserDirectory.Payer payer = users.payer(userId).orElseThrow(() ->
                 ApiException.unprocessable("wallet_cpf_required", "Para pagar por Pix, complete o CPF no seu perfil."));
@@ -83,26 +84,29 @@ public class WalletTopups {
         PixGateway.Charge charge = pix.create(userId, payer, cents, id);
         Instant now = Instant.now(clock);
         jdbc.sql("""
-                        insert into billing.wallet_topups (id, user_id, amount_cents, bonus_cents, status, provider,
-                                                           provider_payment_id, pix_payload, pix_image, expires_at, created_at)
-                        values (:id, :user, :amount, :bonus, 'pending', :provider, :payment, :payload, :image, :expires, :now)
+                        insert into billing.wallet_topups (id, user_id, amount_cents, credits, bonus_credits, status,
+                                                           provider, provider_payment_id, pix_payload, pix_image,
+                                                           expires_at, created_at)
+                        values (:id, :user, :amount, :credits, :bonus, 'pending', :provider, :payment, :payload, :image,
+                                :expires, :now)
                         """)
-                .param("id", id).param("user", userId).param("amount", cents).param("bonus", pack.bonusCents())
+                .param("id", id).param("user", userId).param("amount", cents).param("credits", pack.credits())
+                .param("bonus", pack.bonusCredits())
                 .param("provider", pix.name()).param("payment", charge.paymentId()).param("payload", charge.payload())
                 .param("image", charge.image())
                 .param("expires", charge.expiresAt() == null ? null : Timestamp.from(charge.expiresAt()))
                 .param("now", Timestamp.from(now)).update();
-        log.info("Saldo: recarga {} de {} centavos criada para userId {}", id, cents, userId);
+        log.info("Créditos: compra {} ({} créditos) criada para userId {}", id, pack.credits(), userId);
         return get(userId, id);
     }
 
     public Topup get(UUID userId, UUID id) {
         return jdbc.sql(SELECT + " where id = :id and user_id = :user").param("id", id).param("user", userId)
                 .query(this::map).optional()
-                .orElseThrow(() -> ApiException.notFound("wallet_topup_not_found", "Recarga não encontrada."));
+                .orElseThrow(() -> ApiException.notFound("wallet_topup_not_found", "Compra não encontrada."));
     }
 
-    /** As recargas ainda esperando o Pix (mais novas primeiro). */
+    /** As compras ainda esperando o Pix (mais novas primeiro). */
     public List<Topup> pending(UUID userId) {
         return jdbc.sql(SELECT + " where user_id = :user and status = 'pending' and (expires_at is null or expires_at > :now)"
                         + " order by created_at desc limit 5")
@@ -119,46 +123,49 @@ public class WalletTopups {
                 token.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
-    /** Quem recebeu a recarga e quanto entrou (com o bônus), para o aviso por e-mail. */
-    public record Credited(UUID userId, long cents) {
+    /** Quem recebeu os créditos e quantos entraram (com o bônus), para o aviso por e-mail. */
+    public record Credited(UUID userId, long credits) {
     }
 
     /**
-     * O Asaas avisou que a cobrança foi paga: o valor e o bônus entram no saldo. Repetir o aviso não credita de novo.
+     * O Asaas avisou que a cobrança foi paga: os créditos e o bônus entram. Repetir o aviso não credita de novo.
      *
      * @return o que entrou agora (vazio se já tinha entrado ou a cobrança não é nossa)
      */
     @Transactional
     public java.util.Optional<Credited> paid(String paymentId, double value) {
-        record Pending(UUID id, UUID userId, long amount, long bonus) {
+        record Pending(UUID id, UUID userId, long amount, long credits, long bonus) {
         }
         Pending topup = jdbc.sql("""
                         update billing.wallet_topups set status = 'paid', paid_at = :now
                          where provider_payment_id = :payment and status <> 'paid'
-                        returning id, user_id, amount_cents, bonus_cents
+                        returning id, user_id, amount_cents, credits, bonus_credits
                         """)
                 .param("now", Timestamp.from(Instant.now(clock))).param("payment", paymentId)
                 .query((rs, i) -> new Pending(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getLong(3),
-                        rs.getLong(4)))
+                        rs.getLong(4), rs.getLong(5)))
                 .optional().orElse(null);
         if (topup == null) {
             return java.util.Optional.empty();
         }
         long received = Math.round(value * 100);
         if (received < topup.amount()) {
-            // Pagou menos do que a recarga: entra só o que chegou, sem bônus, e fica no log para a equipe ver
-            log.warn("Saldo: recarga {} paga com {} centavos de {}", topup.id(), received, topup.amount());
-            wallet.credit(topup.userId(), received, "topup", "pix", topup.id(), null, null);
-            return java.util.Optional.of(new Credited(topup.userId(), received));
+            // Pagou menos do que o pacote: entram os créditos do que chegou, sem bônus, e fica no log para a equipe ver
+            long partial = wallet.creditsFor(received);
+            log.warn("Créditos: compra {} paga com {} centavos de {}", topup.id(), received, topup.amount());
+            if (partial > 0) {
+                wallet.credit(topup.userId(), partial, "topup", "pix", topup.id(), null, null);
+            }
+            return partial > 0 ? java.util.Optional.of(new Credited(topup.userId(), partial)) : java.util.Optional.empty();
         }
-        wallet.credit(topup.userId(), topup.amount(), "topup", "pix", topup.id(), null, null);
+        wallet.credit(topup.userId(), topup.credits(), "topup", "pix", topup.id(), null, null);
         if (topup.bonus() > 0) {
             wallet.credit(topup.userId(), topup.bonus(), "grant", "bonus", topup.id(), null, null);
         }
-        return java.util.Optional.of(new Credited(topup.userId(), topup.amount() + topup.bonus()));
+        return java.util.Optional.of(new Credited(topup.userId(), topup.credits() + topup.bonus()));
     }
 
-    /** O aviso de recarga confirmada, no idioma da conta (falha de e-mail não desfaz o crédito). */
+    /** O aviso de créditos que entraram, no idioma da conta (falha de e-mail não desfaz o crédito). */
     public void notifyPaid(Credited credited) {
         if (email == null) {
             return;
@@ -168,10 +175,11 @@ public class WalletTopups {
                 String locale = users.locale(credited.userId()).orElse(null);
                 email.sendNotice(address, com.booksmith.common.i18n.AppMessages.get(locale, "wallet.paid.title"),
                         com.booksmith.common.i18n.AppMessages.get(locale, "wallet.paid.body",
-                                WalletService.brl(credited.cents()), WalletService.brl(wallet.balance(credited.userId()))));
+                                WalletService.count(credited.credits(), locale),
+                                WalletService.count(wallet.balance(credited.userId()), locale)));
             });
         } catch (RuntimeException e) {
-            log.warn("Aviso de recarga não saiu para userId {}: {}", credited.userId(), e.getMessage());
+            log.warn("Aviso de créditos não saiu para userId {}: {}", credited.userId(), e.getMessage());
         }
     }
 
@@ -184,7 +192,7 @@ public class WalletTopups {
                         """)
                 .param("now", Timestamp.from(Instant.now(clock))).update();
         if (expired > 0) {
-            log.info("Saldo: {} recargas venceram sem pagamento", expired);
+            log.info("Créditos: {} compras venceram sem pagamento", expired);
         }
     }
 
@@ -195,12 +203,14 @@ public class WalletTopups {
     }
 
     private static final String SELECT = """
-            select id, amount_cents, bonus_cents, status, pix_payload, pix_image, expires_at, created_at, paid_at
+            select id, amount_cents, credits, bonus_credits, status, pix_payload, pix_image, expires_at, created_at,
+                   paid_at
               from billing.wallet_topups""";
 
     private Topup map(java.sql.ResultSet rs, int i) throws java.sql.SQLException {
-        return new Topup(rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getString(5),
-                rs.getString(6), instant(rs.getTimestamp(7)), instant(rs.getTimestamp(8)), instant(rs.getTimestamp(9)));
+        return new Topup(rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getString(5),
+                rs.getString(6), rs.getString(7), instant(rs.getTimestamp(8)), instant(rs.getTimestamp(9)),
+                instant(rs.getTimestamp(10)));
     }
 
     private static Instant instant(Timestamp t) {

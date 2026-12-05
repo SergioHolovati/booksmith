@@ -3,48 +3,40 @@ package com.booksmith.billing.api;
 import java.util.UUID;
 
 /**
- * O saldo pré-pago da conta, em centavos de real (05/12/2026). Nunca fica negativo: quem usa algo pago reserva o valor
- * antes ({@link #reserve}), cobra quando o uso deu certo ({@link #capture}) e devolve quando falhou ou foi recusado
- * ({@link #release}).
+ * Os créditos pré-pagos da conta (05/12/2026). O crédito é uma unidade de uso do serviço, comprada em pacotes; não é
+ * dinheiro e não tem valor em reais para o cliente. Nunca fica negativo: quem usa algo pago reserva os créditos antes
+ * ({@link #reserve}), usa quando deu certo ({@link #capture}) e devolve quando falhou ou foi recusado ({@link #release}).
  */
 public interface Wallet {
 
-    /** O saldo está ligado (a novela cobra do saldo de quem não é da casa nem tem a própria chave). */
+    /** Os créditos estão ligados (a novela usa créditos de quem não é da casa nem tem a própria chave). */
     boolean enabled();
 
-    /** Saldo disponível (sem as reservas em andamento). */
+    /** Créditos disponíveis (sem as reservas em andamento). */
     long balance(UUID userId);
 
     /**
-     * Preço do vídeo, em centavos: segundos × preço do gerador na resolução (o ajuste de um vídeo pronto conta em
+     * Créditos que o vídeo usa: segundos × créditos por segundo na resolução (o ajuste de um vídeo pronto conta em
      * dobro).
      *
-     * @param resolution {@code 480p} = rascunho (preço {@code <gerador>-draft}); null = a resolução normal
+     * @param resolution {@code 480p} = rascunho; null = a resolução normal
      */
-    long videoCents(String provider, String resolution, int seconds, boolean edit);
+    long videoCredits(String resolution, int seconds, boolean edit);
 
-    default long videoCents(String provider, int seconds, boolean edit) {
-        return videoCents(provider, null, seconds, edit);
-    }
-
-    /** Preço por segundo do gerador na resolução, em centavos (0 = sem preço, não vende pelo saldo). */
-    long videoCentsPerSecond(String provider, String resolution);
-
-    default long videoCentsPerSecond(String provider) {
-        return videoCentsPerSecond(provider, null);
-    }
+    /** Créditos por segundo de vídeo na resolução (0 = não vende por créditos). */
+    long videoCreditsPerSecond(String resolution);
 
     /**
-     * Reserva o valor (sai do saldo na hora).
+     * Reserva os créditos (saem na hora).
      *
      * @return o id da reserva
-     * @throws com.booksmith.common.error.ApiException 402 {@code wallet_insufficient} sem saldo
+     * @throws com.booksmith.common.error.ApiException 402 {@code wallet_insufficient} sem créditos
      */
-    UUID reserve(UUID userId, long cents, String reason, UUID refId);
+    UUID reserve(UUID userId, long credits, String reason, UUID refId);
 
-    /** O uso deu certo: a reserva vira cobrança. Reserva já resolvida não muda. */
+    /** O uso deu certo: a reserva é usada. Reserva já resolvida não muda. */
     void capture(UUID holdId);
 
-    /** O uso falhou: o valor volta para o saldo. Reserva já resolvida não muda. */
+    /** O uso falhou: os créditos voltam. Reserva já resolvida não muda. */
     void release(UUID holdId);
 }
