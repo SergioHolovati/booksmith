@@ -42,7 +42,14 @@ class NovelaController {
     private final com.booksmith.novela.internal.EpisodeVideos episodeVideos;
     private final com.booksmith.novela.internal.VideoKeys keys;
     private final com.booksmith.novela.internal.NovelaWorld world;
+    private final com.booksmith.novela.internal.NovelaJobs jobs;
     private final CurrentUser currentUser;
+
+    /** As imagens em geração (e as que terminaram há pouco) e as que estão na revisão da equipe. */
+    @GetMapping(BASE + "/jobs")
+    com.booksmith.novela.internal.NovelaJobs.Status jobs(@PathVariable UUID bookId) {
+        return jobs.status(currentUser.id(), bookId);
+    }
 
     record Access(boolean enabled) {
     }
@@ -96,9 +103,14 @@ class NovelaController {
 
     /** A folha de referência; o corpo é opcional. */
     @PostMapping(BASE + "/cast/{characterId}/sheet")
-    NovelaService.CastMember sheet(@PathVariable UUID bookId, @PathVariable UUID characterId,
-                                   @RequestBody(required = false) SheetRequest request) {
-        return novelas.generateSheet(currentUser.id(), bookId, characterId, request == null ? null : request.change());
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.ACCEPTED)
+    com.booksmith.novela.internal.NovelaJobs.Job sheet(@PathVariable UUID bookId, @PathVariable UUID characterId,
+                                                       @RequestBody(required = false) SheetRequest request) {
+        UUID owner = currentUser.id();
+        String change = request == null ? null : request.change();
+        novelas.checkCast(owner, bookId, characterId, change);
+        return jobs.start(owner, bookId, com.booksmith.novela.internal.NovelaJobs.SHEET, characterId,
+                () -> List.of(novelas.generateSheet(owner, bookId, characterId, change).sheetImageId()));
     }
 
     record ApproveRequest(@NotNull Boolean approved) {
@@ -106,8 +118,14 @@ class NovelaController {
 
     /** Quatro opções de rosto do personagem (cada uma conta como 1 ilustração). */
     @PostMapping(BASE + "/cast/{characterId}/faces")
-    NovelaService.Novela faces(@PathVariable UUID bookId, @PathVariable UUID characterId) {
-        return novelas.generateFaces(currentUser.id(), bookId, characterId);
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.ACCEPTED)
+    com.booksmith.novela.internal.NovelaJobs.Job faces(@PathVariable UUID bookId, @PathVariable UUID characterId) {
+        UUID owner = currentUser.id();
+        novelas.checkCast(owner, bookId, characterId, null);
+        return jobs.start(owner, bookId, com.booksmith.novela.internal.NovelaJobs.FACES, characterId,
+                () -> novelas.generateFaces(owner, bookId, characterId).cast().stream()
+                        .filter(m -> m.characterId().equals(characterId))
+                        .flatMap(m -> m.faces().stream().map(NovelaService.Face::imageId)).toList());
     }
 
     record FaceRequest(@NotNull UUID imageId) {
@@ -248,10 +266,15 @@ class NovelaController {
 
     /** O quadro do storyboard (conta como ilustração). O corpo é opcional. */
     @PostMapping(BASE + "/scenes/{sceneId}/frame")
-    NovelaModel.Scene frame(@PathVariable UUID bookId, @PathVariable UUID sceneId,
-                             @RequestBody(required = false) FrameRequest request) {
-        return sceneVideos.frame(currentUser.id(), bookId, sceneId, request == null ? null : request.reference(),
-                request == null ? null : request.change());
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.ACCEPTED)
+    com.booksmith.novela.internal.NovelaJobs.Job frame(@PathVariable UUID bookId, @PathVariable UUID sceneId,
+                                                       @RequestBody(required = false) FrameRequest request) {
+        UUID owner = currentUser.id();
+        String reference = request == null ? null : request.reference();
+        String change = request == null ? null : request.change();
+        sceneVideos.checkFrame(owner, bookId, sceneId, reference, change);
+        return jobs.start(owner, bookId, com.booksmith.novela.internal.NovelaJobs.FRAME, sceneId,
+                () -> List.of(sceneVideos.frame(owner, bookId, sceneId, reference, change).frameImageId()));
     }
 
     @PutMapping(BASE + "/scenes/{sceneId}/frame/approval")
@@ -363,9 +386,14 @@ class NovelaController {
     }
 
     @PostMapping(BASE + "/world/{itemId}/sheet")
-    NovelaWorld.Item worldSheet(@PathVariable UUID bookId, @PathVariable UUID itemId,
-                                @RequestBody(required = false) SheetRequest request) {
-        return world.generateSheet(currentUser.id(), bookId, itemId, request == null ? null : request.change());
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.ACCEPTED)
+    com.booksmith.novela.internal.NovelaJobs.Job worldSheet(@PathVariable UUID bookId, @PathVariable UUID itemId,
+                                                            @RequestBody(required = false) SheetRequest request) {
+        UUID owner = currentUser.id();
+        String change = request == null ? null : request.change();
+        world.checkSheet(owner, bookId, itemId, change);
+        return jobs.start(owner, bookId, com.booksmith.novela.internal.NovelaJobs.WORLD, itemId,
+                () -> List.of(world.generateSheet(owner, bookId, itemId, change).sheetImageId()));
     }
 
     @PutMapping(BASE + "/world/{itemId}/approval")

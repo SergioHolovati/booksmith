@@ -129,6 +129,17 @@ class ImageReviewStore implements ImageReviews {
     }
 
     @Override
+    public java.util.Set<String> pendingAmong(java.util.Collection<String> urls) {
+        if (urls == null || urls.isEmpty()) {
+            return java.util.Set.of();
+        }
+        return new java.util.HashSet<>(jdbc.sql("""
+                        select image_url from media.image_reviews where status = 'pending' and image_url = any(:urls)
+                        """)
+                .param("urls", urls.toArray(new String[0])).query(String.class).list());
+    }
+
+    @Override
     public List<Review> list(int limit) {
         return jdbc.sql("""
                         select id, owner_id, category, image_url, score, status, reason, created_at, decided_at

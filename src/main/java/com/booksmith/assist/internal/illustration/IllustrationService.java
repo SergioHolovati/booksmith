@@ -526,7 +526,16 @@ public class IllustrationService {
 
     /** @param minors há criança ou adolescente na imagem: a sensualidade também é barrada */
     static String change(Request request, boolean minors) {
-        String change = request.change() == null ? "" : request.change().strip();
+        return checkChange(request.change(), minors);
+    }
+
+    /**
+     * O que mudar, conferido antes de gerar.
+     *
+     * @throws ApiException 422 {@code illustration_change_invalid} ou {@code illustration_change_blocked}
+     */
+    static String checkChange(String text, boolean minors) {
+        String change = text == null ? "" : text.strip();
         if (change.length() > IllustrationPrompt.MAX_EXTRA) {
             throw ApiException.unprocessable("illustration_change_invalid", "Diga o que mudar em até 300 caracteres.");
         }

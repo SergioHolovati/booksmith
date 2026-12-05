@@ -169,6 +169,19 @@ public class NovelaWorld {
         return list(ownerId, bookId);
     }
 
+    /** Confere o pedido da folha antes de pôr na fila (os mesmos erros de quando gera, na hora). */
+    public void checkSheet(UUID ownerId, UUID bookId, UUID itemId, String change) {
+        novelas.get(ownerId, bookId);
+        requireItem(requireNovela(bookId), itemId);
+        String what = change == null ? "" : change.strip();
+        if (what.length() > 300) {
+            throw ApiException.unprocessable("novela_world_change_invalid", "Diga o que mudar em até 300 caracteres.");
+        }
+        if (!what.isEmpty()) {
+            storyboards.requireAllowedWorld(what);
+        }
+    }
+
     /**
      * A folha do cenário ou objeto (conta como ilustração). Sem transação: a geração leva segundos.
      *

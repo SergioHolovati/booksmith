@@ -18,6 +18,11 @@ public interface ImageReviews {
                   Instant createdAt, Instant decidedAt) {
     }
 
+    /** As URLs, entre as dadas, de imagens que entraram e esperam a equipe olhar (podem ser removidas). */
+    default java.util.Set<String> pendingAmong(java.util.Collection<String> urls) {
+        return java.util.Set.of();
+    }
+
     /** As pendentes primeiro, depois as últimas decididas e recusadas (até {@code limit}). */
     List<Review> list(int limit);
 
