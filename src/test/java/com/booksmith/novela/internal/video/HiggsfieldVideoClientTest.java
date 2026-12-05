@@ -86,6 +86,15 @@ class HiggsfieldVideoClientTest {
     }
 
     @Test
+    void continuingSendsThePreviousSceneAsAVideoReference() {
+        var body = client.body(new VideoModel.Shot("CONTINUITY: @Video1", "https://x/q.jpg", List.of(), null, null,
+                "https://x/anterior.mp4"), r -> r);
+        assertThat(body).containsEntry("video_urls", List.of("https://x/anterior.mp4")).containsEntry("duration", 5)
+                .doesNotContainKey("video_url");
+        assertThat(client.canContinue()).isTrue();
+    }
+
+    @Test
     void theirModerationAndFailuresMapToOurStates() {
         server.expect(requestTo(STATUS)).andRespond(withSuccess("{\"status\":\"nsfw\"}", MediaType.APPLICATION_JSON));
         server.expect(requestTo(STATUS)).andRespond(withSuccess("{\"status\":\"failed\"}", MediaType.APPLICATION_JSON));

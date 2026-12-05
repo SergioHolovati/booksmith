@@ -184,10 +184,13 @@ public class NovelaStudio {
             for (NovelaScripts.Scene scene : episode.scenes()) {
                 jdbc.sql("""
                                 insert into novela.scenes (id, episode_id, position, description, narration, character_ids,
-                                                           speaker_id, voice, lines, updated_at)
+                                                           speaker_id, voice, lines, camera_shot, camera_move, lighting,
+                                                           updated_at)
                                 values (:id, :episode, :position, :description, :narration, :characters, :speaker,
-                                        :voice, cast(:lines as jsonb), :now)
+                                        :voice, cast(:lines as jsonb), :shot, :move, :lighting, :now)
                                 """)
+                        .param("shot", scene.cameraShot()).param("move", scene.cameraMove())
+                        .param("lighting", scene.lighting())
                         .param("id", UUID.randomUUID()).param("episode", episodeId).param("position", position++)
                         .param("description", scene.description()).param("narration", scene.narration())
                         .param("speaker", scene.speakerId()).param("voice", blankToNull(scene.voice()))
@@ -306,6 +309,36 @@ public class NovelaStudio {
                 .param("characters", who.toArray(new UUID[0])).param("speaker", first == null ? null : first.speakerId())
                 .param("voice", first == null ? null : first.voice()).param("lines", json(said))
                 .param("changed", changed).param("now", now()).param("id", sceneId).update();
+        return reads.scene(ownerId, bookId, sceneId);
+    }
+
+    static final int MAX_LIGHTING = 120;
+
+    /**
+     * A direção da cena: o plano, o movimento da câmera e a luz. Vão no pedido ao gerador de vídeo e no quadro; o
+     * quadro aprovado continua aprovado (o autor gera de novo se quiser outro enquadramento).
+     *
+     * @throws ApiException 422 {@code novela_direction_invalid}
+     */
+    @Transactional
+    public Scene direct(UUID ownerId, UUID bookId, UUID sceneId, String shot, String move, String lighting) {
+        novelas.get(ownerId, bookId);
+        reads.scene(ownerId, bookId, sceneId);
+        String s = blankToNull(shot);
+        String m = blankToNull(move);
+        String l = blankToNull(lighting == null ? null : lighting.strip());
+        if ((s != null && !NovelaScripts.SHOTS.contains(s)) || (m != null && !NovelaScripts.MOVES.contains(m))
+                || (l != null && l.length() > MAX_LIGHTING)) {
+            throw ApiException.unprocessable("novela_direction_invalid",
+                    "Escolha o plano e a câmera da lista e descreva a luz em até 120 caracteres.");
+        }
+        jdbc.sql("""
+                        update novela.scenes set camera_shot = :shot, camera_move = :move, lighting = :lighting,
+                               updated_at = :now
+                         where id = :id
+                        """)
+                .param("shot", s).param("move", m).param("lighting", l).param("now", now()).param("id", sceneId)
+                .update();
         return reads.scene(ownerId, bookId, sceneId);
     }
 

@@ -364,6 +364,20 @@ public class NovelaWorld {
         return out;
     }
 
+    /** O cenário entre os itens da cena (o primeiro), ou null. */
+    UUID locationOf(UUID bookId, List<UUID> worldIds) {
+        if (worldIds == null || worldIds.isEmpty()) {
+            return null;
+        }
+        UUID novelaId = reads.novelaId(bookId);
+        return jdbc.sql("""
+                        select id from novela.world_items
+                         where novela_id = :novela and kind = 'location' and id = any(:ids)
+                        """)
+                .param("novela", novelaId).param("ids", worldIds.toArray(new UUID[0])).query(UUID.class).list()
+                .stream().min(java.util.Comparator.comparingInt(worldIds::indexOf)).orElse(null);
+    }
+
     /** Só o que cabe: o primeiro lugar e os dois primeiros objetos, na ordem dada. */
     static List<UUID> fit(List<UUID> ids, Map<UUID, String> kinds) {
         List<UUID> out = new ArrayList<>();

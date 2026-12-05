@@ -56,6 +56,11 @@ class HiggsfieldVideoClient implements VideoModel {
     }
 
     @Override
+    public boolean canContinue() {
+        return true;
+    }
+
+    @Override
     public String provider() {
         return "higgsfield";
     }
@@ -140,6 +145,10 @@ class HiggsfieldVideoClient implements VideoModel {
             }
         } else {
             body.put("image_urls", images);
+            if (shot.previous() != null) {
+                // Continuidade: o vídeo da cena anterior (@Video1) e a cena continua dele
+                body.put("video_urls", List.of(upload.apply(shot.previous())));
+            }
             body.put("duration", seconds);
             body.put("aspect_ratio", "9:16");
         }

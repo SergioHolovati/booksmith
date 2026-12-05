@@ -52,9 +52,41 @@ class ReferencePromptTest {
                 List.of(WENDIGO), null, null, true, null, null, null, "sheets", null, null, lines);
         String prompt = ScenePrompts.referencePrompt(scene, null, "realistic", List.of(), java.util.Map.of(WENDIGO, "Wendigo"));
         assertThat(prompt).contains("Dialogue, in this exact order, each line by its own distinct voice: ",
-                "Voice-over narration in Brazilian Portuguese, with grave, de narrador: \"Eu não estava sozinho.\" "
-                        + "Then Wendigo says in Brazilian Portuguese, lips moving in sync, with voz doce de menina de 8 anos: "
-                        + "\"Te achei.\"");
+                "at 0.5s Voice-over narration in Brazilian Portuguese, with grave, de narrador: \"Eu não estava sozinho.\" "
+                        + "Then at 2.5s Wendigo says in Brazilian Portuguese, lips moving in sync, with voz doce de menina "
+                        + "de 8 anos: \"Te achei.\"", "Nothing else is spoken");
+    }
+
+    @Test
+    void theDirectionGivesTheLensTheMoveAndTheLightAndThePromptFollowsTheGuideOrder() {
+        var scene = new NovelaModel.Scene(UUID.randomUUID(), 1, "Lia abre a porta do farol.", null, List.of(), null,
+                null, true, null, null, null, "sheets", null, null, List.of(), List.of(), "close", "push",
+                "noite, luz fria da lua pela janela");
+        String prompt = ScenePrompts.referencePrompt(scene, null, "realistic", List.of(), java.util.Map.of(),
+                List.of(), 5, false);
+        assertThat(prompt).contains("anamorphic", "film grain",
+                "CAMERA: close-up on the face, 50mm lens (about 47 degree field of view), shallow depth of field, "
+                        + "slow dolly push-in toward the subject",
+                "LIGHTING: noite, luz fria da lua pela janela", "Nobody speaks", "No music")
+                .doesNotContain("CONTINUITY");
+        assertThat(prompt.indexOf("GLOBAL STYLE")).isLessThan(prompt.indexOf("SCENE:"));
+        assertThat(prompt.indexOf("CAMERA:")).isLessThan(prompt.indexOf("AUDIO:"));
+        assertThat(SceneVideos.frameText(scene)).isEqualTo("Lia abre a porta do farol. Framing: close-up on the face, "
+                + "50mm lens (about 47 degree field of view), shallow depth of field. Lighting: noite, luz fria da lua "
+                + "pela janela.");
+    }
+
+    @Test
+    void continuingSaysThePreviousShotIsVideo1AndANewAngle() {
+        String prompt = ScenePrompts.referencePrompt(scene("Te achei.", null), null, "anime", List.of(),
+                java.util.Map.of(), List.of(), 5, true);
+        assertThat(prompt).contains("CONTINUITY: @Video1 is the previous shot", "new camera angle", "Do not repeat @Video1");
+    }
+
+    @Test
+    void theLinesAreSpreadOverTheShot() {
+        assertThat(ScenePrompts.lineStarts(3, 10)).containsExactly(0.5, 3.5, 6.5);
+        assertThat(ScenePrompts.lineStarts(1, 5)).containsExactly(0.5);
     }
 
     @Test

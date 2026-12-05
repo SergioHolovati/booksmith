@@ -91,10 +91,21 @@ public interface NovelaScripts {
      * @param speakerId quem diz a narração em voz (do elenco); null = o narrador, em off
      * @param voice     como é a voz (ex.: "voz de menina de 8 anos"); pode ser vazio
      */
-    record Scene(String description, String narration, List<UUID> characterIds, UUID speakerId, String voice) {
+    record Scene(String description, String narration, List<UUID> characterIds, UUID speakerId, String voice,
+                 String cameraShot, String cameraMove, String lighting) {
 
         public Scene(String description, String narration, List<UUID> characterIds) {
             this(description, narration, characterIds, null, null);
         }
+
+        public Scene(String description, String narration, List<UUID> characterIds, UUID speakerId, String voice) {
+            this(description, narration, characterIds, speakerId, voice, null, null, null);
+        }
     }
+
+    /** Os planos da câmera: aberto, médio, close, close extremo e sobre o ombro. */
+    java.util.Set<String> SHOTS = java.util.Set.of("wide", "medium", "close", "extreme", "over");
+    /** Os movimentos: parada, aproxima, afasta, lateral, na mão, em volta, sobe e acompanhando. */
+    java.util.Set<String> MOVES = java.util.Set.of("static", "push", "pull", "track", "handheld", "orbit", "crane",
+            "follow");
 }

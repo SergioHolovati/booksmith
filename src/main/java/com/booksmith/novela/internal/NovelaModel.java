@@ -24,14 +24,28 @@ public final class NovelaModel {
      * @param voice          o tipo de voz (ex.: "voz de menina de 8 anos"); pode ser vazio
      * @param lines          as falas em ordem (quem diz, o texto e a voz); a narração é a legenda, as falas juntas
      * @param worldIds       os cenários e objetos da novela que aparecem na cena (folhas no quadro e no vídeo)
+     * @param cameraShot     o plano: {@code wide}, {@code medium}, {@code close}, {@code extreme} ou {@code over}
+     *                       (sobre o ombro); null = o do quadro
+     * @param cameraMove     a câmera: {@code static}, {@code push}, {@code pull}, {@code track}, {@code handheld},
+     *                       {@code orbit}, {@code crane} ou {@code follow}; null = movimento sutil
+     * @param lighting       a luz da cena em poucas palavras (ex.: "fim de tarde, luz dourada pela janela"); pode ser
+     *                       null
      */
     public record Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
                         UUID frameImageId, String frameUrl, boolean frameApproved, String videoState, String videoUrl,
                         String videoError, String frameReference, UUID speakerId, String voice, List<Line> lines,
-                        List<UUID> worldIds) {
+                        List<UUID> worldIds, String cameraShot, String cameraMove, String lighting) {
 
         public Scene {
             worldIds = worldIds == null ? List.of() : List.copyOf(worldIds);
+        }
+
+        public Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
+                     UUID frameImageId, String frameUrl, boolean frameApproved, String videoState, String videoUrl,
+                     String videoError, String frameReference, UUID speakerId, String voice, List<Line> lines,
+                     List<UUID> worldIds) {
+            this(id, position, description, narration, characterIds, frameImageId, frameUrl, frameApproved, videoState,
+                    videoUrl, videoError, frameReference, speakerId, voice, lines, worldIds, null, null, null);
         }
 
         public Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,

@@ -20,7 +20,15 @@ public interface VideoModel {
      * @param video ao ajustar: o vídeo atual da cena (data URL ou https), que o gerador edita só no que o prompt pede;
      *              null = gerar do quadro
      */
-    record Shot(String prompt, String frame, List<String> references, String apiKey, String video) {
+    /**
+     * @param previous continuidade: o vídeo da cena anterior (data URL ou https), que vai como referência para a cena
+     *                 continuar dele; só nos geradores que aceitam ({@link #canContinue()}); null = sem
+     */
+    record Shot(String prompt, String frame, List<String> references, String apiKey, String video, String previous) {
+
+        public Shot(String prompt, String frame, List<String> references, String apiKey, String video) {
+            this(prompt, frame, references, apiKey, video, null);
+        }
 
         public Shot(String prompt, String frame, List<String> references) {
             this(prompt, frame, references, null, null);
@@ -36,6 +44,11 @@ public interface VideoModel {
      * som: o prompt deles não cita {@code @Image}.
      */
     default boolean usesReferences() {
+        return false;
+    }
+
+    /** O gerador aceita o vídeo da cena anterior como referência de continuidade (por enquanto, o Higgsfield). */
+    default boolean canContinue() {
         return false;
     }
 

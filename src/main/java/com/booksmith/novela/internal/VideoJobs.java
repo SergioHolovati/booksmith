@@ -43,6 +43,14 @@ class VideoJobs {
     /** Monta o filme dos episódios pedidos inteiros quando a última cena fica pronta (null nos testes). */
     private EpisodeVideos episodes;
 
+    /** Pede as cenas que esperavam a anterior (continuidade no Higgsfield); null nos testes. */
+    private SceneVideos sceneVideos;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setSceneVideos(@org.springframework.context.annotation.Lazy SceneVideos sceneVideos) {
+        this.sceneVideos = sceneVideos;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setEpisodes(@org.springframework.context.annotation.Lazy EpisodeVideos episodes) {
         this.episodes = episodes;
@@ -73,7 +81,7 @@ class VideoJobs {
                           from novela.scenes s
                           join novela.episodes e on e.id = s.episode_id
                           join novela.novelas n on n.id = e.novela_id
-                         where s.video_status = 'queued'
+                         where s.video_status = 'queued' and s.video_status_url is not null
                          order by s.video_requested_at
                          limit 20
                         """)
@@ -87,11 +95,52 @@ class VideoJobs {
                 log.warn("Vídeo da cena {}: falha ao acompanhar ({})", job.sceneId(), e.getMessage());
             }
         }
+        startWaiting();
         if (episodes != null) {
             try {
                 episodes.assembleReady();
             } catch (RuntimeException e) {
                 log.warn("Episódios inteiros: falha ao montar os filmes ({})", e.getMessage());
+            }
+        }
+    }
+
+    /**
+     * As cenas que esperavam a anterior: quando ela termina (pronta, recusada ou com falha) ou some, pede o vídeo; a
+     * continuidade só entra se a anterior ficou pronta. Erro no pedido (sem saldo, quadro apagado) vira falha da cena.
+     */
+    void startWaiting() {
+        if (sceneVideos == null) {
+            return;
+        }
+        record Waiting(UUID sceneId, UUID ownerId, UUID bookId, String provider) {
+        }
+        List<Waiting> waiting = jdbc.sql("""
+                        select s.id, n.owner_id, n.book_id, coalesce(s.video_provider, 'fal')
+                          from novela.scenes s
+                          join novela.episodes e on e.id = s.episode_id
+                          join novela.novelas n on n.id = e.novela_id
+                          left join novela.scenes a on a.id = s.video_after
+                         where s.video_status = 'queued' and s.video_status_url is null
+                           and (a.id is null or a.video_status is distinct from 'queued')
+                         order by s.video_requested_at
+                         limit 10
+                        """)
+                .query((rs, i) -> new Waiting(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        rs.getObject(3, UUID.class), rs.getString(4)))
+                .list();
+        for (Waiting w : waiting) {
+            try {
+                sceneVideos.startWaiting(w.ownerId(), w.bookId(), w.sceneId(), w.provider());
+            } catch (ApiException e) {
+                if ("video_busy".equals(e.getCode())) {
+                    // Fila cheia no fornecedor: tenta na próxima volta
+                    continue;
+                }
+                finish(w.sceneId(), "failed", null, e.getMessage());
+                log.info("Cena {} esperava a anterior e não pôde ser pedida ({})", w.sceneId(), e.getCode());
+            } catch (RuntimeException e) {
+                log.warn("Cena {}: falha ao pedir depois da anterior ({})", w.sceneId(), e.getMessage());
             }
         }
     }
@@ -163,7 +212,8 @@ class VideoJobs {
     private void finish(UUID sceneId, String state, String url, String error) {
         jdbc.sql("""
                         update novela.scenes set video_status = :state, video_url = coalesce(:url, video_url),
-                               video_error = :error, video_status_url = null, video_response_url = null, updated_at = :now
+                               video_error = :error, video_status_url = null, video_response_url = null, video_after = null,
+                               updated_at = :now
                          where id = :id and video_status = 'queued'
                         """)
                 .param("state", state).param("url", url).param("error", error)

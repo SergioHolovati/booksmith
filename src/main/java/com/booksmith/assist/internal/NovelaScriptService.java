@@ -25,6 +25,7 @@ public class NovelaScriptService implements NovelaScripts {
     static final int MAX_DESCRIPTION = 400;
     static final int MAX_NARRATION = 160;
     static final int MAX_VOICE = 80;
+    static final int MAX_LIGHTING = 120;
 
     static final String SYSTEM = """
             Você é roteirista de séries curtas em vídeo vertical (TikTok, Reels, Shorts) no app Booksmith. O autor \
@@ -43,6 +44,16 @@ public class NovelaScriptService implements NovelaScripts {
             legenda e é dita em voz no vídeo. Use as palavras do livro quando der.
             - speaker: quem diz a narration. O nome do elenco quando é a fala de um personagem que está na cena; \
             vazio quando é a narração (o narrador, em off).
+            - shot: o plano, como um diretor de cinema escolheria para a emoção do momento: wide (plano aberto, \
+            para situar o lugar e abrir um episódio), medium (plano médio, ação e conversa), close (rosto, emoção), \
+            extreme (detalhe: olhos, mãos, um objeto) ou over (sobre o ombro, numa conversa). Varie os planos de \
+            uma cena para a outra, como num filme.
+            - camera: o movimento: static (parada, tensão), push (aproxima devagar, revelação), pull (afasta, \
+            solidão), track (acompanha de lado), handheld (na mão, urgência), orbit (gira em volta), crane (sobe, \
+            grandeza) ou follow (segue quem anda). Movimento sempre motivado pela ação.
+            - lighting: a luz da cena em poucas palavras, de onde ela vem e como cai no rosto (ex.: "fim de tarde, \
+            luz dourada pela janela", "noite, só a luz fria do celular"). Até 100 caracteres. Mantenha a mesma luz \
+            nas cenas seguidas no mesmo lugar e hora.
             - voice: como é a voz de quem fala, em poucas palavras, se o livro disser algo (ex.: "voz de menina \
             de 8 anos", "rouca, cansada"); vazio se não disser.
             - characters: só nomes da lista do elenco, exatamente como estão escritos. Quem não está no elenco não \
@@ -428,13 +439,20 @@ public class NovelaScriptService implements NovelaScripts {
                 List<UUID> who = List.copyOf(ids).subList(0, Math.min(ids.size(), 4));
                 UUID speaker = scene.speaker() == null ? null : byName.get(CharacterScout.plain(scene.speaker()));
                 scenes.add(new Scene(cut(scene.description(), MAX_DESCRIPTION), cut(scene.narration(), MAX_NARRATION),
-                        who, speaker != null && who.contains(speaker) ? speaker : null, cut(scene.voice(), MAX_VOICE)));
+                        who, speaker != null && who.contains(speaker) ? speaker : null, cut(scene.voice(), MAX_VOICE),
+                        scene.shot() != null && SHOTS.contains(scene.shot()) ? scene.shot() : null,
+                        scene.camera() != null && MOVES.contains(scene.camera()) ? scene.camera() : null,
+                        blankToNull(cut(scene.lighting(), MAX_LIGHTING))));
             }
             if (!scenes.isEmpty()) {
                 result.add(new Episode(cut(episode.title(), 80), cut(episode.synopsis(), 300), scenes));
             }
         }
         return result;
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text;
     }
 
     private static String cut(String text, int max) {

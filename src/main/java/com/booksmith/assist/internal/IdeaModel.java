@@ -83,10 +83,15 @@ public interface IdeaModel {
      * @param speaker     quem diz a narração em voz: um nome do elenco, ou vazio para o narrador (voz em off)
      * @param voice       como é a voz (ex.: "voz de menina de 8 anos", "homem grave, cansado"); vazio = a da pessoa
      */
-    record ScriptScene(String description, String narration, List<String> characters, String speaker, String voice) {
+    record ScriptScene(String description, String narration, List<String> characters, String speaker, String voice,
+                       String shot, String camera, String lighting) {
 
         ScriptScene(String description, String narration, List<String> characters) {
             this(description, narration, characters, null, null);
+        }
+
+        ScriptScene(String description, String narration, List<String> characters, String speaker, String voice) {
+            this(description, narration, characters, speaker, voice, null, null, null);
         }
     }
 

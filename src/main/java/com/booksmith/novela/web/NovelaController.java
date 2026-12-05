@@ -369,6 +369,17 @@ class NovelaController {
         return world.removeExample(currentUser.id(), bookId, itemId);
     }
 
+    /** A direção da cena: {@code cameraShot} e {@code cameraMove} da lista; {@code lighting} em até 120 caracteres. */
+    record DirectionRequest(String cameraShot, String cameraMove, String lighting) {
+    }
+
+    @PutMapping(BASE + "/scenes/{sceneId}/direction")
+    NovelaModel.Scene direction(@PathVariable UUID bookId, @PathVariable UUID sceneId,
+                                @RequestBody DirectionRequest request) {
+        return studio.direct(currentUser.id(), bookId, sceneId, request.cameraShot(), request.cameraMove(),
+                request.lighting());
+    }
+
     record SceneWorldRequest(@NotNull List<UUID> itemIds) {
     }
 

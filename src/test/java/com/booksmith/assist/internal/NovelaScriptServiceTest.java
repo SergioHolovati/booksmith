@@ -138,4 +138,19 @@ class NovelaScriptServiceTest {
         assertThat(world.getFirst().scenes()).containsExactly(0, 2);
         assertThat(world.get(1).scenes()).isEmpty();
     }
+
+    @Test
+    void theDirectionKeepsOnlyKnownShotsAndMoves() {
+        var written = List.of(new IdeaModel.ScriptEpisode("Ep", "s", List.of(
+                new IdeaModel.ScriptScene("Lia no farol", "Oi", List.of("Lia Moraes"), null, null, "close", "push",
+                        " fim de tarde, luz dourada "),
+                new IdeaModel.ScriptScene("Ben corre", "", List.of("Ben"), null, null, "drone", "zoom", " "))));
+        var scenes = NovelaScriptService.clean(written, CAST, 1).getFirst().scenes();
+        assertThat(scenes.getFirst().cameraShot()).isEqualTo("close");
+        assertThat(scenes.getFirst().cameraMove()).isEqualTo("push");
+        assertThat(scenes.getFirst().lighting()).isEqualTo("fim de tarde, luz dourada");
+        assertThat(scenes.get(1).cameraShot()).isNull();
+        assertThat(scenes.get(1).cameraMove()).isNull();
+        assertThat(scenes.get(1).lighting()).isNull();
+    }
 }

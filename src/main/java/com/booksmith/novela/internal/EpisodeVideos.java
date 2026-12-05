@@ -102,9 +102,17 @@ public class EpisodeVideos {
         jdbc.sql("update novela.episodes set film_wanted_at = :now, updated_at = :now where id = :id")
                 .param("now", now()).param("id", episodeId).update();
         int asked = 0;
+        // Continuidade (só no Higgsfield): a cena no mesmo cenário da anterior espera o vídeo dela ficar pronto
+        boolean chain = !redo && VideoProviders.HIGGSFIELD.equals(name) && video.canContinue();
         for (Scene scene : todo) {
             try {
-                sceneVideos.requestVideo(ownerId, bookId, scene.id(), what, redo, name);
+                SceneVideos.Previous previous = chain ? sceneVideos.previousOf(scene.id()).orElse(null) : null;
+                if (previous != null && "queued".equals(previous.videoState())
+                        && sceneVideos.continues(bookId, scene, previous)) {
+                    sceneVideos.queueAfter(scene.id(), previous.id(), name);
+                } else {
+                    sceneVideos.requestVideo(ownerId, bookId, scene.id(), what, redo, name);
+                }
                 asked++;
             } catch (ApiException e) {
                 // As que já foram pedidas continuam (e o filme sai quando o autor refizer a que parou); se nenhuma
