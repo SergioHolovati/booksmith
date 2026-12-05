@@ -23,7 +23,7 @@ class NovelaScriptServiceTest {
         scenes.add(new IdeaModel.ScriptScene("Lia abre a padaria ao amanhecer, plano médio.", "— Mais um dia.",
                 List.of("lia moraes", "Dona Celeste")));
         scenes.add(new IdeaModel.ScriptScene(" ", "vazia", List.of()));
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 14; i++) {
             scenes.add(new IdeaModel.ScriptScene("Ben corre na praça " + i, "", List.of("Ben", "BEN")));
         }
         var written = List.of(new IdeaModel.ScriptEpisode("O começo", "Lia e Ben.", scenes),
@@ -33,7 +33,7 @@ class NovelaScriptServiceTest {
 
         assertThat(episodes).hasSize(1);
         var first = episodes.getFirst();
-        assertThat(first.scenes()).hasSize(NovelaScripts.SCENES_PER_EPISODE);
+        assertThat(first.scenes()).hasSize(NovelaScripts.MAX_SCENES);
         assertThat(first.scenes().getFirst().characterIds()).containsExactly(LIA);
         assertThat(first.scenes().get(1).characterIds()).containsExactly(BEN);
     }
@@ -123,5 +123,71 @@ class NovelaScriptServiceTest {
                 List.of(lia, ben), 1).getFirst().scenes().getFirst();
         assertThat(first.characterIds()).containsExactly(LIA);
         assertThat(first.speakerId()).isEqualTo(LIA);
+    }
+
+    @Test
+    void theWorldKeepsKnownKindsWithoutRepeatsAndOnlyScenesThatExist() {
+        var found = List.of(
+                new IdeaModel.FoundWorldItem("location", "Farol da ilha", "farol branco", List.of(1, 3, 9)),
+                new IdeaModel.FoundWorldItem("location", "farol da ilha", "outro", List.of(2)),
+                new IdeaModel.FoundWorldItem("prop", "Colar", "colar de prata", null),
+                new IdeaModel.FoundWorldItem("character", "Lia", "moça", List.of(1)),
+                new IdeaModel.FoundWorldItem("prop", " ", "sem nome", List.of(1)));
+        var world = NovelaScriptService.cleanWorld(found, 4);
+        assertThat(world).extracting(NovelaScripts.WorldItem::name).containsExactly("Farol da ilha", "Colar");
+        assertThat(world.getFirst().scenes()).containsExactly(0, 2);
+        assertThat(world.get(1).scenes()).isEmpty();
+    }
+
+    @Test
+    void theDirectionKeepsOnlyKnownShotsAndMoves() {
+        var written = List.of(new IdeaModel.ScriptEpisode("Ep", "s", List.of(
+                new IdeaModel.ScriptScene("Lia no farol", "Oi", List.of("Lia Moraes"), null, null, "close", "push",
+                        " fim de tarde, luz dourada "),
+                new IdeaModel.ScriptScene("Ben corre", "", List.of("Ben"), null, null, "drone", "zoom", " "))));
+        var scenes = NovelaScriptService.clean(written, CAST, 1).getFirst().scenes();
+        assertThat(scenes.getFirst().cameraShot()).isEqualTo("close");
+        assertThat(scenes.getFirst().cameraMove()).isEqualTo("push");
+        assertThat(scenes.getFirst().lighting()).isEqualTo("fim de tarde, luz dourada");
+        assertThat(scenes.get(1).cameraShot()).isNull();
+        assertThat(scenes.get(1).cameraMove()).isNull();
+        assertThat(scenes.get(1).lighting()).isNull();
+    }
+
+    @Test
+    void theScreenplayComesFirstWithoutScenesAndOnlyTheEpisodesAsked() {
+        var written = java.util.Arrays.asList(
+                new IdeaModel.ScreenplayEpisode("Domingo", "A manhã antes do fim.",
+                        "CASA - SALA - MANHÃ\nBen acorda a casa.\nGANCHO: os olhos de réptil."),
+                new IdeaModel.ScreenplayEpisode("Vazio", "Sem texto.", "  "),
+                null,
+                new IdeaModel.ScreenplayEpisode("O último churrasco", "A tarde.", "QUINTAL - TARDE\nChurrasco."),
+                new IdeaModel.ScreenplayEpisode("A mais", "Sobra.", "ESTRADA - NOITE"));
+
+        var episodes = NovelaScriptService.cleanScreenplays(written, 2);
+
+        assertThat(episodes).extracting(NovelaScripts.Episode::title).containsExactly("Domingo", "O último churrasco");
+        assertThat(episodes.getFirst().scenes()).isEmpty();
+        assertThat(episodes.getFirst().screenplay()).startsWith("CASA - SALA - MANHÃ").endsWith("réptil.");
+    }
+
+    @Test
+    void eachSceneKeepsOnlyALengthTheGeneratorsMake() {
+        var written = List.of(new IdeaModel.ScriptEpisode("Ep", "s", List.of(
+                new IdeaModel.ScriptScene("Lia no farol", "", List.of("Lia Moraes"), null, null, null, null, null, 10),
+                new IdeaModel.ScriptScene("Ben corre", "", List.of("Ben"), null, null, null, null, null, 7),
+                new IdeaModel.ScriptScene("O mar", "", List.of(), null, null, null, null, null, null))));
+        var scenes = NovelaScriptService.clean(written, CAST, 1).getFirst().scenes();
+        assertThat(scenes).extracting(NovelaScripts.Scene::seconds).containsExactly(10, null, null);
+    }
+
+    @Test
+    void theScenesAskCarriesTheApprovedScreenplayAndTheChapter() {
+        String ask = NovelaScriptService.scenesRequest("A Conversão", "anime", CAST, "O dia mau",
+                "ESTRADA - NOITE\nO dragão pousa.", "## Capítulo 1\nTexto do livro.\n");
+        assertThat(ask).contains("Episódio: O dia mau", "<roteiro>\nESTRADA - NOITE\nO dragão pousa.\n</roteiro>",
+                "<material>\n## Capítulo 1");
+        assertThat(NovelaScriptService.scenesRequest("Livro", "anime", CAST, "Ep", "Só o roteiro.", ""))
+                .doesNotContain("<material>");
     }
 }

@@ -218,6 +218,14 @@ booksmith:
       house-users: ${NOVELA_VIDEO_HOUSE_USERS:${UNLIMITED_USERS:}}
       # Quanto o modelo cobra por segundo de vídeo (US$), para a aba Custos do backoffice (Seedance 2.5 em 720p)
       usd-per-second: ${NOVELA_VIDEO_USD_PER_SECOND:0.48}
+      # Segundo gerador (botão "Higgsfield"): Seedance 2.5 pela API do Higgsfield, paga por segundo. Sem as duas chaves
+      # (console.higgsfield.ai) fica desligado e o botão não aparece.
+      higgsfield:
+        provider: ${HIGGSFIELD_PROVIDER:higgsfield}
+        key-id: ${HIGGSFIELD_KEY_ID:}
+        key-secret: ${HIGGSFIELD_KEY_SECRET:}
+        resolution: ${HIGGSFIELD_RESOLUTION:720p}
+        usd-per-second: ${HIGGSFIELD_USD_PER_SECOND:0.27}
   mail:
     enabled: ${MAIL_ENABLED:true}
     resend-api-key: ${RESEND_API_KEY:}
@@ -292,6 +300,8 @@ booksmith:
   novela:
     video:
       provider: ${NOVELA_VIDEO_PROVIDER:fake}
+      higgsfield:
+        provider: ${HIGGSFIELD_PROVIDER:fake}
   media:
     bucket: ${MEDIA_BUCKET:booksmith}
     region: ${AWS_REGION:us-east-1}

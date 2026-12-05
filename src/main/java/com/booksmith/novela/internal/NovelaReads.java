@@ -8,6 +8,7 @@ import com.booksmith.novela.internal.NovelaModel.Moment;
 import com.booksmith.novela.internal.NovelaModel.Scene;
 import com.booksmith.novela.internal.NovelaModel.Script;
 import com.booksmith.novela.internal.video.VideoModel;
+import com.booksmith.novela.internal.video.VideoProviders;
 import com.booksmith.universe.api.Universes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -40,7 +41,8 @@ public class NovelaReads {
             select id, title, scene_ids, status, url, error, seconds, created_at, updated_at from novela.films""";
     private static final String SCENE_SELECT = """
             select s.id, s.position, s.description, s.narration, s.character_ids, s.frame_image_id, s.frame_approved_at,
-                   s.video_status, s.video_url, s.video_error, s.frame_reference, s.speaker_id, s.voice, s.lines
+                   s.video_status, s.video_url, s.video_error, s.frame_reference, s.speaker_id, s.voice, s.lines,
+                   s.world_ids, s.camera_shot, s.camera_move, s.lighting, s.seconds
               from novela.scenes s""";
 
     private final JdbcClient jdbc;
@@ -48,6 +50,7 @@ public class NovelaReads {
     private final Universes universes;
     private final Manuscripts manuscripts;
     private final VideoModel video;
+    private final VideoProviders providers;
     private final VideoKeys keys;
     private final Clock clock;
     @org.springframework.beans.factory.annotation.Value("${booksmith.novela.video.usd-per-second:0.48}")
@@ -71,7 +74,8 @@ public class NovelaReads {
         }
         return new Script(novelaId == null ? List.of() : episodes(novelaId, universeOf(ownerId, bookId)),
                 novelaId == null ? List.of() : films(novelaId), novelaId == null ? List.of() : moments(novelaId),
-                !"off".equals(video.provider()), video.seconds(), paused, credit, usdPerSecond);
+                !"off".equals(video.provider()), video.seconds(), paused, credit, usdPerSecond,
+                providers.hasHiggsfield() && keys.house(ownerId), providers.usdPerSecond(VideoProviders.HIGGSFIELD));
     }
 
     UUID novelaId(UUID bookId) {
@@ -178,7 +182,7 @@ public class NovelaReads {
         Map<UUID, String> sheetUrls = new LinkedHashMap<>();
         List<Episode> episodes = new ArrayList<>();
         List<Object[]> rows = jdbc.sql("""
-                        select id, number, title, synopsis, approved_at, chapter_id, chapter_title, film_wanted_at
+                        select id, number, title, synopsis, approved_at, chapter_id, chapter_title, film_wanted_at, screenplay
                           from novela.episodes
                          where novela_id = :novela order by number
                         """)
@@ -186,14 +190,14 @@ public class NovelaReads {
                 .query((rs, i) -> new Object[]{rs.getObject("id", UUID.class), rs.getInt("number"),
                         rs.getString("title"), rs.getString("synopsis"), rs.getTimestamp("approved_at"),
                         rs.getObject("chapter_id", UUID.class), rs.getString("chapter_title"),
-                        rs.getTimestamp("film_wanted_at")})
+                        rs.getTimestamp("film_wanted_at"), rs.getString("screenplay")})
                 .list();
         for (Object[] row : rows) {
             UUID id = (UUID) row[0];
             List<Scene> scenes = jdbc.sql(SCENE_SELECT + " where s.episode_id = :episode order by s.position")
                     .param("episode", id).query((rs, i) -> sceneOf(rs, universeId, sheetUrls)).list();
             episodes.add(new Episode(id, (int) row[1], (String) row[2], (String) row[3], row[4] != null,
-                    (UUID) row[5], (String) row[6], scenes, row[7] != null));
+                    (UUID) row[5], (String) row[6], scenes, row[7] != null, (String) row[8]));
         }
         return episodes;
     }
@@ -207,7 +211,9 @@ public class NovelaReads {
                 frameUrl, frameUrl != null && rs.getTimestamp("frame_approved_at") != null,
                 rs.getString("video_status"), rs.getString("video_url"), rs.getString("video_error"),
                 rs.getString("frame_reference"), rs.getObject("speaker_id", UUID.class), rs.getString("voice"),
-                SceneLines.parse(rs.getString("lines")));
+                SceneLines.parse(rs.getString("lines")), uuids(rs.getArray("world_ids")),
+                rs.getString("camera_shot"), rs.getString("camera_move"), rs.getString("lighting"),
+                rs.getObject("seconds", Integer.class));
     }
 
     private static List<UUID> uuids(Array array) throws SQLException {

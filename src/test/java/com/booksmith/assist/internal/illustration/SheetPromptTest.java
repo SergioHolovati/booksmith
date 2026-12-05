@@ -39,6 +39,28 @@ class SheetPromptTest {
     }
 
     @Test
+    void eachFaceOptionIsADifferentPersonOfTheAgeInTheSheetWithoutFlaggedWords() {
+        var style = new IllustrationPrompt.Style("realistic", true, "vibrant", "rich", "white");
+        var ben = new IllustrationPrompt.Person("Ben", Map.of("apparentAge", "Criança", "hairColor", "Castanho"));
+        String first = IllustrationPrompt.face(style, ben, 0);
+        String second = IllustrationPrompt.face(style, ben, 1);
+        assertThat(first).startsWith("Casting headshot").contains("the face clearly looks the apparent age described (Criança)",
+                "an oval face", "not a fashion model", "no text, no watermark");
+        assertThat(second).contains("a square jawline").doesNotContain("an oval face");
+        assertThat(first.toLowerCase()).doesNotContain("nud", "sexual", "minor", "suggestive");
+    }
+
+    @Test
+    void onlyFaceZeroToThreeIsAFaceOption() {
+        assertThat(IllustrationService.faceVariant("face-0")).isZero();
+        assertThat(IllustrationService.faceVariant("face-3")).isEqualTo(3);
+        assertThat(IllustrationService.faceVariant("face-4")).isNull();
+        assertThat(IllustrationService.faceVariant("face-x")).isNull();
+        assertThat(IllustrationService.faceVariant("page")).isNull();
+        assertThat(IllustrationService.faceVariant(null)).isNull();
+    }
+
+    @Test
     void adjustingAFrameChangesOnlyWhatTheAuthorAskedAndKeepsTheRest() {
         var style = new IllustrationPrompt.Style("anime", true, "vibrant", "rich", "scene");
         String prompt = IllustrationPrompt.frameEdit(style, "Lia no alto do farol", "o lampião na mão esquerda",

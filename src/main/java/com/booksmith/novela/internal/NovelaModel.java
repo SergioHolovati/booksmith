@@ -23,10 +23,47 @@ public final class NovelaModel {
      * @param speakerId      quem diz a narração em voz no vídeo (do elenco); null = o narrador, em off
      * @param voice          o tipo de voz (ex.: "voz de menina de 8 anos"); pode ser vazio
      * @param lines          as falas em ordem (quem diz, o texto e a voz); a narração é a legenda, as falas juntas
+     * @param worldIds       os cenários e objetos da novela que aparecem na cena (folhas no quadro e no vídeo)
+     * @param cameraShot     o plano: {@code wide}, {@code medium}, {@code close}, {@code extreme} ou {@code over}
+     *                       (sobre o ombro); null = o do quadro
+     * @param cameraMove     a câmera: {@code static}, {@code push}, {@code pull}, {@code track}, {@code handheld},
+     *                       {@code orbit}, {@code crane} ou {@code follow}; null = movimento sutil
+     * @param lighting       a luz da cena em poucas palavras (ex.: "fim de tarde, luz dourada pela janela"); pode ser
+     *                       null
      */
     public record Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
                         UUID frameImageId, String frameUrl, boolean frameApproved, String videoState, String videoUrl,
-                        String videoError, String frameReference, UUID speakerId, String voice, List<Line> lines) {
+                        String videoError, String frameReference, UUID speakerId, String voice, List<Line> lines,
+                        List<UUID> worldIds, String cameraShot, String cameraMove, String lighting, Integer seconds) {
+
+        public Scene {
+            worldIds = worldIds == null ? List.of() : List.copyOf(worldIds);
+        }
+
+        /** Sem duração própria: a do gerador. */
+        public Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
+                     UUID frameImageId, String frameUrl, boolean frameApproved, String videoState, String videoUrl,
+                     String videoError, String frameReference, UUID speakerId, String voice, List<Line> lines,
+                     List<UUID> worldIds, String cameraShot, String cameraMove, String lighting) {
+            this(id, position, description, narration, characterIds, frameImageId, frameUrl, frameApproved, videoState,
+                    videoUrl, videoError, frameReference, speakerId, voice, lines, worldIds, cameraShot, cameraMove,
+                    lighting, null);
+        }
+
+        public Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
+                     UUID frameImageId, String frameUrl, boolean frameApproved, String videoState, String videoUrl,
+                     String videoError, String frameReference, UUID speakerId, String voice, List<Line> lines,
+                     List<UUID> worldIds) {
+            this(id, position, description, narration, characterIds, frameImageId, frameUrl, frameApproved, videoState,
+                    videoUrl, videoError, frameReference, speakerId, voice, lines, worldIds, null, null, null);
+        }
+
+        public Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
+                     UUID frameImageId, String frameUrl, boolean frameApproved, String videoState, String videoUrl,
+                     String videoError, String frameReference, UUID speakerId, String voice, List<Line> lines) {
+            this(id, position, description, narration, characterIds, frameImageId, frameUrl, frameApproved, videoState,
+                    videoUrl, videoError, frameReference, speakerId, voice, lines, List.of());
+        }
 
         public Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
                      UUID frameImageId, String frameUrl, boolean frameApproved, String videoState, String videoUrl,
@@ -50,7 +87,12 @@ public final class NovelaModel {
      * {@code filmWanted}: o autor pediu o episódio inteiro e o filme sai sozinho quando a última cena ficar pronta.
      */
     public record Episode(UUID id, int number, String title, String synopsis, boolean approved, UUID chapterId,
-                          String chapterTitle, List<Scene> scenes, boolean filmWanted) {
+                          String chapterTitle, List<Scene> scenes, boolean filmWanted, String screenplay) {
+
+        public Episode(UUID id, int number, String title, String synopsis, boolean approved, UUID chapterId,
+                       String chapterTitle, List<Scene> scenes, boolean filmWanted) {
+            this(id, number, title, synopsis, approved, chapterId, chapterTitle, scenes, filmWanted, null);
+        }
     }
 
     /**
@@ -71,9 +113,11 @@ public final class NovelaModel {
      * {@code videoEnabled}: o servidor tem o gerador de vídeo ligado; {@code videoPaused}: ligado, mas sem crédito na
      * conta usada (os botões de vídeo ficam desligados até recarregar); {@code videoCredit}: de onde sai o crédito
      * ({@code own}, {@code house} ou {@code missing}, que pede a chave); {@code videoUsdPerSecond}: quanto o gerador
-     * cobra por segundo, para a tela mostrar o custo antes de pedir o episódio inteiro.
+     * cobra por segundo, para a tela mostrar o custo antes de pedir o episódio inteiro; {@code higgsfield}: esta conta
+     * pode escolher o segundo gerador (Higgsfield, na conta do Booksmith), que cobra {@code higgsfieldUsdPerSecond}.
      */
     public record Script(List<Episode> episodes, List<Film> films, List<Moment> moments, boolean videoEnabled,
-                         int sceneSeconds, boolean videoPaused, String videoCredit, double videoUsdPerSecond) {
+                         int sceneSeconds, boolean videoPaused, String videoCredit, double videoUsdPerSecond,
+                         boolean higgsfield, double higgsfieldUsdPerSecond) {
     }
 }

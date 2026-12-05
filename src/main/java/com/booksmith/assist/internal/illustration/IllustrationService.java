@@ -44,6 +44,8 @@ public class IllustrationService {
     static final String SHEET = "sheet";
     /** Quadro do storyboard da novela: a cena em pé (9:16), com as folhas aprovadas como referência. */
     static final String FRAME = "frame";
+    /** Folha de um cenário ou de um objeto da novela ({@code format} = {@code location} ou {@code prop}). */
+    static final String WORLD = "world";
     /** Campos do corpo: na folha de referência, só as opções da lista (o texto livre fica de fora). */
     static final Duration WINDOW = Duration.ofDays(7);
     static final Duration QUEUE_WAIT = Duration.ofMinutes(2);
@@ -104,7 +106,17 @@ public class IllustrationService {
                           String format, String framing, String expression, String art, Boolean color, String palette,
                           String detail, String background, String extra, Boolean setAsPortrait, UUID placeId,
                           String timeOfDay, String mood, String shot, UUID bookId, String subject,
-                          List<UUID> referenceImageIds, UUID editImageId, String change) {
+                          List<UUID> referenceImageIds, UUID editImageId, String change, List<WorldRef> world) {
+
+        public Request(String kind, UUID universeId, UUID characterId, List<UUID> characterIds, String scene,
+                       String format, String framing, String expression, String art, Boolean color, String palette,
+                       String detail, String background, String extra, Boolean setAsPortrait, UUID placeId,
+                       String timeOfDay, String mood, String shot, UUID bookId, String subject,
+                       List<UUID> referenceImageIds, UUID editImageId, String change) {
+            this(kind, universeId, characterId, characterIds, scene, format, framing, expression, art, color, palette,
+                    detail, background, extra, setAsPortrait, placeId, timeOfDay, mood, shot, bookId, subject,
+                    referenceImageIds, editImageId, change, null);
+        }
 
         public Request(String kind, UUID universeId, UUID characterId, List<UUID> characterIds, String scene,
                        String format, String framing, String expression, String art, Boolean color, String palette,
@@ -115,6 +127,10 @@ public class IllustrationService {
                     detail, background, extra, setAsPortrait, placeId, timeOfDay, mood, shot, bookId, subject,
                     referenceImageIds, null, null);
         }
+    }
+
+    /** No quadro da novela: a folha aprovada de um cenário ou objeto que aparece na cena. */
+    public record WorldRef(UUID imageId, String kind, String name) {
     }
 
     /** {@code nextAt}: quando volta a haver vaga, se o limite acabou. */
@@ -179,6 +195,7 @@ public class IllustrationService {
             case COVER -> coverPlan(request, book, style, characters);
             case SHEET -> sheetPlan(request, universeId, style, characters);
             case FRAME -> framePlan(request, universeId, style, characters);
+            case WORLD -> worldPlan(request, universeId, style);
             default -> throw ApiException.unprocessable("illustration_invalid", "Escolha retrato, cena ou capa.").withMessageKey("illustration_invalid.6");
         };
         if (!FRAME.equals(request.kind())) {
@@ -222,6 +239,14 @@ public class IllustrationService {
         if (character == null) {
             throw ApiException.unprocessable("illustration_invalid", "Escolha o personagem do retrato.").withMessageKey("illustration_invalid.4");
         }
+        Integer variant = faceVariant(request.format());
+        if (variant != null) {
+            // Opção de rosto do elenco: sem o retrato atual como referência, senão as quatro saem iguais a ele
+            int[] size = IllustrationPrompt.PORTRAIT_SIZE;
+            return new Plan(PORTRAIT, IllustrationPrompt.face(style, person(character), variant), size[0], size[1],
+                    List.of(), List.of(character.id()),
+                    "Rosto de " + character.name() + ", opção " + (variant + 1) + " (IA)", null, isMinor(character));
+        }
         // O retrato atual entra como referência (o novo continua parecido com ele) e, por último, a imagem de exemplo
         // que o autor escolheu (opcional, da galeria do universo), como na folha
         List<String> references = new ArrayList<>(universes.portraitReference(universeId, character.id()).stream().toList());
@@ -236,6 +261,22 @@ public class IllustrationService {
         return new Plan(PORTRAIT, prompt, size[0], size[1], references, List.of(character.id()),
                 "Retrato de " + character.name() + " (IA)", portraitFor, isMinor(character));
     }
+
+    /** {@code face-0} a {@code face-3}: a opção de rosto do elenco da novela; qualquer outro formato → null. */
+    static Integer faceVariant(String format) {
+        if (format == null || !format.startsWith(FACE_FORMAT)) {
+            return null;
+        }
+        try {
+            int variant = Integer.parseInt(format.substring(FACE_FORMAT.length()));
+            return variant >= 0 && variant < IllustrationPrompt.FACE_VARIANTS.size() ? variant : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** O formato do pedido de rosto do elenco, seguido do número da opção. */
+    static final String FACE_FORMAT = "face-";
 
     /** A imagem de exemplo do autor: só uma (a primeira), para não diluir a referência do retrato atual. */
     private static List<UUID> exampleIds(Request request) {
@@ -281,7 +322,7 @@ public class IllustrationService {
                 : sheets.size() == names.size() ? names : null;
         String look = portraits ? "faces and bodies exactly as in the character portraits"
                 : "characters exactly as in the reference sheets";
-        String change = change(request);
+        String change = change(request, cast.minors());
         String prompt;
         if (request.editImageId() != null && !change.isEmpty()) {
             String previous = universes.imageReference(universeId, request.editImageId())
@@ -295,9 +336,42 @@ public class IllustrationService {
                     "vertical cinematic film still, " + look);
             prompt = prompt + " " + IllustrationPrompt.whoIsWho(names, refNames, 1) + ".";
         }
+        // Os cenários e objetos da cena vão depois das pessoas, até o limite de referências do gerador
+        List<String> kinds = new ArrayList<>();
+        List<String> worldNames = new ArrayList<>();
+        int firstWorld = references.size() + 1;
+        for (WorldRef item : request.world() == null ? List.<WorldRef>of() : request.world()) {
+            if (references.size() >= FluxClient.MAX_REFERENCES) {
+                break;
+            }
+            universes.imageReference(universeId, item.imageId()).ifPresent(ref -> {
+                references.add(ref);
+                kinds.add(item.kind());
+                worldNames.add(item.name());
+            });
+        }
+        if (!worldNames.isEmpty()) {
+            prompt = prompt + " " + IllustrationPrompt.worldRefs(kinds, worldNames, firstWorld) + ".";
+        }
         int[] size = IllustrationPrompt.FRAME_SIZE;
         return new Plan(FRAME, prompt, size[0], size[1], references, cast.ids(), "Quadro da novela (IA)", null,
                 cast.minors());
+    }
+
+    /** A folha de um cenário ou objeto da novela: o nome em {@code subject} e a descrição em {@code scene}. */
+    private Plan worldPlan(Request request, UUID universeId, IllustrationPrompt.Style style) {
+        String kind = "prop".equals(request.format()) ? "prop" : "location";
+        List<String> references = new ArrayList<>();
+        boolean example = false;
+        for (UUID imageId : exampleIds(request)) {
+            example = universes.imageReference(universeId, imageId).map(references::add).orElse(false);
+        }
+        String prompt = IllustrationPrompt.world(style, kind, request.subject(), request.scene(), example);
+        int[] size = IllustrationPrompt.SHEET_SIZE;
+        String name = request.subject() == null ? "" : request.subject().strip();
+        return new Plan(WORLD, prompt, size[0], size[1], references,
+                request.placeId() == null ? List.of() : List.of(request.placeId()),
+                ("prop".equals(kind) ? "Objeto: " : "Cenário: ") + name + " (IA)", null, false);
     }
 
     private Plan scenePlan(Request request, UUID universeId, IllustrationPrompt.Style style,
@@ -429,7 +503,7 @@ public class IllustrationService {
                 traits.put(key, label.strip());
             }
         });
-        TraitCheck.requireSafe(character.name(), traits);
+        TraitCheck.requireSafe(character.name(), traits, isMinor(character));
         return new IllustrationPrompt.Person(character.name(), traits);
     }
 
@@ -447,11 +521,16 @@ public class IllustrationService {
     /** {@code minors}: há criança ou adolescente na imagem (filtro do gerador no mais rígido). */
     /** O que mudar, conferido: até 300 caracteres e sem as palavras barradas da ficha (nudez, sensualidade…). */
     static String change(Request request) {
+        return change(request, true);
+    }
+
+    /** @param minors há criança ou adolescente na imagem: a sensualidade também é barrada */
+    static String change(Request request, boolean minors) {
         String change = request.change() == null ? "" : request.change().strip();
         if (change.length() > IllustrationPrompt.MAX_EXTRA) {
             throw ApiException.unprocessable("illustration_change_invalid", "Diga o que mudar em até 300 caracteres.");
         }
-        if (TraitCheck.blocked(change)) {
+        if (TraitCheck.blocked(change, minors)) {
             throw ApiException.unprocessable("illustration_change_blocked",
                     "O pedido de mudança tem palavras que a ilustração não aceita (nudez, roupa íntima, sensualidade). "
                             + "Reescreva o que mudar.");
@@ -464,7 +543,7 @@ public class IllustrationService {
      * prompt pede para mudar só aquilo. Sem o que mudar, gera do zero como antes.
      */
     private Plan adjusted(Plan plan, Request request, UUID universeId) {
-        String change = change(request);
+        String change = change(request, plan.minors());
         if (request.editImageId() == null || change.isEmpty()) {
             return plan;
         }

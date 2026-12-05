@@ -3,6 +3,7 @@ package com.booksmith.novela.web;
 import com.booksmith.identity.api.CurrentUser;
 import com.booksmith.novela.internal.NovelaFilms;
 import com.booksmith.novela.internal.NovelaModel;
+import com.booksmith.novela.internal.NovelaWorld;
 import com.booksmith.novela.internal.NovelaOrganizer;
 import com.booksmith.novela.internal.NovelaReads;
 import com.booksmith.novela.internal.NovelaService;
@@ -40,6 +41,7 @@ class NovelaController {
     private final NovelaFilms films;
     private final com.booksmith.novela.internal.EpisodeVideos episodeVideos;
     private final com.booksmith.novela.internal.VideoKeys keys;
+    private final com.booksmith.novela.internal.NovelaWorld world;
     private final CurrentUser currentUser;
 
     record Access(boolean enabled) {
@@ -100,6 +102,22 @@ class NovelaController {
     }
 
     record ApproveRequest(@NotNull Boolean approved) {
+    }
+
+    /** Quatro opções de rosto do personagem (cada uma conta como 1 ilustração). */
+    @PostMapping(BASE + "/cast/{characterId}/faces")
+    NovelaService.Novela faces(@PathVariable UUID bookId, @PathVariable UUID characterId) {
+        return novelas.generateFaces(currentUser.id(), bookId, characterId);
+    }
+
+    record FaceRequest(@NotNull UUID imageId) {
+    }
+
+    /** O rosto escolhido vira a imagem de exemplo do personagem (não gasta cota). */
+    @PutMapping(BASE + "/cast/{characterId}/face")
+    NovelaService.Novela pickFace(@PathVariable UUID bookId, @PathVariable UUID characterId,
+                                  @RequestBody @Valid FaceRequest request) {
+        return novelas.pickFace(currentUser.id(), bookId, characterId, request.imageId());
     }
 
     /** {@code dataUrl}: PNG, JPEG ou WebP em base64, até 5 MB (o app reduz a imagem antes de enviar). */
@@ -244,17 +262,22 @@ class NovelaController {
 
     /** Pede o vídeo da cena a partir do quadro aprovado; fica pronto em alguns minutos (consulte o roteiro). */
     /** {@code change}: ao refazer, o que mudar no movimento. */
-    record VideoRequest(String change) {
+    /** {@code edit}: ajusta o vídeo pronto (o atual vai como referência e muda só o {@code change}). */
+    /** {@code provider}: {@code fal} (padrão) ou {@code higgsfield} (o segundo gerador, na conta do Booksmith). */
+    record VideoRequest(String change, Boolean edit, String provider) {
     }
 
     @PostMapping(BASE + "/scenes/{sceneId}/video")
     NovelaModel.Scene video(@PathVariable UUID bookId, @PathVariable UUID sceneId,
                              @RequestBody(required = false) VideoRequest request) {
-        return sceneVideos.requestVideo(currentUser.id(), bookId, sceneId, request == null ? null : request.change());
+        return sceneVideos.requestVideo(currentUser.id(), bookId, sceneId, request == null ? null : request.change(),
+                request != null && Boolean.TRUE.equals(request.edit()), request == null ? null : request.provider());
     }
 
     /** {@code scenes}: quantas cenas sem vídeo o autor viu na confirmação do custo. */
-    record EpisodeVideoRequest(@NotNull Integer scenes) {
+    /** {@code change}: refaz o episódio inteiro ajustando o vídeo pronto de cada cena com esta mudança. */
+    /** {@code provider}: como no vídeo da cena. */
+    record EpisodeVideoRequest(@NotNull Integer scenes, String change, String provider) {
     }
 
     /**
@@ -264,7 +287,8 @@ class NovelaController {
     @PostMapping(BASE + "/episodes/{episodeId}/video")
     NovelaModel.Script episodeVideo(@PathVariable UUID bookId, @PathVariable UUID episodeId,
                                     @RequestBody @Valid EpisodeVideoRequest request) {
-        return episodeVideos.requestEpisode(currentUser.id(), bookId, episodeId, request.scenes());
+        return episodeVideos.requestEpisode(currentUser.id(), bookId, episodeId, request.scenes(), request.change(),
+                request.provider());
     }
 
     /** Desiste do filme automático do episódio (os vídeos pedidos continuam). */
@@ -303,5 +327,99 @@ class NovelaController {
     NovelaService.Novela approve(@PathVariable UUID bookId, @PathVariable UUID characterId,
                                  @RequestBody @Valid ApproveRequest request) {
         return novelas.approve(currentUser.id(), bookId, characterId, request.approved());
+    }
+
+    // O mundo da novela: cenários e objetos com folha aprovada, marcados nas cenas
+
+    @GetMapping(BASE + "/world")
+    List<NovelaWorld.Item> world(@PathVariable UUID bookId) {
+        return world.list(currentUser.id(), bookId);
+    }
+
+    /** {@code kind}: {@code location} (cenário) ou {@code prop} (objeto). */
+    record WorldRequest(String kind, String name, String description) {
+    }
+
+    @PostMapping(BASE + "/world")
+    List<NovelaWorld.Item> createWorldItem(@PathVariable UUID bookId, @RequestBody WorldRequest request) {
+        return world.create(currentUser.id(), bookId, request.kind(), request.name(), request.description());
+    }
+
+    @PutMapping(BASE + "/world/{itemId}")
+    List<NovelaWorld.Item> updateWorldItem(@PathVariable UUID bookId, @PathVariable UUID itemId,
+                                           @RequestBody WorldRequest request) {
+        return world.update(currentUser.id(), bookId, itemId, request.name(), request.description());
+    }
+
+    @DeleteMapping(BASE + "/world/{itemId}")
+    List<NovelaWorld.Item> deleteWorldItem(@PathVariable UUID bookId, @PathVariable UUID itemId) {
+        return world.delete(currentUser.id(), bookId, itemId);
+    }
+
+    /** A IA separa os cenários e objetos do roteiro e marca as cenas (gasta um uso de IA). */
+    @PostMapping(BASE + "/world/suggest")
+    List<NovelaWorld.Item> suggestWorld(@PathVariable UUID bookId) {
+        return world.suggest(currentUser.id(), bookId);
+    }
+
+    @PostMapping(BASE + "/world/{itemId}/sheet")
+    NovelaWorld.Item worldSheet(@PathVariable UUID bookId, @PathVariable UUID itemId,
+                                @RequestBody(required = false) SheetRequest request) {
+        return world.generateSheet(currentUser.id(), bookId, itemId, request == null ? null : request.change());
+    }
+
+    @PutMapping(BASE + "/world/{itemId}/approval")
+    NovelaWorld.Item approveWorldItem(@PathVariable UUID bookId, @PathVariable UUID itemId,
+                                      @RequestBody @Valid ApproveRequest request) {
+        return world.approve(currentUser.id(), bookId, itemId, request.approved());
+    }
+
+    @PutMapping(BASE + "/world/{itemId}/example")
+    NovelaWorld.Item worldExample(@PathVariable UUID bookId, @PathVariable UUID itemId,
+                                  @RequestBody @Valid ExampleRequest request) {
+        return world.setExample(currentUser.id(), bookId, itemId, request.dataUrl());
+    }
+
+    @DeleteMapping(BASE + "/world/{itemId}/example")
+    NovelaWorld.Item removeWorldExample(@PathVariable UUID bookId, @PathVariable UUID itemId) {
+        return world.removeExample(currentUser.id(), bookId, itemId);
+    }
+
+    /** A direção da cena: {@code cameraShot} e {@code cameraMove} da lista; {@code lighting} em até 120 caracteres. */
+    /** {@code seconds}: a duração da cena (5, 10 ou 15); null = a do gerador. */
+    record DirectionRequest(String cameraShot, String cameraMove, String lighting, Integer seconds) {
+    }
+
+    record ScreenplayRequest(String screenplay) {
+    }
+
+    /** O autor ajusta o roteiro do episódio (etapa 1). */
+    @PutMapping(BASE + "/episodes/{episodeId}/screenplay")
+    NovelaModel.Script screenplay(@PathVariable UUID bookId, @PathVariable UUID episodeId,
+                                  @RequestBody ScreenplayRequest request) {
+        return studio.editScreenplay(currentUser.id(), bookId, episodeId, request.screenplay());
+    }
+
+    /** As cenas do episódio a partir do roteiro dele (etapa 2); troca as que havia. Gasta um uso de IA. */
+    @PostMapping(BASE + "/episodes/{episodeId}/scenes/write")
+    NovelaModel.Script writeScenes(@PathVariable UUID bookId, @PathVariable UUID episodeId) {
+        return studio.writeScenes(currentUser.id(), bookId, episodeId);
+    }
+
+    @PutMapping(BASE + "/scenes/{sceneId}/direction")
+    NovelaModel.Scene direction(@PathVariable UUID bookId, @PathVariable UUID sceneId,
+                                @RequestBody DirectionRequest request) {
+        return studio.direct(currentUser.id(), bookId, sceneId, request.cameraShot(), request.cameraMove(),
+                request.lighting(), request.seconds());
+    }
+
+    record SceneWorldRequest(@NotNull List<UUID> itemIds) {
+    }
+
+    /** Os cenários e objetos da cena: um cenário e até dois objetos. */
+    @PutMapping(BASE + "/scenes/{sceneId}/world")
+    NovelaModel.Scene sceneWorld(@PathVariable UUID bookId, @PathVariable UUID sceneId,
+                                 @RequestBody @Valid SceneWorldRequest request) {
+        return world.setSceneWorld(currentUser.id(), bookId, sceneId, request.itemIds());
     }
 }

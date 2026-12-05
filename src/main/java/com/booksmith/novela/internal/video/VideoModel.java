@@ -16,10 +16,35 @@ public interface VideoModel {
      *                   quadro é {@code @Image1}, a primeira referência {@code @Image2} e assim por diante
      * @param apiKey     a chave do fornecedor do próprio autor; null = a do Booksmith
      */
-    record Shot(String prompt, String frame, List<String> references, String apiKey) {
+    /**
+     * @param video ao ajustar: o vídeo atual da cena (data URL ou https), que o gerador edita só no que o prompt pede;
+     *              null = gerar do quadro
+     */
+    /**
+     * @param previous continuidade: o vídeo da cena anterior (data URL ou https), que vai como referência para a cena
+     *                 continuar dele; só nos geradores que aceitam ({@link #canContinue()}); null = sem
+     */
+    /**
+     * @param seconds a duração pedida para esta cena; 0 = a do gerador ({@link #seconds()})
+     */
+    record Shot(String prompt, String frame, List<String> references, String apiKey, String video, String previous,
+                int seconds) {
+
+        public Shot(String prompt, String frame, List<String> references, String apiKey, String video,
+                    String previous) {
+            this(prompt, frame, references, apiKey, video, previous, 0);
+        }
+
+        public Shot(String prompt, String frame, List<String> references, String apiKey, String video) {
+            this(prompt, frame, references, apiKey, video, null);
+        }
 
         public Shot(String prompt, String frame, List<String> references) {
-            this(prompt, frame, references, null);
+            this(prompt, frame, references, null, null);
+        }
+
+        public Shot(String prompt, String frame, List<String> references, String apiKey) {
+            this(prompt, frame, references, apiKey, null);
         }
     }
 
@@ -31,12 +56,30 @@ public interface VideoModel {
         return false;
     }
 
+    /** O gerador aceita o vídeo da cena anterior como referência de continuidade (por enquanto, o Higgsfield). */
+    default boolean canContinue() {
+        return false;
+    }
+
+    /** O modelo ajusta um vídeo pronto (o vídeo atual como referência e só o que mudar): o Seedance. */
+    default boolean canEdit() {
+        return usesReferences();
+    }
+
     String provider();
 
     String model();
 
     /** Segundos por cena (o que é cobrado). */
     int seconds();
+
+    /**
+     * Quantos segundos este gerador faz para a duração pedida (0 = a padrão). O Seedance faz 5, 10 e 15; um gerador
+     * que não aceita a duração pedida fica com a mais próxima que aceita.
+     */
+    default int lengthOf(int wanted) {
+        return wanted <= 0 ? seconds() : wanted;
+    }
 
     /**
      * @throws com.booksmith.common.error.ApiException 502 {@code video_failed}; 422 {@code video_moderated}

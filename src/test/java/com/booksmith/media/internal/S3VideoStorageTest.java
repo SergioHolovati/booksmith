@@ -26,6 +26,15 @@ class S3VideoStorageTest {
     }
 
     @Test
+    void withOnlyAdultsNudityInDoubtGoesToTheTeamButClearNudityStillBlocks() {
+        Verdict doubt = S3VideoStorage.worst(List.of(new Verdict(Decision.OK, 0.1),
+                new Verdict(Decision.REVIEW, 0.82, "nudez")), true);
+        assertThat(doubt.decision()).isEqualTo(Decision.REVIEW);
+        Verdict clear = S3VideoStorage.worst(List.of(new Verdict(Decision.BLOCK, 0.98, "nudez")), true);
+        assertThat(clear.decision()).isEqualTo(Decision.BLOCK);
+    }
+
+    @Test
     void violenceGoesToReviewWithTheStrongestFrame() {
         Verdict worst = S3VideoStorage.worst(List.of(new Verdict(Decision.REVIEW, 0.81, "violência"),
                 new Verdict(Decision.REVIEW, 0.93, "ódio"), new Verdict(Decision.OK, 0.2)));

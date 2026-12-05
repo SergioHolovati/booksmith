@@ -60,11 +60,22 @@ public class NovelaService {
      * @param sheetUrl   a folha de referência atual, ou null
      * @param approved   o autor aprovou a folha: é ela que o vídeo vai usar
      * @param exampleUrl a imagem de exemplo do autor (vai como referência na folha), ou null
+     * @param faces      as opções de rosto da última leva (a escolhida é a que está em {@code exampleImageId})
      */
     public record CastMember(UUID characterId, String name, List<String> missing, UUID sheetImageId, String sheetUrl,
-                             boolean approved, UUID exampleImageId, String exampleUrl) {
+                             boolean approved, UUID exampleImageId, String exampleUrl, List<Face> faces) {
+
+        public CastMember(UUID characterId, String name, List<String> missing, UUID sheetImageId, String sheetUrl,
+                          boolean approved, UUID exampleImageId, String exampleUrl) {
+            this(characterId, name, missing, sheetImageId, sheetUrl, approved, exampleImageId, exampleUrl, List.of());
+        }
     }
 
+    /** Uma opção de rosto do personagem (galeria do universo). */
+    public record Face(UUID imageId, String url) {
+    }
+
+    @SuppressWarnings("unchecked")
     @Transactional(readOnly = true)
     public Novela get(UUID ownerId, UUID bookId) {
         Manuscripts.BookBrief book = book(ownerId, bookId);
@@ -73,14 +84,15 @@ public class NovelaService {
                 .query(String.class).single()).orElse(null);
         Map<UUID, Object[]> stored = new HashMap<>();
         novelaId.ifPresent(id -> jdbc.sql("""
-                        select character_id, sheet_image_id, approved_at, example_image_id
+                        select character_id, sheet_image_id, approved_at, example_image_id, face_image_ids
                           from novela.cast_members where novela_id = :id
                         """)
                 .param("id", id)
                 .query(rs -> {
                     stored.put(rs.getObject("character_id", UUID.class),
                             new Object[]{rs.getObject("sheet_image_id", UUID.class), rs.getTimestamp("approved_at"),
-                                    rs.getObject("example_image_id", UUID.class)});
+                                    rs.getObject("example_image_id", UUID.class),
+                                    uuids(rs.getArray("face_image_ids"))});
                 }));
         List<CastMember> cast = new ArrayList<>();
         for (Universes.KnownEntity character : universes.entities(book.universeId())) {
@@ -92,8 +104,12 @@ public class NovelaService {
             String url = sheet == null ? null : universes.imageUrl(book.universeId(), sheet).orElse(null);
             UUID example = row == null ? null : (UUID) row[2];
             String exampleUrl = example == null ? null : universes.imageUrl(book.universeId(), example).orElse(null);
+            List<Face> faces = new ArrayList<>();
+            for (UUID face : row == null ? List.<UUID>of() : (List<UUID>) row[3]) {
+                universes.imageUrl(book.universeId(), face).ifPresent(u -> faces.add(new Face(face, u)));
+            }
             cast.add(new CastMember(character.id(), character.name(), missing(character), url == null ? null : sheet,
-                    url, url != null && row[1] != null, exampleUrl == null ? null : example, exampleUrl));
+                    url, url != null && row[1] != null, exampleUrl == null ? null : example, exampleUrl, faces));
         }
         return new Novela(bookId, book.title(), style, cast);
     }
@@ -157,6 +173,71 @@ public class NovelaService {
         log.info("Folha de referência gerada para a novela {} (personagem {})", novela, characterId);
         return new CastMember(characterId, character.name(), List.of(), sheet.imageId(), sheet.url(), false, example,
                 exampleUrl);
+    }
+
+    /**
+     * Gera as opções de rosto do personagem (cada uma conta como 1 ilustração) e guarda a leva no lugar da anterior.
+     * A ficha precisa estar completa, como na folha: é dela que saem a idade, a pele, o cabelo e os olhos. Sem
+     * transação, pelo mesmo motivo da folha.
+     */
+    public Novela generateFaces(UUID ownerId, UUID bookId, UUID characterId) {
+        Manuscripts.BookBrief book = book(ownerId, bookId);
+        UUID novela = novelaId(bookId).orElseThrow(() -> ApiException.unprocessable("novela_style_required",
+                "Escolha primeiro o estilo da novela."));
+        Universes.KnownEntity character = character(book, characterId);
+        List<String> missing = missing(character);
+        if (!missing.isEmpty()) {
+            throw ApiException.unprocessable("novela_sheet_incomplete",
+                    "Complete a ficha de %s antes: %s.".formatted(character.name(), String.join(", ", missing))).withArgs(character.name(), String.join(", ", missing));
+        }
+        String style = jdbc.sql("select style from novela.novelas where id = :id").param("id", novela)
+                .query(String.class).single();
+        List<CharacterSheets.Sheet> faces = sheets.faces(ownerId, book.universeId(), characterId, style);
+        UUID[] ids = faces.stream().map(CharacterSheets.Sheet::imageId).toArray(UUID[]::new);
+        jdbc.sql("""
+                        insert into novela.cast_members (novela_id, character_id, face_image_ids, updated_at)
+                        values (:novela, :character, :faces, :now)
+                        on conflict (novela_id, character_id) do update
+                           set face_image_ids = excluded.face_image_ids, updated_at = excluded.updated_at
+                        """)
+                .param("novela", novela).param("character", characterId).param("faces", ids)
+                .param("now", Timestamp.from(Instant.now(clock))).update();
+        log.info("{} opções de rosto geradas na novela {} (personagem {})", ids.length, novela, characterId);
+        return get(ownerId, bookId);
+    }
+
+    /**
+     * O autor escolhe um dos rostos: ele vira a imagem de exemplo e guia a próxima folha. A folha atual não muda.
+     *
+     * @throws ApiException 422 {@code novela_face_not_found} se o rosto não é uma das opções do personagem
+     */
+    @Transactional
+    public Novela pickFace(UUID ownerId, UUID bookId, UUID characterId, UUID imageId) {
+        Manuscripts.BookBrief book = book(ownerId, bookId);
+        character(book, characterId);
+        UUID novela = novelaId(bookId).orElseThrow(() -> ApiException.unprocessable("novela_style_required",
+                "Escolha primeiro o estilo da novela."));
+        int changed = imageId == null ? 0 : jdbc.sql("""
+                        update novela.cast_members set example_image_id = :face, updated_at = :now
+                         where novela_id = :novela and character_id = :character and :face = any(face_image_ids)
+                        """)
+                .param("face", imageId).param("now", Timestamp.from(Instant.now(clock)))
+                .param("novela", novela).param("character", characterId).update();
+        if (changed == 0) {
+            throw ApiException.unprocessable("novela_face_not_found", "Esse rosto não é uma das opções do personagem.");
+        }
+        return get(ownerId, bookId);
+    }
+
+    private static List<UUID> uuids(java.sql.Array array) throws java.sql.SQLException {
+        if (array == null) {
+            return List.of();
+        }
+        List<UUID> ids = new ArrayList<>();
+        for (Object id : (Object[]) array.getArray()) {
+            ids.add(id instanceof UUID uuid ? uuid : UUID.fromString(id.toString()));
+        }
+        return ids;
     }
 
     /**

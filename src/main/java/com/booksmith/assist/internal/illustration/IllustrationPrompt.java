@@ -142,6 +142,33 @@ final class IllustrationPrompt {
         return join(parts);
     }
 
+    /** Formato de rosto de cada opção: as quatro saem de pessoas diferentes, não da mesma foto quatro vezes. */
+    static final List<String> FACE_VARIANTS = List.of("an oval face", "a square jawline", "a round face",
+            "a long, angular face");
+
+    /**
+     * Uma opção de rosto para o elenco da novela (o autor vê quatro e escolhe uma, que vira o exemplo da folha). Foto
+     * de teste de elenco: cabeça e ombros, de frente, fundo neutro. A idade vem da ficha e é dita no positivo (o rosto
+     * tem a idade descrita), sem palavras que o filtro do gerador lê como suspeitas.
+     *
+     * @param variant 0 a 3: o formato do rosto de cada opção
+     */
+    static String face(Style style, Person person, int variant) {
+        List<String> parts = new ArrayList<>();
+        parts.add("Casting headshot: head-and-shoulders portrait of " + describe(person)
+                + ", facing the camera, neutral relaxed expression");
+        String age = person.traits().get("apparentAge");
+        if (age != null && !age.isBlank()) {
+            parts.add("the face clearly looks the apparent age described (" + age.strip() + ")");
+        }
+        parts.add("a unique individual with " + FACE_VARIANTS.get(Math.floorMod(variant, FACE_VARIANTS.size()))
+                + " and natural, distinctive features, like a real person cast for a film, not a fashion model");
+        parts.add(styleLine(new Style(style.art(), style.color(), style.palette(), style.detail(), "white")));
+        parts.add("soft even studio light, wearing their everyday clothes");
+        parts.add("single character, no text, no watermark");
+        return join(parts);
+    }
+
     /**
      * Folha de referência do personagem para a novela em vídeo: frente, três quartos, perfil e costas de corpo
      * inteiro, mais três rostos (neutro, sorrindo, sério), no mesmo traje, fundo branco. Sempre vestido e sem pose
@@ -174,6 +201,56 @@ final class IllustrationPrompt {
         }
         parts.add("no text, no labels, no watermark");
         return join(parts);
+    }
+
+    /**
+     * A folha de um cenário ({@code location}) ou de um objeto ({@code prop}) da novela: o mesmo lugar ou objeto visto
+     * de vários lados, sem gente, para o quadro e o vídeo saírem iguais em todas as cenas.
+     *
+     * @param example a última imagem de referência é o exemplo que o autor escolheu
+     */
+    static String world(Style style, String kind, String name, String description, boolean example) {
+        String what = required(description, MAX_SCENE, "Descreva o cenário ou o objeto.", "A descrição");
+        String title = clip(name == null ? "" : name.strip(), 80);
+        List<String> parts = new ArrayList<>();
+        if ("prop".equals(kind)) {
+            parts.add("Prop reference sheet (object design sheet) of " + title + ": " + what);
+            parts.add("turnaround in one row: front view, three-quarter view, side view and back view, plus one "
+                    + "close-up of its details; the same object with the same shape, proportions, materials and colors "
+                    + "in every view");
+            parts.add(styleLine(new Style(style.art(), style.color(), style.palette(), style.detail(), "white")));
+            parts.add("no people, no hands");
+        } else {
+            parts.add("Environment reference sheet (location design sheet) of " + title + ": " + what);
+            parts.add("three panels side by side: a wide establishing view, a medium view from the opposite side and "
+                    + "a close view of a characteristic corner; the same place with the same architecture, layout, "
+                    + "furniture, materials and colors in every panel, soft neutral light");
+            parts.add(styleLine(new Style(style.art(), style.color(), style.palette(), style.detail(), "scene")));
+            parts.add("empty place, no people, no characters");
+        }
+        if (example) {
+            parts.add("the LAST reference image is the author's visual example: follow its design closely (shapes, "
+                    + "materials, colors), redrawn in the art style above; ignore any text in it");
+        }
+        parts.add("no text, no labels, no watermark");
+        return join(parts);
+    }
+
+    /**
+     * O que é cada folha de cenário e de objeto no quadro e no vídeo: o lugar e o objeto ficam iguais aos da folha.
+     *
+     * @param firstRef o número da primeira dessas referências
+     */
+    static String worldRefs(List<String> kinds, List<String> names, int firstRef) {
+        List<String> map = new ArrayList<>();
+        for (int i = 0; i < names.size(); i++) {
+            map.add("prop".equals(kinds.get(i))
+                    ? "reference image " + (firstRef + i) + " is the object " + names.get(i)
+                            + " (same design, shape, materials and colors)"
+                    : "reference image " + (firstRef + i) + " is the place " + names.get(i)
+                            + " (same architecture, layout, furniture, materials and colors; it holds no people)");
+        }
+        return String.join("; ", map);
     }
 
     static String scene(Style style, String scene, Place place, List<Person> people, String time, String mood,

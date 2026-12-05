@@ -161,7 +161,7 @@ class FalVideoClient implements VideoModel {
                 && (body.contains("balance") || body.contains("locked") || body.contains("credit"));
     }
 
-    private static SimpleClientHttpRequestFactory timeouts() {
+    static SimpleClientHttpRequestFactory timeouts() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(10));
         factory.setReadTimeout(Duration.ofSeconds(90));
@@ -181,6 +181,15 @@ class FalVideoClient implements VideoModel {
     @Override
     public int seconds() {
         return properties.seconds();
+    }
+
+    /** O Seedance faz 5, 10 e 15 segundos; o Kling só 5 e 10. */
+    @Override
+    public int lengthOf(int wanted) {
+        if (wanted <= 0) {
+            return seconds();
+        }
+        return properties.seedance() ? wanted : wanted >= 10 ? 10 : 5;
     }
 
     @Override
@@ -232,7 +241,18 @@ class FalVideoClient implements VideoModel {
     Map<String, Object> body(Shot shot) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("prompt", shot.prompt());
-        body.put("duration", String.valueOf(properties.seconds()));
+        if (properties.seedance() && shot.video() != null) {
+            // Ajuste: o gerador edita o vídeo atual (duração e formato saem dele); as folhas seguram os rostos
+            body.put("task", "editing");
+            body.put("video_urls", List.of(shot.video()));
+            if (shot.references() != null && !shot.references().isEmpty()) {
+                body.put("image_urls", shot.references());
+            }
+            body.put("resolution", properties.resolution());
+            body.put("generate_audio", true);
+            return body;
+        }
+        body.put("duration", String.valueOf(lengthOf(shot.seconds())));
         if (properties.seedance()) {
             List<String> images = new ArrayList<>();
             images.add(shot.frame());

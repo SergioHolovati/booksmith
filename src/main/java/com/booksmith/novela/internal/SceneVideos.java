@@ -2,9 +2,12 @@ package com.booksmith.novela.internal;
 
 import com.booksmith.assist.api.Storyboards;
 import com.booksmith.common.error.ApiException;
+import com.booksmith.media.api.VideoStorage;
 import com.booksmith.novela.internal.NovelaModel.Scene;
 import com.booksmith.novela.internal.ScenePrompts.Cast;
+import com.booksmith.novela.internal.ScenePrompts.Place;
 import com.booksmith.novela.internal.video.VideoModel;
+import com.booksmith.novela.internal.video.VideoProviders;
 import com.booksmith.universe.api.Universes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,6 +19,7 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,7 +27,7 @@ import java.util.UUID;
 
 /**
  * O quadro e o vídeo de cada cena. O quadro é uma imagem vertical com as folhas aprovadas do elenco, que o autor
- * aprova; o vídeo é o quadro animado no fal.ai, em segundo plano. O vídeo só sai de quadro aprovado: a imagem custa
+ * aprova; o vídeo é o quadro animado no fal.ai ou no Higgsfield, em segundo plano. O vídeo só sai de quadro aprovado: a imagem custa
  * centavos, o vídeo custa reais.
  */
 @Slf4j
@@ -32,14 +36,18 @@ import java.util.UUID;
 public class SceneVideos {
 
     private static final int MAX_CHANGE = 300;
+    /** O vídeo atual vai em base64 no pedido; uma cena de 5 a 15 s fica bem abaixo disso. */
+    static final int MAX_EDIT_BYTES = 40 * 1024 * 1024;
 
     private final JdbcClient jdbc;
     private final NovelaService novelas;
     private final NovelaReads reads;
     private final Storyboards storyboards;
     private final Universes universes;
-    private final VideoModel video;
+    private final VideoProviders providers;
+    private final VideoStorage videos;
     private final VideoKeys keys;
+    private final NovelaWorld world;
     private final Clock clock;
 
     /**
@@ -65,7 +73,8 @@ public class SceneVideos {
                 .map(NovelaService.CastMember::sheetImageId).toList();
         UUID universeId = reads.universeOf(ownerId, bookId);
         Storyboards.Frame frame = storyboards.frame(ownerId, universeId, scene.characterIds(), sheets,
-                scene.description(), novela.style(), chosen, what.isEmpty() ? null : scene.frameImageId(), what);
+                frameText(scene), novela.style(), chosen, what.isEmpty() ? null : scene.frameImageId(), what,
+                world.approvedFor(bookId, scene));
         jdbc.sql("""
                         update novela.scenes set frame_image_id = :image, frame_approved_at = null,
                                frame_reference = :reference, updated_at = :now
@@ -74,6 +83,19 @@ public class SceneVideos {
                 .param("image", frame.imageId()).param("reference", chosen).param("now", now()).param("id", sceneId)
                 .update();
         return reads.scene(ownerId, bookId, sceneId);
+    }
+
+    /** A descrição do quadro com a direção da cena: o plano (com a lente) e a luz que o autor escolheu. */
+    static String frameText(Scene scene) {
+        StringBuilder text = new StringBuilder(scene.description().strip());
+        String shot = ScenePrompts.shotWords(scene.cameraShot());
+        if (!shot.isEmpty()) {
+            text.append(" Framing: ").append(shot).append('.');
+        }
+        if (scene.lighting() != null && !scene.lighting().isBlank()) {
+            text.append(" Lighting: ").append(scene.lighting().strip()).append('.');
+        }
+        return text.toString();
     }
 
     @Transactional
@@ -94,45 +116,271 @@ public class SceneVideos {
      * @param change ao refazer: o que mudar no movimento (até 300 caracteres); vai no pedido ao gerador de vídeo
      */
     public Scene requestVideo(UUID ownerId, UUID bookId, UUID sceneId, String change) {
+        return requestVideo(ownerId, bookId, sceneId, change, false);
+    }
+
+    /**
+     * Idem; com {@code edit}, ajusta o vídeo pronto em vez de gerar do quadro: o vídeo atual vai como referência e o
+     * gerador muda só o que o autor pediu (como "o que mudar" da imagem). Pede a mudança e o vídeo pronto.
+     */
+    public Scene requestVideo(UUID ownerId, UUID bookId, UUID sceneId, String change, boolean edit) {
+        return requestVideo(ownerId, bookId, sceneId, change, edit, null);
+    }
+
+    /**
+     * Idem, no gerador escolhido: {@code fal} (o principal, com a chave do autor ou a da casa) ou {@code higgsfield}
+     * (sempre a conta do Booksmith, só para as contas da casa). A cena guarda quem fez, para o acompanhamento.
+     */
+    public Scene requestVideo(UUID ownerId, UUID bookId, UUID sceneId, String change, boolean edit, String provider) {
+        return request(ownerId, bookId, sceneId, change, edit, provider, false);
+    }
+
+    /**
+     * Pede o vídeo de uma cena que estava esperando a anterior (continuidade no Higgsfield). Chamado pelo
+     * {@link VideoJobs} quando a anterior termina.
+     */
+    Scene startWaiting(UUID ownerId, UUID bookId, UUID sceneId, String provider) {
+        return request(ownerId, bookId, sceneId, null, false, provider, true);
+    }
+
+    /**
+     * Marca a cena para esperar a anterior ficar pronta (continuidade no Higgsfield, no episódio inteiro): fica na
+     * fila sem pedido no fornecedor até o {@link VideoJobs} pedir.
+     */
+    void queueAfter(UUID sceneId, UUID afterSceneId, String provider) {
+        jdbc.sql("""
+                        update novela.scenes set video_status = 'queued', video_status_url = null,
+                               video_response_url = null, video_error = null, video_requested_at = :now,
+                               video_after = :after, video_provider = :provider, updated_at = :now
+                         where id = :id
+                        """)
+                .param("now", now()).param("after", afterSceneId).param("provider", provider).param("id", sceneId)
+                .update();
+    }
+
+    /** A cena anterior do mesmo episódio: id, estado do vídeo, o vídeo e os cenários e objetos dela. */
+    record Previous(UUID id, String videoState, String videoUrl, List<UUID> worldIds) {
+    }
+
+    java.util.Optional<Previous> previousOf(UUID sceneId) {
+        return jdbc.sql("""
+                        select p.id, p.video_status, p.video_url, p.world_ids
+                          from novela.scenes s
+                          join novela.scenes p on p.episode_id = s.episode_id and p.position < s.position
+                         where s.id = :id
+                         order by p.position desc limit 1
+                        """)
+                .param("id", sceneId)
+                .query((rs, i) -> new Previous(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
+                        uuids(rs.getArray(4))))
+                .optional();
+    }
+
+    /**
+     * A cena continua a anterior quando as duas estão no mesmo cenário (marcado no mundo da novela): sem cenário
+     * marcado, ou em lugares diferentes, o vídeo anterior levaria o lugar errado.
+     */
+    boolean continues(UUID bookId, Scene scene, Previous previous) {
+        UUID here = world.locationOf(bookId, scene.worldIds());
+        return here != null && here.equals(world.locationOf(bookId, previous.worldIds()));
+    }
+
+    private static List<UUID> uuids(java.sql.Array array) throws java.sql.SQLException {
+        if (array == null) {
+            return List.of();
+        }
+        return java.util.Arrays.stream((Object[]) array.getArray())
+                .map(v -> v instanceof UUID u ? u : UUID.fromString(v.toString())).toList();
+    }
+
+    private Scene request(UUID ownerId, UUID bookId, UUID sceneId, String change, boolean edit, String provider,
+                          boolean fromQueue) {
+        String name = providers.require(provider);
+        VideoModel video = providers.get(name);
         NovelaService.Novela novela = novelas.get(ownerId, bookId);
         Scene scene = reads.scene(ownerId, bookId, sceneId);
-        String what = change == null ? "" : change.strip();
-        if (what.length() > MAX_CHANGE) {
-            throw ApiException.unprocessable("novela_video_change_invalid", "Diga o que mudar em até 300 caracteres.");
-        }
+        String what = requireChange(change, edit, adultsOnly(reads.universeOf(ownerId, bookId), scene.characterIds()));
         if (!scene.frameApproved()) {
             throw ApiException.unprocessable("novela_frame_not_approved",
                     "Aprove o quadro da cena antes do vídeo: é dele que o vídeo sai.");
         }
-        if ("queued".equals(scene.videoState())) {
+        if (!fromQueue && "queued".equals(scene.videoState())) {
             throw ApiException.conflict("novela_video_running", "O vídeo desta cena já está sendo feito.", Map.of());
         }
-        String apiKey = keys.keyFor(ownerId).orElse(null);
+        String apiKey = keyFor(ownerId, name);
         if (video.outOfCredit(apiKey)) {
             throw apiKey == null ? VideoModel.noCredit() : VideoModel.noOwnCredit();
         }
         UUID universeId = reads.universeOf(ownerId, bookId);
+        if (edit) {
+            return submit(ownerId, bookId, sceneId, editShot(video, bookId, scene, what, novela, universeId), apiKey,
+                    name);
+        }
         String image = imageReference(universeId, scene.frameImageId())
                 .orElseThrow(() -> ApiException.unprocessable("novela_frame_missing", "O quadro não está mais na galeria.").withMessageKey("novela_frame_missing.4"));
-        VideoModel.Shot shot = video.usesReferences() ? shot(scene, what, image, novela, universeId)
-                : new VideoModel.Shot(ScenePrompts.motionPrompt(scene, what), image, List.of());
-        VideoModel.Job job = video.submit(new VideoModel.Shot(shot.prompt(), shot.frame(), shot.references(), apiKey));
+        // Continuidade (só no Higgsfield): a cena anterior pronta, no mesmo cenário, vai como @Video1
+        String previous = VideoProviders.HIGGSFIELD.equals(name) && video.canContinue()
+                ? previousVideo(bookId, scene) : null;
+        int seconds = video.lengthOf(scene.seconds() == null ? 0 : scene.seconds());
+        VideoModel.Shot shot = video.usesReferences()
+                ? shot(bookId, scene, what, image, novela, universeId, seconds, previous)
+                : new VideoModel.Shot(ScenePrompts.motionPrompt(scene, what), image, List.of(), null, null, null,
+                seconds);
+        return submit(ownerId, bookId, sceneId, shot, apiKey, name);
+    }
+
+    /**
+     * A chave do pedido (null = a da casa). No Higgsfield não há chave do autor: é a conta do Booksmith, então só as
+     * contas da casa usam.
+     */
+    String keyFor(UUID ownerId, String provider) {
+        if (!VideoProviders.HIGGSFIELD.equals(provider)) {
+            return keys.keyFor(ownerId).orElse(null);
+        }
+        if (!keys.house(ownerId)) {
+            throw ApiException.unprocessable("novela_higgsfield_house_only",
+                    "O gerador do Higgsfield usa a conta do Booksmith e ainda não está liberado para esta conta.");
+        }
+        return null;
+    }
+
+    /** O que mudar, no filtro mais rígido (o episódio inteiro pode ter qualquer pessoa). */
+    String requireChange(String change, boolean edit) {
+        return requireChange(change, edit, false);
+    }
+
+    /**
+     * O que mudar: até 300 caracteres e sem palavras barradas; para ajustar o vídeo, obrigatório.
+     *
+     * @param adults só adultos na cena: a sensualidade passa; nudez, roupa íntima e sexo, nunca
+     */
+    String requireChange(String change, boolean edit, boolean adults) {
+        String what = change == null ? "" : change.strip();
+        if (what.length() > MAX_CHANGE) {
+            throw ApiException.unprocessable("novela_video_change_invalid", "Diga o que mudar em até 300 caracteres.");
+        }
+        if (edit && what.isEmpty()) {
+            throw ApiException.unprocessable("novela_video_change_missing", "Diga o que mudar no vídeo.");
+        }
+        if (!what.isEmpty()) {
+            storyboards.requireAllowedChange(what, adults);
+        }
+        return what;
+    }
+
+    /** O ajuste: o vídeo pronto da cena (nossos bytes, o bucket é fechado) e as folhas de quem aparece. */
+    private VideoModel.Shot editShot(VideoModel video, UUID bookId, Scene scene, String change,
+                                     NovelaService.Novela novela, UUID universeId) {
+        if (!video.canEdit()) {
+            throw ApiException.unprocessable("novela_video_edit_unavailable",
+                    "O gerador de vídeo atual não ajusta um vídeo pronto. Refaça a partir do quadro.");
+        }
+        String current = jdbc.sql("select video_url from novela.scenes where id = :id and video_status = 'ready'")
+                .param("id", scene.id()).query(String.class).optional()
+                .orElseThrow(() -> ApiException.unprocessable("novela_video_edit_needs_video",
+                        "A cena ainda não tem vídeo pronto para ajustar."));
+        byte[] mp4 = videos.read(current).orElseThrow(() -> ApiException.unprocessable("novela_video_edit_needs_video",
+                "A cena ainda não tem vídeo pronto para ajustar."));
+        if (mp4.length > MAX_EDIT_BYTES) {
+            throw ApiException.unprocessable("novela_video_edit_too_large",
+                    "Este vídeo é grande demais para ajustar. Refaça a partir do quadro.");
+        }
+        List<Cast> cast = castOf(scene, novela, universeId);
+        List<Place> places = placesOf(bookId, scene, universeId);
+        String data = "data:video/mp4;base64," + Base64.getEncoder().encodeToString(mp4);
+        return new VideoModel.Shot(ScenePrompts.editPrompt(change, cast, places), null,
+                references(cast, places), null, data);
+    }
+
+    /** O vídeo pronto da cena anterior, se ela continua dela (mesmo cenário), como data URL; senão null. */
+    private String previousVideo(UUID bookId, Scene scene) {
+        Previous previous = previousOf(scene.id()).orElse(null);
+        if (previous == null || !"ready".equals(previous.videoState()) || previous.videoUrl() == null
+                || !continues(bookId, scene, previous)) {
+            return null;
+        }
+        byte[] mp4 = videos.read(previous.videoUrl()).orElse(null);
+        if (mp4 == null || mp4.length > MAX_EDIT_BYTES) {
+            return null;
+        }
+        return "data:video/mp4;base64," + Base64.getEncoder().encodeToString(mp4);
+    }
+
+    private Scene submit(UUID ownerId, UUID bookId, UUID sceneId, VideoModel.Shot shot, String apiKey, String provider) {
+        VideoModel video = providers.get(provider);
+        // O ajuste mantém a duração do vídeo atual; o resto usa a da cena
+        int seconds = shot.video() != null ? video.seconds() : video.lengthOf(shot.seconds());
+        VideoModel.Job job = video.submit(new VideoModel.Shot(shot.prompt(), shot.frame(), shot.references(), apiKey,
+                shot.video(), shot.previous(), seconds));
+        boolean adults = adultsOnly(reads.universeOf(ownerId, bookId),
+                reads.scene(ownerId, bookId, sceneId).characterIds());
         jdbc.sql("""
                         update novela.scenes set video_status = 'queued', video_status_url = :status,
                                video_response_url = :response, video_error = null, video_requested_at = :now,
-                               video_seconds = :seconds, video_own_key = :own, updated_at = :now
+                               video_seconds = :seconds, video_own_key = :own, video_provider = :provider,
+                               video_after = null, video_adults = :adults, updated_at = :now
                          where id = :id
                         """)
+                .param("adults", adults)
                 .param("status", job.statusUrl()).param("response", job.responseUrl()).param("now", now())
-                .param("own", apiKey != null)
-                .param("seconds", video.seconds()).param("id", sceneId).update();
-        log.info("Vídeo pedido para a cena {} ({}, {} s)", sceneId, video.model(), video.seconds());
+                .param("own", apiKey != null).param("provider", provider)
+                .param("seconds", seconds).param("id", sceneId).update();
+        log.info("Vídeo pedido para a cena {} ({} {}, {} s{})", sceneId, provider, video.model(), seconds,
+                shot.video() != null ? ", ajuste do vídeo atual" : shot.previous() != null ? ", continuando a anterior" : "");
         return reads.scene(ownerId, bookId, sceneId);
     }
 
     /** O pedido com referências: o quadro aprovado e a folha de cada personagem que aparece (ver ScenePrompts). */
-    private VideoModel.Shot shot(Scene scene, String change, String frame, NovelaService.Novela novela,
-                                 UUID universeId) {
+    private VideoModel.Shot shot(UUID bookId, Scene scene, String change, String frame, NovelaService.Novela novela,
+                                 UUID universeId, int seconds, String previous) {
+        Map<UUID, NovelaService.CastMember> members = castById(novela);
+        List<Cast> cast = castOf(scene, novela, universeId);
+        Map<UUID, String> names = new LinkedHashMap<>();
+        members.forEach((id, member) -> names.put(id, member.name()));
+        List<Place> places = placesOf(bookId, scene, universeId);
+        return new VideoModel.Shot(ScenePrompts.referencePrompt(scene, change, novela.style(), cast, names, places,
+                seconds, previous != null), frame, references(cast, places), null, null, previous, seconds);
+    }
+
+    /** As folhas aprovadas dos cenários e objetos da cena (o lugar primeiro), como referência do vídeo. */
+    private List<Place> placesOf(UUID bookId, Scene scene, UUID universeId) {
+        List<Place> places = new ArrayList<>();
+        for (var item : world.approvedFor(bookId, scene)) {
+            imageReference(universeId, item.imageId()).ifPresent(ref -> places.add(new Place(item.kind(), item.name(), ref)));
+        }
+        return places;
+    }
+
+    private static List<String> references(List<Cast> cast, List<Place> places) {
+        List<String> refs = new ArrayList<>(cast.stream().map(Cast::reference).toList());
+        places.forEach(p -> refs.add(p.reference()));
+        return refs;
+    }
+
+    /**
+     * Só adultos na cena: ao menos um personagem e todos com idade aparente na ficha que não seja criança nem
+     * adolescente. Sem idade, ou sem ninguém identificado, conta como se pudesse haver menor (o mais rígido).
+     */
+    boolean adultsOnly(UUID universeId, List<UUID> characterIds) {
+        if (universeId == null || characterIds == null || characterIds.isEmpty()) {
+            return false;
+        }
+        Map<UUID, Universes.KnownEntity> entities = new java.util.HashMap<>();
+        universes.entities(universeId).forEach(e -> entities.put(e.id(), e));
+        return characterIds.stream().allMatch(id -> adult(entities.get(id)));
+    }
+
+    static boolean adult(Universes.KnownEntity character) {
+        if (character == null) {
+            return false;
+        }
+        Universes.Trait age = character.appearance().get("apparentAge");
+        return age != null && age.value() != null && !age.value().isBlank()
+                && !"child".equals(age.value()) && !"teen".equals(age.value());
+    }
+
+    /** As folhas aprovadas de quem aparece na cena, como referência de rosto. */
+    private List<Cast> castOf(Scene scene, NovelaService.Novela novela, UUID universeId) {
         Map<UUID, NovelaService.CastMember> members = castById(novela);
         List<Cast> cast = new ArrayList<>();
         for (UUID id : scene.characterIds()) {
@@ -142,10 +390,7 @@ public class SceneVideos {
             }
             imageReference(universeId, member.sheetImageId()).ifPresent(ref -> cast.add(new Cast(member.name(), ref)));
         }
-        Map<UUID, String> names = new LinkedHashMap<>();
-        members.forEach((id, member) -> names.put(id, member.name()));
-        return new VideoModel.Shot(ScenePrompts.referencePrompt(scene, change, novela.style(), cast, names), frame,
-                cast.stream().map(Cast::reference).toList());
+        return cast;
     }
 
     /** A imagem para o gerador: a URL dele, ou nossos bytes como data URL (o bucket é fechado). */

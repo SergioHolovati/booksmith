@@ -4,7 +4,13 @@ import com.booksmith.assist.api.CharacterSheets;
 import com.booksmith.common.error.ApiException;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /** A folha de referência pelo mesmo caminho das outras ilustrações (cota, fila, moderação, galeria). */
 @Service
@@ -39,5 +45,41 @@ class CharacterSheetService implements CharacterSheets {
                 currentImageId, change);
         IllustrationService.Result result = illustrations.generate(ownerId, request);
         return new Sheet(result.imageId(), result.url());
+    }
+
+    @Override
+    public List<Sheet> faces(UUID ownerId, UUID universeId, UUID characterId, String style) {
+        if (style == null || !STYLES.contains(style)) {
+            throw ApiException.unprocessable("novela_invalid_style", "Escolha o estilo da novela.");
+        }
+        List<Future<IllustrationService.Result>> jobs = new ArrayList<>();
+        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (int variant = 0; variant < FACES; variant++) {
+                var request = new IllustrationService.Request(IllustrationService.PORTRAIT, universeId, characterId,
+                        null, null, IllustrationService.FACE_FORMAT + variant, "face", "neutral", style, true,
+                        "vibrant", "rich", "white", null, false, null, null, null, null, null, null, null);
+                jobs.add(pool.submit(() -> illustrations.generate(ownerId, request)));
+            }
+        }
+        List<Sheet> faces = new ArrayList<>();
+        RuntimeException first = null;
+        for (Future<IllustrationService.Result> job : jobs) {
+            try {
+                IllustrationService.Result result = job.get();
+                faces.add(new Sheet(result.imageId(), result.url()));
+            } catch (ExecutionException e) {
+                if (first == null) {
+                    first = e.getCause() instanceof RuntimeException runtime ? runtime
+                            : new IllegalStateException(e.getCause());
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+        }
+        if (faces.isEmpty() && first != null) {
+            throw first;
+        }
+        return faces;
     }
 }

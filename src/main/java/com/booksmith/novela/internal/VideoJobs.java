@@ -3,6 +3,7 @@ package com.booksmith.novela.internal;
 import com.booksmith.common.error.ApiException;
 import com.booksmith.media.api.VideoStorage;
 import com.booksmith.novela.internal.video.VideoModel;
+import com.booksmith.novela.internal.video.VideoProviders;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -16,7 +17,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Acompanha os vídeos pedidos: a cada 15 segundos consulta o fornecedor; o pronto é baixado e guardado no nosso
+ * Acompanha os vídeos pedidos: a cada 15 segundos consulta o fornecedor que fez cada um (fal.ai ou Higgsfield); o pronto é baixado e guardado no nosso
  * armazenamento (o link do fornecedor expira). Pedido parado há mais de 20 minutos vira falha.
  */
 @Slf4j
@@ -26,46 +27,55 @@ class VideoJobs {
     static final Duration GIVE_UP = Duration.ofMinutes(20);
 
     private final JdbcClient jdbc;
-    private final VideoModel video;
+    private final VideoProviders providers;
     private final VideoStorage storage;
     private final VideoKeys keys;
     private final Clock clock;
 
     /** O custo de cada vídeo no livro-caixa (null nos testes). */
     private com.booksmith.common.costs.CostLedger ledger;
-    private double usdPerSecond = 0.48;
-    private String model = "?";
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    void setLedger(com.booksmith.common.costs.CostLedger ledger,
-                   @org.springframework.beans.factory.annotation.Value("${booksmith.novela.video.usd-per-second:0.48}") double usdPerSecond,
-                   com.booksmith.novela.internal.video.VideoProperties properties) {
+    void setLedger(com.booksmith.common.costs.CostLedger ledger) {
         this.ledger = ledger;
-        this.usdPerSecond = usdPerSecond;
-        this.model = properties.model();
     }
 
     /** Monta o filme dos episódios pedidos inteiros quando a última cena fica pronta (null nos testes). */
     private EpisodeVideos episodes;
+
+    /** Pede as cenas que esperavam a anterior (continuidade no Higgsfield); null nos testes. */
+    private SceneVideos sceneVideos;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setSceneVideos(@org.springframework.context.annotation.Lazy SceneVideos sceneVideos) {
+        this.sceneVideos = sceneVideos;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setEpisodes(@org.springframework.context.annotation.Lazy EpisodeVideos episodes) {
         this.episodes = episodes;
     }
 
-    VideoJobs(JdbcClient jdbc, VideoModel video, VideoStorage storage, VideoKeys keys, Clock clock) {
+    VideoJobs(JdbcClient jdbc, VideoProviders providers, VideoStorage storage, VideoKeys keys, Clock clock) {
         this.keys = keys;
         this.jdbc = jdbc;
-        this.video = video;
+        this.providers = providers;
         this.storage = storage;
         this.clock = clock;
     }
 
+    /** {@code provider}: quem fez o vídeo ({@code fal} nos pedidos de antes do Higgsfield). */
+    /** {@code adults}: só adultos na cena quando o vídeo foi pedido (a moderação é menos rígida com decote). */
     record Pending(UUID sceneId, UUID ownerId, String statusUrl, String responseUrl, Instant requestedAt,
-                   boolean ownKey) {
+                   boolean ownKey, String provider, boolean adults) {
+
+        Pending(UUID sceneId, UUID ownerId, String statusUrl, String responseUrl, Instant requestedAt,
+                boolean ownKey, String provider) {
+            this(sceneId, ownerId, statusUrl, responseUrl, requestedAt, ownKey, provider, false);
+        }
 
         Pending(UUID sceneId, UUID ownerId, String statusUrl, String responseUrl, Instant requestedAt) {
-            this(sceneId, ownerId, statusUrl, responseUrl, requestedAt, false);
+            this(sceneId, ownerId, statusUrl, responseUrl, requestedAt, false, VideoProviders.FAL);
         }
     }
 
@@ -73,16 +83,17 @@ class VideoJobs {
     void poll() {
         List<Pending> pending = jdbc.sql("""
                         select s.id, n.owner_id, s.video_status_url, s.video_response_url, s.video_requested_at,
-                               s.video_own_key
+                               s.video_own_key, coalesce(s.video_provider, 'fal'), s.video_adults
                           from novela.scenes s
                           join novela.episodes e on e.id = s.episode_id
                           join novela.novelas n on n.id = e.novela_id
-                         where s.video_status = 'queued'
+                         where s.video_status = 'queued' and s.video_status_url is not null
                          order by s.video_requested_at
                          limit 20
                         """)
                 .query((rs, i) -> new Pending(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
-                        rs.getString(4), rs.getTimestamp(5).toInstant(), rs.getBoolean(6)))
+                        rs.getString(4), rs.getTimestamp(5).toInstant(), rs.getBoolean(6), rs.getString(7),
+                        rs.getBoolean(8)))
                 .list();
         for (Pending job : pending) {
             try {
@@ -91,11 +102,52 @@ class VideoJobs {
                 log.warn("Vídeo da cena {}: falha ao acompanhar ({})", job.sceneId(), e.getMessage());
             }
         }
+        startWaiting();
         if (episodes != null) {
             try {
                 episodes.assembleReady();
             } catch (RuntimeException e) {
                 log.warn("Episódios inteiros: falha ao montar os filmes ({})", e.getMessage());
+            }
+        }
+    }
+
+    /**
+     * As cenas que esperavam a anterior: quando ela termina (pronta, recusada ou com falha) ou some, pede o vídeo; a
+     * continuidade só entra se a anterior ficou pronta. Erro no pedido (sem saldo, quadro apagado) vira falha da cena.
+     */
+    void startWaiting() {
+        if (sceneVideos == null) {
+            return;
+        }
+        record Waiting(UUID sceneId, UUID ownerId, UUID bookId, String provider) {
+        }
+        List<Waiting> waiting = jdbc.sql("""
+                        select s.id, n.owner_id, n.book_id, coalesce(s.video_provider, 'fal')
+                          from novela.scenes s
+                          join novela.episodes e on e.id = s.episode_id
+                          join novela.novelas n on n.id = e.novela_id
+                          left join novela.scenes a on a.id = s.video_after
+                         where s.video_status = 'queued' and s.video_status_url is null
+                           and (a.id is null or a.video_status is distinct from 'queued')
+                         order by s.video_requested_at
+                         limit 10
+                        """)
+                .query((rs, i) -> new Waiting(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        rs.getObject(3, UUID.class), rs.getString(4)))
+                .list();
+        for (Waiting w : waiting) {
+            try {
+                sceneVideos.startWaiting(w.ownerId(), w.bookId(), w.sceneId(), w.provider());
+            } catch (ApiException e) {
+                if ("video_busy".equals(e.getCode())) {
+                    // Fila cheia no fornecedor: tenta na próxima volta
+                    continue;
+                }
+                finish(w.sceneId(), "failed", null, e.getMessage());
+                log.info("Cena {} esperava a anterior e não pôde ser pedida ({})", w.sceneId(), e.getCode());
+            } catch (RuntimeException e) {
+                log.warn("Cena {}: falha ao pedir depois da anterior ({})", w.sceneId(), e.getMessage());
             }
         }
     }
@@ -110,14 +162,18 @@ class VideoJobs {
                 return;
             }
         }
-        VideoModel.Check result = video.check(new VideoModel.Job(job.statusUrl(), job.responseUrl(), apiKey));
+        if (VideoProviders.HIGGSFIELD.equals(job.provider()) && !providers.hasHiggsfield()) {
+            finish(job.sceneId(), "failed", null, "O gerador do Higgsfield foi desligado antes de o vídeo ficar pronto. Refaça.");
+            return;
+        }
+        VideoModel.Check result = providers.get(job.provider()).check(new VideoModel.Job(job.statusUrl(), job.responseUrl(), apiKey));
         switch (result.state()) {
             case "ready" -> {
                 // A fal.ai cobra ao gerar, mesmo se a nossa moderação recusar depois
                 charge(job);
                 String url;
                 try {
-                    url = storage.store(job.ownerId(), result.bytes(), job.sceneId());
+                    url = storage.store(job.ownerId(), result.bytes(), job.sceneId(), job.adults());
                 } catch (ApiException e) {
                     switch (e.getCode()) {
                         // A moderação recusou: o autor muda a cena; o vídeo não foi guardado
@@ -142,13 +198,15 @@ class VideoJobs {
 
     private void charge(Pending job) {
         // O gerador de teste (ambiente local) não custa nada
+        VideoModel video = providers.get(job.provider());
         if (ledger == null || "fake".equals(video.provider())) {
             return;
         }
         int seconds = jdbc.sql("select coalesce(video_seconds, 0) from novela.scenes where id = :id")
                 .param("id", job.sceneId()).query(Integer.class).optional().orElse(0);
         if (seconds > 0) {
-            ledger.record("fal", model, "video", job.ownerId(), seconds, "seconds", seconds * usdPerSecond, job.ownKey());
+            ledger.record(video.provider(), video.model(), "video", job.ownerId(), seconds, "seconds",
+                    seconds * providers.usdPerSecond(job.provider()), job.ownKey());
         }
     }
 
@@ -161,7 +219,8 @@ class VideoJobs {
     private void finish(UUID sceneId, String state, String url, String error) {
         jdbc.sql("""
                         update novela.scenes set video_status = :state, video_url = coalesce(:url, video_url),
-                               video_error = :error, video_status_url = null, video_response_url = null, updated_at = :now
+                               video_error = :error, video_status_url = null, video_response_url = null, video_after = null,
+                               updated_at = :now
                          where id = :id and video_status = 'queued'
                         """)
                 .param("state", state).param("url", url).param("error", error)

@@ -39,6 +39,16 @@ class FakeVideoModel implements VideoModel {
     }
 
     @Override
+    public boolean canContinue() {
+        return true;
+    }
+
+    @Override
+    public boolean canEdit() {
+        return true;
+    }
+
+    @Override
     public Job submit(Shot shot) {
         return new Job("fake://status", "fake://result");
     }

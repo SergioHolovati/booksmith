@@ -5,6 +5,7 @@ import com.booksmith.novela.internal.NovelaModel.Episode;
 import com.booksmith.novela.internal.NovelaModel.Scene;
 import com.booksmith.novela.internal.NovelaModel.Script;
 import com.booksmith.novela.internal.video.VideoModel;
+import com.booksmith.novela.internal.video.VideoProviders;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -32,8 +33,7 @@ public class EpisodeVideos {
     private final NovelaReads reads;
     private final SceneVideos sceneVideos;
     private final NovelaFilms films;
-    private final VideoModel video;
-    private final VideoKeys keys;
+    private final VideoProviders providers;
     private final Clock clock;
 
     /** As cenas do episódio que ainda precisam de vídeo (nem prontas, nem sendo feitas). */
@@ -49,6 +49,24 @@ public class EpisodeVideos {
      *                 recusa em vez de gastar diferente do combinado
      */
     public Script requestEpisode(UUID ownerId, UUID bookId, UUID episodeId, int expected) {
+        return requestEpisode(ownerId, bookId, episodeId, expected, null);
+    }
+
+    /**
+     * Idem; com {@code change}, refaz o episódio inteiro ajustando o vídeo pronto de cada cena (o vídeo atual vai como
+     * referência e muda só o que o autor pediu, como na imagem) e monta o filme de novo. Pede todas as cenas prontas.
+     */
+    public Script requestEpisode(UUID ownerId, UUID bookId, UUID episodeId, int expected, String change) {
+        return requestEpisode(ownerId, bookId, episodeId, expected, change, null);
+    }
+
+    /** Idem, no gerador escolhido ({@code fal} ou {@code higgsfield}; ver {@link SceneVideos#requestVideo}). */
+    public Script requestEpisode(UUID ownerId, UUID bookId, UUID episodeId, int expected, String change,
+                                 String provider) {
+        String name = providers.require(provider);
+        VideoModel video = providers.get(name);
+        boolean redo = change != null && !change.isBlank();
+        String what = redo ? sceneVideos.requireChange(change, true) : null;
         novelas.get(ownerId, bookId);
         UUID novelaId = reads.novelaId(bookId);
         reads.requireEpisode(novelaId, episodeId);
@@ -60,7 +78,11 @@ public class EpisodeVideos {
                             "O episódio inteiro vai de 1 a %d cenas.".formatted(NovelaModel.MAX_FILM_SCENES))
                     .withArgs(NovelaModel.MAX_FILM_SCENES);
         }
-        List<Scene> todo = missing(episode);
+        if (redo && !episode.scenes().stream().allMatch(s -> "ready".equals(s.videoState()))) {
+            throw ApiException.unprocessable("novela_episode_not_ready",
+                    "Para refazer o episódio com uma mudança, todas as cenas precisam ter o vídeo pronto.");
+        }
+        List<Scene> todo = redo ? episode.scenes() : missing(episode);
         long unapproved = todo.stream().filter(s -> !s.frameApproved()).count();
         if (unapproved > 0) {
             throw ApiException.unprocessable("novela_episode_frames_pending",
@@ -71,7 +93,7 @@ public class EpisodeVideos {
                     "O episódio mudou desde a confirmação. Confira o custo de novo.", Map.of("scenes", todo.size()));
         }
         if (!todo.isEmpty()) {
-            String apiKey = keys.keyFor(ownerId).orElse(null);
+            String apiKey = sceneVideos.keyFor(ownerId, name);
             if (video.outOfCredit(apiKey)) {
                 throw apiKey == null ? VideoModel.noCredit() : VideoModel.noOwnCredit();
             }
@@ -80,9 +102,17 @@ public class EpisodeVideos {
         jdbc.sql("update novela.episodes set film_wanted_at = :now, updated_at = :now where id = :id")
                 .param("now", now()).param("id", episodeId).update();
         int asked = 0;
+        // Continuidade (só no Higgsfield): a cena no mesmo cenário da anterior espera o vídeo dela ficar pronto
+        boolean chain = !redo && VideoProviders.HIGGSFIELD.equals(name) && video.canContinue();
         for (Scene scene : todo) {
             try {
-                sceneVideos.requestVideo(ownerId, bookId, scene.id(), null);
+                SceneVideos.Previous previous = chain ? sceneVideos.previousOf(scene.id()).orElse(null) : null;
+                if (previous != null && "queued".equals(previous.videoState())
+                        && sceneVideos.continues(bookId, scene, previous)) {
+                    sceneVideos.queueAfter(scene.id(), previous.id(), name);
+                } else {
+                    sceneVideos.requestVideo(ownerId, bookId, scene.id(), what, redo, name);
+                }
                 asked++;
             } catch (ApiException e) {
                 // As que já foram pedidas continuam (e o filme sai quando o autor refizer a que parou); se nenhuma
@@ -95,7 +125,8 @@ public class EpisodeVideos {
                 throw e;
             }
         }
-        log.info("Episódio {}: {} vídeos pedidos de uma vez ({} s cada)", episodeId, asked, video.seconds());
+        log.info("Episódio {}: {} vídeos pedidos de uma vez ({}, {} s cada{})", episodeId, asked, name, video.seconds(),
+                redo ? ", ajustando os prontos" : "");
         assembleReady();
         return reads.script(ownerId, bookId);
     }
