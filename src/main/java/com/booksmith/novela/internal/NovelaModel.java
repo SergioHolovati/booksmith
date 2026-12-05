@@ -71,9 +71,11 @@ public final class NovelaModel {
      * {@code videoEnabled}: o servidor tem o gerador de vídeo ligado; {@code videoPaused}: ligado, mas sem crédito na
      * conta usada (os botões de vídeo ficam desligados até recarregar); {@code videoCredit}: de onde sai o crédito
      * ({@code own}, {@code house} ou {@code missing}, que pede a chave); {@code videoUsdPerSecond}: quanto o gerador
-     * cobra por segundo, para a tela mostrar o custo antes de pedir o episódio inteiro.
+     * cobra por segundo, para a tela mostrar o custo antes de pedir o episódio inteiro; {@code higgsfield}: esta conta
+     * pode escolher o segundo gerador (Higgsfield, na conta do Booksmith), que cobra {@code higgsfieldUsdPerSecond}.
      */
     public record Script(List<Episode> episodes, List<Film> films, List<Moment> moments, boolean videoEnabled,
-                         int sceneSeconds, boolean videoPaused, String videoCredit, double videoUsdPerSecond) {
+                         int sceneSeconds, boolean videoPaused, String videoCredit, double videoUsdPerSecond,
+                         boolean higgsfield, double higgsfieldUsdPerSecond) {
     }
 }

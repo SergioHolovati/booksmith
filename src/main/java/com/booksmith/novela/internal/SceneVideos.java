@@ -6,6 +6,7 @@ import com.booksmith.media.api.VideoStorage;
 import com.booksmith.novela.internal.NovelaModel.Scene;
 import com.booksmith.novela.internal.ScenePrompts.Cast;
 import com.booksmith.novela.internal.video.VideoModel;
+import com.booksmith.novela.internal.video.VideoProviders;
 import com.booksmith.universe.api.Universes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,7 +26,7 @@ import java.util.UUID;
 
 /**
  * O quadro e o vídeo de cada cena. O quadro é uma imagem vertical com as folhas aprovadas do elenco, que o autor
- * aprova; o vídeo é o quadro animado no fal.ai, em segundo plano. O vídeo só sai de quadro aprovado: a imagem custa
+ * aprova; o vídeo é o quadro animado no fal.ai ou no Higgsfield, em segundo plano. O vídeo só sai de quadro aprovado: a imagem custa
  * centavos, o vídeo custa reais.
  */
 @Slf4j
@@ -42,7 +43,7 @@ public class SceneVideos {
     private final NovelaReads reads;
     private final Storyboards storyboards;
     private final Universes universes;
-    private final VideoModel video;
+    private final VideoProviders providers;
     private final VideoStorage videos;
     private final VideoKeys keys;
     private final Clock clock;
@@ -107,6 +108,16 @@ public class SceneVideos {
      * gerador muda só o que o autor pediu (como "o que mudar" da imagem). Pede a mudança e o vídeo pronto.
      */
     public Scene requestVideo(UUID ownerId, UUID bookId, UUID sceneId, String change, boolean edit) {
+        return requestVideo(ownerId, bookId, sceneId, change, edit, null);
+    }
+
+    /**
+     * Idem, no gerador escolhido: {@code fal} (o principal, com a chave do autor ou a da casa) ou {@code higgsfield}
+     * (sempre a conta do Booksmith, só para as contas da casa). A cena guarda quem fez, para o acompanhamento.
+     */
+    public Scene requestVideo(UUID ownerId, UUID bookId, UUID sceneId, String change, boolean edit, String provider) {
+        String name = providers.require(provider);
+        VideoModel video = providers.get(name);
         NovelaService.Novela novela = novelas.get(ownerId, bookId);
         Scene scene = reads.scene(ownerId, bookId, sceneId);
         String what = requireChange(change, edit);
@@ -117,19 +128,34 @@ public class SceneVideos {
         if ("queued".equals(scene.videoState())) {
             throw ApiException.conflict("novela_video_running", "O vídeo desta cena já está sendo feito.", Map.of());
         }
-        String apiKey = keys.keyFor(ownerId).orElse(null);
+        String apiKey = keyFor(ownerId, name);
         if (video.outOfCredit(apiKey)) {
             throw apiKey == null ? VideoModel.noCredit() : VideoModel.noOwnCredit();
         }
         UUID universeId = reads.universeOf(ownerId, bookId);
         if (edit) {
-            return submit(ownerId, bookId, sceneId, editShot(scene, what, novela, universeId), apiKey);
+            return submit(ownerId, bookId, sceneId, editShot(video, scene, what, novela, universeId), apiKey, name);
         }
         String image = imageReference(universeId, scene.frameImageId())
                 .orElseThrow(() -> ApiException.unprocessable("novela_frame_missing", "O quadro não está mais na galeria.").withMessageKey("novela_frame_missing.4"));
         VideoModel.Shot shot = video.usesReferences() ? shot(scene, what, image, novela, universeId)
                 : new VideoModel.Shot(ScenePrompts.motionPrompt(scene, what), image, List.of());
-        return submit(ownerId, bookId, sceneId, shot, apiKey);
+        return submit(ownerId, bookId, sceneId, shot, apiKey, name);
+    }
+
+    /**
+     * A chave do pedido (null = a da casa). No Higgsfield não há chave do autor: é a conta do Booksmith, então só as
+     * contas da casa usam.
+     */
+    String keyFor(UUID ownerId, String provider) {
+        if (!VideoProviders.HIGGSFIELD.equals(provider)) {
+            return keys.keyFor(ownerId).orElse(null);
+        }
+        if (!keys.house(ownerId)) {
+            throw ApiException.unprocessable("novela_higgsfield_house_only",
+                    "O gerador do Higgsfield usa a conta do Booksmith e ainda não está liberado para esta conta.");
+        }
+        return null;
     }
 
     /** O que mudar: até 300 caracteres e sem palavras barradas; para ajustar o vídeo, obrigatório. */
@@ -148,7 +174,7 @@ public class SceneVideos {
     }
 
     /** O ajuste: o vídeo pronto da cena (nossos bytes, o bucket é fechado) e as folhas de quem aparece. */
-    private VideoModel.Shot editShot(Scene scene, String change, NovelaService.Novela novela, UUID universeId) {
+    private VideoModel.Shot editShot(VideoModel video, Scene scene, String change, NovelaService.Novela novela, UUID universeId) {
         if (!video.canEdit()) {
             throw ApiException.unprocessable("novela_video_edit_unavailable",
                     "O gerador de vídeo atual não ajusta um vídeo pronto. Refaça a partir do quadro.");
@@ -169,19 +195,21 @@ public class SceneVideos {
                 cast.stream().map(Cast::reference).toList(), null, data);
     }
 
-    private Scene submit(UUID ownerId, UUID bookId, UUID sceneId, VideoModel.Shot shot, String apiKey) {
+    private Scene submit(UUID ownerId, UUID bookId, UUID sceneId, VideoModel.Shot shot, String apiKey, String provider) {
+        VideoModel video = providers.get(provider);
         VideoModel.Job job = video.submit(new VideoModel.Shot(shot.prompt(), shot.frame(), shot.references(), apiKey,
                 shot.video()));
         jdbc.sql("""
                         update novela.scenes set video_status = 'queued', video_status_url = :status,
                                video_response_url = :response, video_error = null, video_requested_at = :now,
-                               video_seconds = :seconds, video_own_key = :own, updated_at = :now
+                               video_seconds = :seconds, video_own_key = :own, video_provider = :provider,
+                               updated_at = :now
                          where id = :id
                         """)
                 .param("status", job.statusUrl()).param("response", job.responseUrl()).param("now", now())
-                .param("own", apiKey != null)
+                .param("own", apiKey != null).param("provider", provider)
                 .param("seconds", video.seconds()).param("id", sceneId).update();
-        log.info("Vídeo pedido para a cena {} ({}, {} s{})", sceneId, video.model(), video.seconds(),
+        log.info("Vídeo pedido para a cena {} ({} {}, {} s{})", sceneId, provider, video.model(), video.seconds(),
                 shot.video() == null ? "" : ", ajuste do vídeo atual");
         return reads.scene(ownerId, bookId, sceneId);
     }

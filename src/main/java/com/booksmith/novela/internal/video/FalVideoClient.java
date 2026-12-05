@@ -161,7 +161,7 @@ class FalVideoClient implements VideoModel {
                 && (body.contains("balance") || body.contains("locked") || body.contains("credit"));
     }
 
-    private static SimpleClientHttpRequestFactory timeouts() {
+    static SimpleClientHttpRequestFactory timeouts() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(10));
         factory.setReadTimeout(Duration.ofSeconds(90));

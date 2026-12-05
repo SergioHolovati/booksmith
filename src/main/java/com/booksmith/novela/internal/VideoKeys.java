@@ -108,7 +108,7 @@ public class VideoKeys {
     }
 
     /** Da casa: as contas da lista, ou todas com o gerador de teste (que não custa nada). */
-    private boolean house(UUID ownerId) {
+    boolean house(UUID ownerId) {
         return "fake".equals(video.provider()) || properties.houseUsers().contains(ownerId);
     }
 

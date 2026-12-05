@@ -8,6 +8,7 @@ import com.booksmith.novela.internal.NovelaModel.Moment;
 import com.booksmith.novela.internal.NovelaModel.Scene;
 import com.booksmith.novela.internal.NovelaModel.Script;
 import com.booksmith.novela.internal.video.VideoModel;
+import com.booksmith.novela.internal.video.VideoProviders;
 import com.booksmith.universe.api.Universes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -48,6 +49,7 @@ public class NovelaReads {
     private final Universes universes;
     private final Manuscripts manuscripts;
     private final VideoModel video;
+    private final VideoProviders providers;
     private final VideoKeys keys;
     private final Clock clock;
     @org.springframework.beans.factory.annotation.Value("${booksmith.novela.video.usd-per-second:0.48}")
@@ -71,7 +73,8 @@ public class NovelaReads {
         }
         return new Script(novelaId == null ? List.of() : episodes(novelaId, universeOf(ownerId, bookId)),
                 novelaId == null ? List.of() : films(novelaId), novelaId == null ? List.of() : moments(novelaId),
-                !"off".equals(video.provider()), video.seconds(), paused, credit, usdPerSecond);
+                !"off".equals(video.provider()), video.seconds(), paused, credit, usdPerSecond,
+                providers.hasHiggsfield() && keys.house(ownerId), providers.usdPerSecond(VideoProviders.HIGGSFIELD));
     }
 
     UUID novelaId(UUID bookId) {
