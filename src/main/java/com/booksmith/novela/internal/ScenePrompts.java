@@ -23,6 +23,22 @@ final class ScenePrompts {
     record Cast(String name, String reference) {
     }
 
+    /** Um cenário ({@code location}) ou objeto ({@code prop}) da cena, com a folha aprovada (vem depois do elenco). */
+    record Place(String kind, String name, String reference) {
+    }
+
+    /** O que é cada folha de cenário e objeto: o lugar e o objeto saem iguais à folha. */
+    static void appendWorld(StringBuilder out, List<Place> world, int firstImage) {
+        for (int i = 0; i < world.size(); i++) {
+            Place place = world.get(i);
+            out.append("prop".equals(place.kind())
+                    ? "The " + place.name() + " looks exactly like @Image" + (firstImage + i)
+                            + " (same design, shape, materials and colors). "
+                    : "The place, " + place.name() + ", looks exactly like @Image" + (firstImage + i)
+                            + " (same architecture, layout, furniture, materials and colors). ");
+        }
+    }
+
     /** O movimento da cena: a descrição do autor e um pedido de câmera calma, sem texto na tela. */
     static String motionPrompt(Scene scene, String change) {
         String base = scene.description() + " Smooth natural motion, subtle camera movement, consistent characters, "
@@ -58,6 +74,12 @@ final class ScenePrompts {
      * @param names o nome de cada personagem do elenco (para dizer quem fala cada fala)
      */
     static String referencePrompt(Scene scene, String change, String style, List<Cast> cast, Map<UUID, String> names) {
+        return referencePrompt(scene, change, style, cast, names, List.of());
+    }
+
+    /** Idem, com as folhas dos cenários e objetos da cena depois das do elenco. */
+    static String referencePrompt(Scene scene, String change, String style, List<Cast> cast, Map<UUID, String> names,
+                                  List<Place> world) {
         StringBuilder out = new StringBuilder();
         out.append("Cinematic vertical short drama shot, ").append(styleWords(style)).append(". ");
         out.append("@Image1 is the storyboard frame: keep its composition, setting, lighting and clothing. ");
@@ -65,6 +87,7 @@ final class ScenePrompts {
             out.append(cast.get(i).name()).append(" looks exactly like @Image").append(i + 2)
                     .append(" (same face, hair and body; clothing as in @Image1). ");
         }
+        appendWorld(out, world, cast.size() + 2);
         out.append("Scene: ").append(scene.description()).append(' ');
         List<Line> lines = spoken(scene);
         if (lines.size() > 1) {
@@ -88,6 +111,10 @@ final class ScenePrompts {
      * seguram os rostos.
      */
     static String editPrompt(String change, List<Cast> cast) {
+        return editPrompt(change, cast, List.of());
+    }
+
+    static String editPrompt(String change, List<Cast> cast, List<Place> world) {
         StringBuilder out = new StringBuilder();
         out.append("Edit @Video1. Change only this: ").append(change.strip()).append(' ');
         out.append("Keep everything else exactly as in @Video1: characters, faces, clothing, setting, lighting, "
@@ -96,6 +123,7 @@ final class ScenePrompts {
             out.append(cast.get(i).name()).append(" looks exactly like @Image").append(i + 1)
                     .append(" (same face, hair and body). ");
         }
+        appendWorld(out, world, cast.size() + 1);
         out.append("No text, no subtitles on screen.");
         return out.toString();
     }

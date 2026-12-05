@@ -21,12 +21,42 @@ public interface Storyboards {
                 String style, String reference, UUID editImageId, String change);
 
     /**
+     * Idem, com as folhas aprovadas dos cenários e objetos que aparecem na cena (depois das pessoas, até o limite de
+     * referências do gerador).
+     */
+    Frame frame(UUID ownerId, UUID universeId, List<UUID> characterIds, List<UUID> sheetImageIds, String description,
+                String style, String reference, UUID editImageId, String change, List<World> world);
+
+    /**
+     * A folha de um cenário ({@code location}) ou objeto ({@code prop}) da novela, vista de vários lados e sem gente.
+     * Conta como ilustração.
+     *
+     * @param currentImageId a folha atual, para ajustar com {@code change}; pode ser null
+     * @param exampleImageId a imagem de exemplo do autor (galeria do universo); pode ser null
+     * @throws com.booksmith.common.error.ApiException 422 {@code novela_world_blocked} (palavras barradas) e os
+     *                                                 mesmos erros das ilustrações
+     */
+    Frame worldSheet(UUID ownerId, UUID universeId, String kind, String name, String description, String style,
+                     UUID currentImageId, String change, UUID exampleImageId);
+
+    /** Uma folha aprovada de cenário ou objeto, com o tipo e o nome (para o pedido dizer qual é qual). */
+    record World(UUID imageId, String kind, String name) {
+    }
+
+    /**
      * Confere o pedido de mudança de um vídeo da novela com as mesmas palavras barradas da ilustração (nudez, roupa
      * íntima, sensualidade): vídeo gerado tem zero sexualização.
      *
      * @throws com.booksmith.common.error.ApiException 422 {@code novela_video_change_blocked}
      */
     void requireAllowedChange(String change);
+
+    /**
+     * Confere o nome e a descrição de um cenário ou objeto da novela com as mesmas palavras barradas.
+     *
+     * @throws com.booksmith.common.error.ApiException 422 {@code novela_world_blocked}
+     */
+    void requireAllowedWorld(String text);
 
     /** As referências do quadro. */
     java.util.Set<String> REFERENCES = java.util.Set.of("sheets", "portraits");

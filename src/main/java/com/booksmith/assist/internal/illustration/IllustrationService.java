@@ -44,6 +44,8 @@ public class IllustrationService {
     static final String SHEET = "sheet";
     /** Quadro do storyboard da novela: a cena em pé (9:16), com as folhas aprovadas como referência. */
     static final String FRAME = "frame";
+    /** Folha de um cenário ou de um objeto da novela ({@code format} = {@code location} ou {@code prop}). */
+    static final String WORLD = "world";
     /** Campos do corpo: na folha de referência, só as opções da lista (o texto livre fica de fora). */
     static final Duration WINDOW = Duration.ofDays(7);
     static final Duration QUEUE_WAIT = Duration.ofMinutes(2);
@@ -104,7 +106,17 @@ public class IllustrationService {
                           String format, String framing, String expression, String art, Boolean color, String palette,
                           String detail, String background, String extra, Boolean setAsPortrait, UUID placeId,
                           String timeOfDay, String mood, String shot, UUID bookId, String subject,
-                          List<UUID> referenceImageIds, UUID editImageId, String change) {
+                          List<UUID> referenceImageIds, UUID editImageId, String change, List<WorldRef> world) {
+
+        public Request(String kind, UUID universeId, UUID characterId, List<UUID> characterIds, String scene,
+                       String format, String framing, String expression, String art, Boolean color, String palette,
+                       String detail, String background, String extra, Boolean setAsPortrait, UUID placeId,
+                       String timeOfDay, String mood, String shot, UUID bookId, String subject,
+                       List<UUID> referenceImageIds, UUID editImageId, String change) {
+            this(kind, universeId, characterId, characterIds, scene, format, framing, expression, art, color, palette,
+                    detail, background, extra, setAsPortrait, placeId, timeOfDay, mood, shot, bookId, subject,
+                    referenceImageIds, editImageId, change, null);
+        }
 
         public Request(String kind, UUID universeId, UUID characterId, List<UUID> characterIds, String scene,
                        String format, String framing, String expression, String art, Boolean color, String palette,
@@ -115,6 +127,10 @@ public class IllustrationService {
                     detail, background, extra, setAsPortrait, placeId, timeOfDay, mood, shot, bookId, subject,
                     referenceImageIds, null, null);
         }
+    }
+
+    /** No quadro da novela: a folha aprovada de um cenário ou objeto que aparece na cena. */
+    public record WorldRef(UUID imageId, String kind, String name) {
     }
 
     /** {@code nextAt}: quando volta a haver vaga, se o limite acabou. */
@@ -179,6 +195,7 @@ public class IllustrationService {
             case COVER -> coverPlan(request, book, style, characters);
             case SHEET -> sheetPlan(request, universeId, style, characters);
             case FRAME -> framePlan(request, universeId, style, characters);
+            case WORLD -> worldPlan(request, universeId, style);
             default -> throw ApiException.unprocessable("illustration_invalid", "Escolha retrato, cena ou capa.").withMessageKey("illustration_invalid.6");
         };
         if (!FRAME.equals(request.kind())) {
@@ -295,9 +312,42 @@ public class IllustrationService {
                     "vertical cinematic film still, " + look);
             prompt = prompt + " " + IllustrationPrompt.whoIsWho(names, refNames, 1) + ".";
         }
+        // Os cenários e objetos da cena vão depois das pessoas, até o limite de referências do gerador
+        List<String> kinds = new ArrayList<>();
+        List<String> worldNames = new ArrayList<>();
+        int firstWorld = references.size() + 1;
+        for (WorldRef item : request.world() == null ? List.<WorldRef>of() : request.world()) {
+            if (references.size() >= FluxClient.MAX_REFERENCES) {
+                break;
+            }
+            universes.imageReference(universeId, item.imageId()).ifPresent(ref -> {
+                references.add(ref);
+                kinds.add(item.kind());
+                worldNames.add(item.name());
+            });
+        }
+        if (!worldNames.isEmpty()) {
+            prompt = prompt + " " + IllustrationPrompt.worldRefs(kinds, worldNames, firstWorld) + ".";
+        }
         int[] size = IllustrationPrompt.FRAME_SIZE;
         return new Plan(FRAME, prompt, size[0], size[1], references, cast.ids(), "Quadro da novela (IA)", null,
                 cast.minors());
+    }
+
+    /** A folha de um cenário ou objeto da novela: o nome em {@code subject} e a descrição em {@code scene}. */
+    private Plan worldPlan(Request request, UUID universeId, IllustrationPrompt.Style style) {
+        String kind = "prop".equals(request.format()) ? "prop" : "location";
+        List<String> references = new ArrayList<>();
+        boolean example = false;
+        for (UUID imageId : exampleIds(request)) {
+            example = universes.imageReference(universeId, imageId).map(references::add).orElse(false);
+        }
+        String prompt = IllustrationPrompt.world(style, kind, request.subject(), request.scene(), example);
+        int[] size = IllustrationPrompt.SHEET_SIZE;
+        String name = request.subject() == null ? "" : request.subject().strip();
+        return new Plan(WORLD, prompt, size[0], size[1], references,
+                request.placeId() == null ? List.of() : List.of(request.placeId()),
+                ("prop".equals(kind) ? "Objeto: " : "Cenário: ") + name + " (IA)", null, false);
     }
 
     private Plan scenePlan(Request request, UUID universeId, IllustrationPrompt.Style style,

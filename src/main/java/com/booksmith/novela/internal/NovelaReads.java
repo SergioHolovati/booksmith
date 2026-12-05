@@ -41,7 +41,8 @@ public class NovelaReads {
             select id, title, scene_ids, status, url, error, seconds, created_at, updated_at from novela.films""";
     private static final String SCENE_SELECT = """
             select s.id, s.position, s.description, s.narration, s.character_ids, s.frame_image_id, s.frame_approved_at,
-                   s.video_status, s.video_url, s.video_error, s.frame_reference, s.speaker_id, s.voice, s.lines
+                   s.video_status, s.video_url, s.video_error, s.frame_reference, s.speaker_id, s.voice, s.lines,
+                   s.world_ids
               from novela.scenes s""";
 
     private final JdbcClient jdbc;
@@ -210,7 +211,7 @@ public class NovelaReads {
                 frameUrl, frameUrl != null && rs.getTimestamp("frame_approved_at") != null,
                 rs.getString("video_status"), rs.getString("video_url"), rs.getString("video_error"),
                 rs.getString("frame_reference"), rs.getObject("speaker_id", UUID.class), rs.getString("voice"),
-                SceneLines.parse(rs.getString("lines")));
+                SceneLines.parse(rs.getString("lines")), uuids(rs.getArray("world_ids")));
     }
 
     private static List<UUID> uuids(Array array) throws SQLException {

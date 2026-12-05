@@ -107,6 +107,20 @@ public interface IdeaModel {
     record MomentList(List<FoundMoment> moments) {
     }
 
+    /** Os cenários e objetos que se repetem no roteiro da novela (saída estruturada). Falha → {@code ApiException} 503. */
+    List<FoundWorldItem> world(Prompt prompt);
+
+    /**
+     * @param kind        {@code location} (cenário) ou {@code prop} (objeto)
+     * @param description como ele é, para desenhar a folha (sem gente)
+     * @param scenes      os números das cenas em que aparece (como no material: "Cena N")
+     */
+    record FoundWorldItem(String kind, String name, String description, List<Integer> scenes) {
+    }
+
+    record WorldList(List<FoundWorldItem> items) {
+    }
+
     /**
      * Instrução fixa ({@code system}), o pedido com os dados do autor ({@code user}) e a temperatura para o
      * modelo local (baixa na revisão, para não inventar; o Claude usa a dele).

@@ -67,6 +67,25 @@ public interface NovelaScripts {
     record Episode(String title, String synopsis, List<Scene> scenes) {
     }
 
+    int MAX_WORLD_ITEMS = 24;
+
+    /**
+     * O mundo da novela: a IA lê as cenas do roteiro e separa os cenários e os objetos importantes que se repetem,
+     * cada um com uma descrição visual para a folha e as cenas em que aparece. Gasta um uso de IA.
+     *
+     * @param scenes as cenas do roteiro, na ordem (o índice na lista é a cena)
+     * @param known  os nomes já cadastrados (a IA reaproveita em vez de criar outro igual)
+     * @throws com.booksmith.common.error.ApiException 429 sem cota; 422 {@code novela_script_empty}; 503 IA fora
+     */
+    List<WorldItem> world(UUID ownerId, String bookTitle, String style, List<String> scenes, List<String> known);
+
+    /**
+     * @param kind   {@code location} ou {@code prop}
+     * @param scenes os índices (de 0) das cenas em que aparece
+     */
+    record WorldItem(String kind, String name, String description, List<Integer> scenes) {
+    }
+
     /** {@code characterIds}: só ids do elenco. */
     /**
      * @param speakerId quem diz a narração em voz (do elenco); null = o narrador, em off

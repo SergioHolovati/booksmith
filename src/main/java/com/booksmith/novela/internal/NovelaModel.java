@@ -23,10 +23,23 @@ public final class NovelaModel {
      * @param speakerId      quem diz a narração em voz no vídeo (do elenco); null = o narrador, em off
      * @param voice          o tipo de voz (ex.: "voz de menina de 8 anos"); pode ser vazio
      * @param lines          as falas em ordem (quem diz, o texto e a voz); a narração é a legenda, as falas juntas
+     * @param worldIds       os cenários e objetos da novela que aparecem na cena (folhas no quadro e no vídeo)
      */
     public record Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
                         UUID frameImageId, String frameUrl, boolean frameApproved, String videoState, String videoUrl,
-                        String videoError, String frameReference, UUID speakerId, String voice, List<Line> lines) {
+                        String videoError, String frameReference, UUID speakerId, String voice, List<Line> lines,
+                        List<UUID> worldIds) {
+
+        public Scene {
+            worldIds = worldIds == null ? List.of() : List.copyOf(worldIds);
+        }
+
+        public Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
+                     UUID frameImageId, String frameUrl, boolean frameApproved, String videoState, String videoUrl,
+                     String videoError, String frameReference, UUID speakerId, String voice, List<Line> lines) {
+            this(id, position, description, narration, characterIds, frameImageId, frameUrl, frameApproved, videoState,
+                    videoUrl, videoError, frameReference, speakerId, voice, lines, List.of());
+        }
 
         public Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
                      UUID frameImageId, String frameUrl, boolean frameApproved, String videoState, String videoUrl,

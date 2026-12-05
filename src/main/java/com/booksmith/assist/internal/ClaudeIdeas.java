@@ -114,6 +114,13 @@ class ClaudeIdeas implements IdeaModel {
     }
 
     @Override
+    public List<FoundWorldItem> world(Prompt prompt) {
+        List<FoundWorldItem> items = new ArrayList<>();
+        ask(prompt, WorldList.class).forEach(w -> items.addAll(w.items()));
+        return items;
+    }
+
+    @Override
     public Answer answer(Prompt prompt) {
         return ask(prompt, Answer.class).stream().findFirst().orElse(new Answer("", List.of()));
     }
@@ -178,6 +185,7 @@ class ClaudeIdeas implements IdeaModel {
             case "CharacterList" -> "characters";
             case "Script" -> "script";
             case "MomentList" -> "moments";
+            case "WorldList" -> "world";
             case "Answer" -> "ask";
             default -> type.getSimpleName();
         };

@@ -124,4 +124,18 @@ class NovelaScriptServiceTest {
         assertThat(first.characterIds()).containsExactly(LIA);
         assertThat(first.speakerId()).isEqualTo(LIA);
     }
+
+    @Test
+    void theWorldKeepsKnownKindsWithoutRepeatsAndOnlyScenesThatExist() {
+        var found = List.of(
+                new IdeaModel.FoundWorldItem("location", "Farol da ilha", "farol branco", List.of(1, 3, 9)),
+                new IdeaModel.FoundWorldItem("location", "farol da ilha", "outro", List.of(2)),
+                new IdeaModel.FoundWorldItem("prop", "Colar", "colar de prata", null),
+                new IdeaModel.FoundWorldItem("character", "Lia", "moça", List.of(1)),
+                new IdeaModel.FoundWorldItem("prop", " ", "sem nome", List.of(1)));
+        var world = NovelaScriptService.cleanWorld(found, 4);
+        assertThat(world).extracting(NovelaScripts.WorldItem::name).containsExactly("Farol da ilha", "Colar");
+        assertThat(world.getFirst().scenes()).containsExactly(0, 2);
+        assertThat(world.get(1).scenes()).isEmpty();
+    }
 }

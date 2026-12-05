@@ -3,6 +3,7 @@ package com.booksmith.novela.web;
 import com.booksmith.identity.api.CurrentUser;
 import com.booksmith.novela.internal.NovelaFilms;
 import com.booksmith.novela.internal.NovelaModel;
+import com.booksmith.novela.internal.NovelaWorld;
 import com.booksmith.novela.internal.NovelaOrganizer;
 import com.booksmith.novela.internal.NovelaReads;
 import com.booksmith.novela.internal.NovelaService;
@@ -40,6 +41,7 @@ class NovelaController {
     private final NovelaFilms films;
     private final com.booksmith.novela.internal.EpisodeVideos episodeVideos;
     private final com.booksmith.novela.internal.VideoKeys keys;
+    private final com.booksmith.novela.internal.NovelaWorld world;
     private final CurrentUser currentUser;
 
     record Access(boolean enabled) {
@@ -309,5 +311,71 @@ class NovelaController {
     NovelaService.Novela approve(@PathVariable UUID bookId, @PathVariable UUID characterId,
                                  @RequestBody @Valid ApproveRequest request) {
         return novelas.approve(currentUser.id(), bookId, characterId, request.approved());
+    }
+
+    // O mundo da novela: cenários e objetos com folha aprovada, marcados nas cenas
+
+    @GetMapping(BASE + "/world")
+    List<NovelaWorld.Item> world(@PathVariable UUID bookId) {
+        return world.list(currentUser.id(), bookId);
+    }
+
+    /** {@code kind}: {@code location} (cenário) ou {@code prop} (objeto). */
+    record WorldRequest(String kind, String name, String description) {
+    }
+
+    @PostMapping(BASE + "/world")
+    List<NovelaWorld.Item> createWorldItem(@PathVariable UUID bookId, @RequestBody WorldRequest request) {
+        return world.create(currentUser.id(), bookId, request.kind(), request.name(), request.description());
+    }
+
+    @PutMapping(BASE + "/world/{itemId}")
+    List<NovelaWorld.Item> updateWorldItem(@PathVariable UUID bookId, @PathVariable UUID itemId,
+                                           @RequestBody WorldRequest request) {
+        return world.update(currentUser.id(), bookId, itemId, request.name(), request.description());
+    }
+
+    @DeleteMapping(BASE + "/world/{itemId}")
+    List<NovelaWorld.Item> deleteWorldItem(@PathVariable UUID bookId, @PathVariable UUID itemId) {
+        return world.delete(currentUser.id(), bookId, itemId);
+    }
+
+    /** A IA separa os cenários e objetos do roteiro e marca as cenas (gasta um uso de IA). */
+    @PostMapping(BASE + "/world/suggest")
+    List<NovelaWorld.Item> suggestWorld(@PathVariable UUID bookId) {
+        return world.suggest(currentUser.id(), bookId);
+    }
+
+    @PostMapping(BASE + "/world/{itemId}/sheet")
+    NovelaWorld.Item worldSheet(@PathVariable UUID bookId, @PathVariable UUID itemId,
+                                @RequestBody(required = false) SheetRequest request) {
+        return world.generateSheet(currentUser.id(), bookId, itemId, request == null ? null : request.change());
+    }
+
+    @PutMapping(BASE + "/world/{itemId}/approval")
+    NovelaWorld.Item approveWorldItem(@PathVariable UUID bookId, @PathVariable UUID itemId,
+                                      @RequestBody @Valid ApproveRequest request) {
+        return world.approve(currentUser.id(), bookId, itemId, request.approved());
+    }
+
+    @PutMapping(BASE + "/world/{itemId}/example")
+    NovelaWorld.Item worldExample(@PathVariable UUID bookId, @PathVariable UUID itemId,
+                                  @RequestBody @Valid ExampleRequest request) {
+        return world.setExample(currentUser.id(), bookId, itemId, request.dataUrl());
+    }
+
+    @DeleteMapping(BASE + "/world/{itemId}/example")
+    NovelaWorld.Item removeWorldExample(@PathVariable UUID bookId, @PathVariable UUID itemId) {
+        return world.removeExample(currentUser.id(), bookId, itemId);
+    }
+
+    record SceneWorldRequest(@NotNull List<UUID> itemIds) {
+    }
+
+    /** Os cenários e objetos da cena: um cenário e até dois objetos. */
+    @PutMapping(BASE + "/scenes/{sceneId}/world")
+    NovelaModel.Scene sceneWorld(@PathVariable UUID bookId, @PathVariable UUID sceneId,
+                                 @RequestBody @Valid SceneWorldRequest request) {
+        return world.setSceneWorld(currentUser.id(), bookId, sceneId, request.itemIds());
     }
 }

@@ -5,6 +5,7 @@ import com.booksmith.common.error.ApiException;
 import com.booksmith.media.api.VideoStorage;
 import com.booksmith.novela.internal.NovelaModel.Scene;
 import com.booksmith.novela.internal.ScenePrompts.Cast;
+import com.booksmith.novela.internal.ScenePrompts.Place;
 import com.booksmith.novela.internal.video.VideoModel;
 import com.booksmith.novela.internal.video.VideoProviders;
 import com.booksmith.universe.api.Universes;
@@ -46,6 +47,7 @@ public class SceneVideos {
     private final VideoProviders providers;
     private final VideoStorage videos;
     private final VideoKeys keys;
+    private final NovelaWorld world;
     private final Clock clock;
 
     /**
@@ -71,7 +73,8 @@ public class SceneVideos {
                 .map(NovelaService.CastMember::sheetImageId).toList();
         UUID universeId = reads.universeOf(ownerId, bookId);
         Storyboards.Frame frame = storyboards.frame(ownerId, universeId, scene.characterIds(), sheets,
-                scene.description(), novela.style(), chosen, what.isEmpty() ? null : scene.frameImageId(), what);
+                scene.description(), novela.style(), chosen, what.isEmpty() ? null : scene.frameImageId(), what,
+                world.approvedFor(bookId, scene));
         jdbc.sql("""
                         update novela.scenes set frame_image_id = :image, frame_approved_at = null,
                                frame_reference = :reference, updated_at = :now
@@ -134,11 +137,12 @@ public class SceneVideos {
         }
         UUID universeId = reads.universeOf(ownerId, bookId);
         if (edit) {
-            return submit(ownerId, bookId, sceneId, editShot(video, scene, what, novela, universeId), apiKey, name);
+            return submit(ownerId, bookId, sceneId, editShot(video, bookId, scene, what, novela, universeId), apiKey,
+                    name);
         }
         String image = imageReference(universeId, scene.frameImageId())
                 .orElseThrow(() -> ApiException.unprocessable("novela_frame_missing", "O quadro não está mais na galeria.").withMessageKey("novela_frame_missing.4"));
-        VideoModel.Shot shot = video.usesReferences() ? shot(scene, what, image, novela, universeId)
+        VideoModel.Shot shot = video.usesReferences() ? shot(bookId, scene, what, image, novela, universeId)
                 : new VideoModel.Shot(ScenePrompts.motionPrompt(scene, what), image, List.of());
         return submit(ownerId, bookId, sceneId, shot, apiKey, name);
     }
@@ -174,7 +178,8 @@ public class SceneVideos {
     }
 
     /** O ajuste: o vídeo pronto da cena (nossos bytes, o bucket é fechado) e as folhas de quem aparece. */
-    private VideoModel.Shot editShot(VideoModel video, Scene scene, String change, NovelaService.Novela novela, UUID universeId) {
+    private VideoModel.Shot editShot(VideoModel video, UUID bookId, Scene scene, String change,
+                                     NovelaService.Novela novela, UUID universeId) {
         if (!video.canEdit()) {
             throw ApiException.unprocessable("novela_video_edit_unavailable",
                     "O gerador de vídeo atual não ajusta um vídeo pronto. Refaça a partir do quadro.");
@@ -190,9 +195,10 @@ public class SceneVideos {
                     "Este vídeo é grande demais para ajustar. Refaça a partir do quadro.");
         }
         List<Cast> cast = castOf(scene, novela, universeId);
+        List<Place> places = placesOf(bookId, scene, universeId);
         String data = "data:video/mp4;base64," + Base64.getEncoder().encodeToString(mp4);
-        return new VideoModel.Shot(ScenePrompts.editPrompt(change, cast), null,
-                cast.stream().map(Cast::reference).toList(), null, data);
+        return new VideoModel.Shot(ScenePrompts.editPrompt(change, cast, places), null,
+                references(cast, places), null, data);
     }
 
     private Scene submit(UUID ownerId, UUID bookId, UUID sceneId, VideoModel.Shot shot, String apiKey, String provider) {
@@ -215,14 +221,30 @@ public class SceneVideos {
     }
 
     /** O pedido com referências: o quadro aprovado e a folha de cada personagem que aparece (ver ScenePrompts). */
-    private VideoModel.Shot shot(Scene scene, String change, String frame, NovelaService.Novela novela,
+    private VideoModel.Shot shot(UUID bookId, Scene scene, String change, String frame, NovelaService.Novela novela,
                                  UUID universeId) {
         Map<UUID, NovelaService.CastMember> members = castById(novela);
         List<Cast> cast = castOf(scene, novela, universeId);
         Map<UUID, String> names = new LinkedHashMap<>();
         members.forEach((id, member) -> names.put(id, member.name()));
-        return new VideoModel.Shot(ScenePrompts.referencePrompt(scene, change, novela.style(), cast, names), frame,
-                cast.stream().map(Cast::reference).toList());
+        List<Place> places = placesOf(bookId, scene, universeId);
+        return new VideoModel.Shot(ScenePrompts.referencePrompt(scene, change, novela.style(), cast, names, places),
+                frame, references(cast, places));
+    }
+
+    /** As folhas aprovadas dos cenários e objetos da cena (o lugar primeiro), como referência do vídeo. */
+    private List<Place> placesOf(UUID bookId, Scene scene, UUID universeId) {
+        List<Place> places = new ArrayList<>();
+        for (var item : world.approvedFor(bookId, scene)) {
+            imageReference(universeId, item.imageId()).ifPresent(ref -> places.add(new Place(item.kind(), item.name(), ref)));
+        }
+        return places;
+    }
+
+    private static List<String> references(List<Cast> cast, List<Place> places) {
+        List<String> refs = new ArrayList<>(cast.stream().map(Cast::reference).toList());
+        places.forEach(p -> refs.add(p.reference()));
+        return refs;
     }
 
     /** As folhas aprovadas de quem aparece na cena, como referência de rosto. */
