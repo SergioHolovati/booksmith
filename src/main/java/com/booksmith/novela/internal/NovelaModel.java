@@ -115,9 +115,19 @@ public final class NovelaModel {
      * ({@code own}, {@code house} ou {@code missing}, que pede a chave); {@code videoUsdPerSecond}: quanto o gerador
      * cobra por segundo, para a tela mostrar o custo antes de pedir o episódio inteiro; {@code higgsfield}: esta conta
      * pode escolher o segundo gerador (Higgsfield, na conta do Booksmith), que cobra {@code higgsfieldUsdPerSecond}.
+     * Com {@code videoCredit} = {@code wallet} (saldo pré-pago, 05/12/2026): {@code walletBalanceCents} é o saldo e
+     * {@code videoCentsPerSecond}/{@code higgsfieldCentsPerSecond} o preço em centavos por segundo (0 = não vende).
      */
     public record Script(List<Episode> episodes, List<Film> films, List<Moment> moments, boolean videoEnabled,
                          int sceneSeconds, boolean videoPaused, String videoCredit, double videoUsdPerSecond,
-                         boolean higgsfield, double higgsfieldUsdPerSecond) {
+                         boolean higgsfield, double higgsfieldUsdPerSecond, long walletBalanceCents,
+                         long videoCentsPerSecond, long higgsfieldCentsPerSecond) {
+
+        public Script(List<Episode> episodes, List<Film> films, List<Moment> moments, boolean videoEnabled,
+                      int sceneSeconds, boolean videoPaused, String videoCredit, double videoUsdPerSecond,
+                      boolean higgsfield, double higgsfieldUsdPerSecond) {
+            this(episodes, films, moments, videoEnabled, sceneSeconds, videoPaused, videoCredit, videoUsdPerSecond,
+                    higgsfield, higgsfieldUsdPerSecond, 0, 0, 0);
+        }
     }
 }

@@ -23,6 +23,15 @@ class JpaUserDirectory implements UserDirectory {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Optional<Payer> payer(UUID userId) {
+        return userRepository.findById(userId)
+                .filter(user -> user.getDocument() != null && !user.getDocument().isBlank())
+                .map(user -> new Payer(user.getDocumentName() != null && !user.getDocumentName().isBlank()
+                        ? user.getDocumentName() : user.displayName(), user.getDocument(), user.getEmail()));
+    }
+
+    @Override
     public Optional<String> email(UUID userId) {
         return userRepository.findById(userId).map(User::getEmail);
     }

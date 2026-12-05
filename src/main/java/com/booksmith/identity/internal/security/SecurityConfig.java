@@ -95,6 +95,8 @@ class SecurityConfig {
                         // Arquivos do bucket: quem pode ver é decidido lá, pelo cookie de mídia (a <img> não manda token)
                         .requestMatchers(HttpMethod.GET, "/api/v1/media/**").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                        // Aviso de pagamento do Asaas: sem login, o token do cabeçalho é conferido no controller
+                        .requestMatchers(HttpMethod.POST, "/api/v1/webhooks/asaas").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(new RateLimitingFilter(rateLimits, events), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new JwtAuthenticationFilter(tokenProvider), UsernamePasswordAuthenticationFilter.class)

@@ -49,6 +49,35 @@ public class SceneVideos {
     private final VideoKeys keys;
     private final NovelaWorld world;
     private final Clock clock;
+    /** O saldo pré-pago (null nos testes de unidade = desligado). */
+    private com.booksmith.billing.api.Wallet wallet;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setWallet(com.booksmith.billing.api.Wallet wallet) {
+        this.wallet = wallet;
+    }
+
+    /** Quanto o vídeo custa do saldo desta conta (0 = não sai do saldo: casa ou chave própria). */
+    long walletPrice(UUID ownerId, String provider, int seconds, boolean edit) {
+        if (wallet == null || !keys.paysWithWallet(ownerId)) {
+            return 0;
+        }
+        long cents = wallet.videoCents(provider, seconds, edit);
+        if (cents <= 0) {
+            throw ApiException.unprocessable("novela_video_provider_unpriced",
+                    "Este gerador ainda não está à venda pelo saldo. Use o outro.");
+        }
+        return cents;
+    }
+
+    /** Confere o saldo para um total (episódio inteiro) antes de pedir a primeira cena. */
+    void requireBalance(UUID ownerId, long cents) {
+        if (cents > 0 && wallet.balance(ownerId) < cents) {
+            throw new ApiException(org.springframework.http.HttpStatus.PAYMENT_REQUIRED, "wallet_insufficient",
+                    "Saldo insuficiente para o episódio. Recarregue em Saldo.",
+                    Map.of("priceCents", cents, "balanceCents", wallet.balance(ownerId)));
+        }
+    }
 
     /**
      * O quadro da cena (conta como ilustração). Gerar de novo volta a esperar a aprovação.
@@ -237,7 +266,7 @@ public class SceneVideos {
         if (!VideoProviders.HIGGSFIELD.equals(provider)) {
             return keys.keyFor(ownerId).orElse(null);
         }
-        if (!keys.house(ownerId)) {
+        if (!keys.house(ownerId) && !keys.paysWithWallet(ownerId)) {
             throw ApiException.unprocessable("novela_higgsfield_house_only",
                     "O gerador do Higgsfield usa a conta do Booksmith e ainda não está liberado para esta conta.");
         }
@@ -310,18 +339,29 @@ public class SceneVideos {
         VideoModel video = providers.get(provider);
         // O ajuste mantém a duração do vídeo atual; o resto usa a da cena
         int seconds = shot.video() != null ? video.seconds() : video.lengthOf(shot.seconds());
-        VideoModel.Job job = video.submit(new VideoModel.Shot(shot.prompt(), shot.frame(), shot.references(), apiKey,
-                shot.video(), shot.previous(), seconds));
+        // Saldo pré-pago: reserva antes de pedir; cobra quando ficar pronto, devolve se falhar (VideoJobs)
+        long price = apiKey == null ? walletPrice(ownerId, provider, seconds, shot.video() != null) : 0;
+        UUID hold = price > 0 ? wallet.reserve(ownerId, price, "novela_video", sceneId) : null;
+        VideoModel.Job job;
+        try {
+            job = video.submit(new VideoModel.Shot(shot.prompt(), shot.frame(), shot.references(), apiKey,
+                    shot.video(), shot.previous(), seconds));
+        } catch (RuntimeException e) {
+            if (hold != null) {
+                wallet.release(hold);
+            }
+            throw e;
+        }
         boolean adults = adultsOnly(reads.universeOf(ownerId, bookId),
                 reads.scene(ownerId, bookId, sceneId).characterIds());
         jdbc.sql("""
                         update novela.scenes set video_status = 'queued', video_status_url = :status,
                                video_response_url = :response, video_error = null, video_requested_at = :now,
                                video_seconds = :seconds, video_own_key = :own, video_provider = :provider,
-                               video_after = null, video_adults = :adults, updated_at = :now
+                               video_after = null, video_adults = :adults, video_hold_id = :hold, updated_at = :now
                          where id = :id
                         """)
-                .param("adults", adults)
+                .param("adults", adults).param("hold", hold)
                 .param("status", job.statusUrl()).param("response", job.responseUrl()).param("now", now())
                 .param("own", apiKey != null).param("provider", provider)
                 .param("seconds", seconds).param("id", sceneId).update();

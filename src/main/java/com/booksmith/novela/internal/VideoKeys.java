@@ -31,6 +31,13 @@ public class VideoKeys {
     private final VideoModel video;
     private final VideoProperties properties;
     private final Clock clock;
+    /** O saldo pré-pago (null nos testes de unidade = desligado). */
+    private com.booksmith.billing.api.Wallet wallet;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setWallet(com.booksmith.billing.api.Wallet wallet) {
+        this.wallet = wallet;
+    }
 
     VideoKeys(JdbcClient jdbc, SecretBox box, VideoModel video, VideoProperties properties, Clock clock) {
         this.jdbc = jdbc;
@@ -41,7 +48,8 @@ public class VideoKeys {
     }
 
     /**
-     * @param source  {@code own} (a chave do autor), {@code house} (o crédito do Booksmith) ou {@code missing}
+     * @param source  {@code own} (a chave do autor), {@code house} (o crédito do Booksmith), {@code wallet} (o saldo
+     *                pré-pago da conta paga cada vídeo) ou {@code missing}
      * @param hint    os 4 últimos caracteres da chave do autor (null sem chave)
      * @param balance o saldo da conta usada, em US$, quando a chave deixa ler (null = não dá para saber)
      */
@@ -53,7 +61,10 @@ public class VideoKeys {
         if (stored.isPresent()) {
             return new Status("own", stored.get().hint(), video.balance(open(stored.get())));
         }
-        return house(ownerId) ? new Status("house", null, null) : new Status("missing", null, null);
+        if (house(ownerId)) {
+            return new Status("house", null, null);
+        }
+        return walletOn() ? new Status("wallet", null, null) : new Status("missing", null, null);
     }
 
     /**
@@ -66,7 +77,7 @@ public class VideoKeys {
         if (stored.isPresent()) {
             return Optional.of(open(stored.get()));
         }
-        if (house(ownerId)) {
+        if (house(ownerId) || walletOn()) {
             return Optional.empty();
         }
         throw new ApiException(org.springframework.http.HttpStatus.PAYMENT_REQUIRED, "video_key_required",
@@ -107,9 +118,21 @@ public class VideoKeys {
         return status(ownerId);
     }
 
-    /** Da casa: as contas da lista, ou todas com o gerador de teste (que não custa nada). */
+    /**
+     * Da casa: as contas da lista, ou todas com o gerador de teste (que não custa nada). Com o saldo ligado, o gerador
+     * de teste também cobra do saldo (é assim que os testes conferem a cobrança).
+     */
     boolean house(UUID ownerId) {
-        return "fake".equals(video.provider()) || properties.houseUsers().contains(ownerId);
+        return properties.houseUsers().contains(ownerId) || ("fake".equals(video.provider()) && !walletOn());
+    }
+
+    /** O vídeo desta conta sai do saldo pré-pago: sem chave própria, fora da casa e com o saldo ligado. */
+    boolean paysWithWallet(UUID ownerId) {
+        return walletOn() && !house(ownerId) && stored(ownerId).isEmpty();
+    }
+
+    private boolean walletOn() {
+        return wallet != null && wallet.enabled();
     }
 
     private record Stored(String sealed, String hint) {

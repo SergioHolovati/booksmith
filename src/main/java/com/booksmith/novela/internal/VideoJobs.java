@@ -216,14 +216,32 @@ class VideoJobs {
         }
     }
 
+    /** O saldo pré-pago (null nos testes de unidade = desligado). */
+    private com.booksmith.billing.api.Wallet wallet;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setWallet(com.booksmith.billing.api.Wallet wallet) {
+        this.wallet = wallet;
+    }
+
     private void finish(UUID sceneId, String state, String url, String error) {
+        UUID hold = jdbc.sql("select video_hold_id from novela.scenes where id = :id and video_status = 'queued'")
+                .param("id", sceneId).query(UUID.class).optional().orElse(null);
         jdbc.sql("""
                         update novela.scenes set video_status = :state, video_url = coalesce(:url, video_url),
                                video_error = :error, video_status_url = null, video_response_url = null, video_after = null,
-                               updated_at = :now
+                               video_hold_id = null, updated_at = :now
                          where id = :id and video_status = 'queued'
                         """)
                 .param("state", state).param("url", url).param("error", error)
                 .param("now", Timestamp.from(Instant.now(clock))).param("id", sceneId).update();
+        // Pronto cobra; falha ou recusa da moderação devolve o saldo
+        if (hold != null && wallet != null) {
+            if ("ready".equals(state)) {
+                wallet.capture(hold);
+            } else {
+                wallet.release(hold);
+            }
+        }
     }
 }

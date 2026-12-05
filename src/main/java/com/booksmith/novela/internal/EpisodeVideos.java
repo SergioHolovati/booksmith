@@ -97,6 +97,16 @@ public class EpisodeVideos {
             if (video.outOfCredit(apiKey)) {
                 throw apiKey == null ? VideoModel.noCredit() : VideoModel.noOwnCredit();
             }
+            // Saldo pré-pago: o episódio inteiro precisa caber antes de pedir a primeira cena
+            if (apiKey == null) {
+                long total = 0;
+                for (Scene scene : todo) {
+                    int seconds = redo ? video.seconds()
+                            : video.lengthOf(scene.seconds() == null ? 0 : scene.seconds());
+                    total += sceneVideos.walletPrice(ownerId, name, seconds, redo);
+                }
+                sceneVideos.requireBalance(ownerId, total);
+            }
         }
         // Marca antes de pedir: se a última cena ficar pronta muito rápido, o filme ainda sai
         jdbc.sql("update novela.episodes set film_wanted_at = :now, updated_at = :now where id = :id")

@@ -55,6 +55,13 @@ public class NovelaReads {
     private final Clock clock;
     @org.springframework.beans.factory.annotation.Value("${booksmith.novela.video.usd-per-second:0.48}")
     private double usdPerSecond;
+    /** O saldo pré-pago (null nos testes de unidade = desligado). */
+    private com.booksmith.billing.api.Wallet wallet;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setWallet(com.booksmith.billing.api.Wallet wallet) {
+        this.wallet = wallet;
+    }
 
     /** O roteiro como a tela mostra: episódios com as cenas, filmes, momentos e o estado do gerador de vídeo. */
     @Transactional(readOnly = true)
@@ -66,16 +73,21 @@ public class NovelaReads {
         if (!"off".equals(video.provider())) {
             try {
                 String key = keys.keyFor(ownerId).orElse(null);
-                credit = key == null ? "house" : "own";
+                credit = key != null ? "own" : keys.paysWithWallet(ownerId) ? "wallet" : "house";
                 paused = video.outOfCredit(key);
             } catch (ApiException e) {
                 credit = "missing";
             }
         }
+        boolean paysWallet = "wallet".equals(credit) && wallet != null;
+        long falCents = paysWallet ? wallet.videoCentsPerSecond(VideoProviders.FAL) : 0;
+        long higgsfieldCents = paysWallet ? wallet.videoCentsPerSecond(VideoProviders.HIGGSFIELD) : 0;
         return new Script(novelaId == null ? List.of() : episodes(novelaId, universeOf(ownerId, bookId)),
                 novelaId == null ? List.of() : films(novelaId), novelaId == null ? List.of() : moments(novelaId),
                 !"off".equals(video.provider()), video.seconds(), paused, credit, usdPerSecond,
-                providers.hasHiggsfield() && keys.house(ownerId), providers.usdPerSecond(VideoProviders.HIGGSFIELD));
+                providers.hasHiggsfield() && (keys.house(ownerId) || higgsfieldCents > 0),
+                providers.usdPerSecond(VideoProviders.HIGGSFIELD),
+                paysWallet ? wallet.balance(ownerId) : 0, falCents, higgsfieldCents);
     }
 
     UUID novelaId(UUID bookId) {
