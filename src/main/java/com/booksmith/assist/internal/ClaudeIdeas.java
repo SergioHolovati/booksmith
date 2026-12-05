@@ -107,6 +107,13 @@ class ClaudeIdeas implements IdeaModel {
     }
 
     @Override
+    public List<ScreenplayEpisode> screenplay(Prompt prompt) {
+        List<ScreenplayEpisode> episodes = new ArrayList<>();
+        careful(prompt, Screenplay.class).forEach(s -> episodes.addAll(s.episodes()));
+        return episodes;
+    }
+
+    @Override
     public List<FoundMoment> moments(Prompt prompt) {
         List<FoundMoment> moments = new ArrayList<>();
         careful(prompt, MomentList.class).forEach(m -> moments.addAll(m.moments()));
@@ -184,6 +191,7 @@ class ClaudeIdeas implements IdeaModel {
             case "RatingList" -> "rating";
             case "CharacterList" -> "characters";
             case "Script" -> "script";
+            case "Screenplay" -> "screenplay";
             case "MomentList" -> "moments";
             case "WorldList" -> "world";
             case "Answer" -> "ask";

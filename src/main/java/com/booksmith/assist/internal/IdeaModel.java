@@ -84,7 +84,12 @@ public interface IdeaModel {
      * @param voice       como é a voz (ex.: "voz de menina de 8 anos", "homem grave, cansado"); vazio = a da pessoa
      */
     record ScriptScene(String description, String narration, List<String> characters, String speaker, String voice,
-                       String shot, String camera, String lighting) {
+                       String shot, String camera, String lighting, Integer seconds) {
+
+        ScriptScene(String description, String narration, List<String> characters, String speaker, String voice,
+                    String shot, String camera, String lighting) {
+            this(description, narration, characters, speaker, voice, shot, camera, lighting, null);
+        }
 
         ScriptScene(String description, String narration, List<String> characters) {
             this(description, narration, characters, null, null);
@@ -96,6 +101,16 @@ public interface IdeaModel {
     }
 
     record Script(List<ScriptEpisode> episodes) {
+    }
+
+    /** O roteiro em texto de cada episódio, a etapa antes das cenas (saída estruturada). Falha → 503. */
+    List<ScreenplayEpisode> screenplay(Prompt prompt);
+
+    /** Um episódio: título, sinopse em uma frase e o roteiro em texto (lugares, ação, falas, gancho). */
+    record ScreenplayEpisode(String title, String synopsis, String screenplay) {
+    }
+
+    record Screenplay(List<ScreenplayEpisode> episodes) {
     }
 
     /** Os momentos do livro que rendem cena na novela (saída estruturada). Falha → {@code ApiException} 503. */

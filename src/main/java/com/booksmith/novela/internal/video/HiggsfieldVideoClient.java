@@ -149,7 +149,7 @@ class HiggsfieldVideoClient implements VideoModel {
                 // Continuidade: o vídeo da cena anterior (@Video1) e a cena continua dele
                 body.put("video_urls", List.of(upload.apply(shot.previous())));
             }
-            body.put("duration", seconds);
+            body.put("duration", lengthOf(shot.seconds()));
             body.put("aspect_ratio", "9:16");
         }
         body.put("resolution", properties.resolution());

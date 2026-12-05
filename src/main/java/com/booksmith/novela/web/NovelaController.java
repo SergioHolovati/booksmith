@@ -370,14 +370,31 @@ class NovelaController {
     }
 
     /** A direção da cena: {@code cameraShot} e {@code cameraMove} da lista; {@code lighting} em até 120 caracteres. */
-    record DirectionRequest(String cameraShot, String cameraMove, String lighting) {
+    /** {@code seconds}: a duração da cena (5, 10 ou 15); null = a do gerador. */
+    record DirectionRequest(String cameraShot, String cameraMove, String lighting, Integer seconds) {
+    }
+
+    record ScreenplayRequest(String screenplay) {
+    }
+
+    /** O autor ajusta o roteiro do episódio (etapa 1). */
+    @PutMapping(BASE + "/episodes/{episodeId}/screenplay")
+    NovelaModel.Script screenplay(@PathVariable UUID bookId, @PathVariable UUID episodeId,
+                                  @RequestBody ScreenplayRequest request) {
+        return studio.editScreenplay(currentUser.id(), bookId, episodeId, request.screenplay());
+    }
+
+    /** As cenas do episódio a partir do roteiro dele (etapa 2); troca as que havia. Gasta um uso de IA. */
+    @PostMapping(BASE + "/episodes/{episodeId}/scenes/write")
+    NovelaModel.Script writeScenes(@PathVariable UUID bookId, @PathVariable UUID episodeId) {
+        return studio.writeScenes(currentUser.id(), bookId, episodeId);
     }
 
     @PutMapping(BASE + "/scenes/{sceneId}/direction")
     NovelaModel.Scene direction(@PathVariable UUID bookId, @PathVariable UUID sceneId,
                                 @RequestBody DirectionRequest request) {
         return studio.direct(currentUser.id(), bookId, sceneId, request.cameraShot(), request.cameraMove(),
-                request.lighting());
+                request.lighting(), request.seconds());
     }
 
     record SceneWorldRequest(@NotNull List<UUID> itemIds) {

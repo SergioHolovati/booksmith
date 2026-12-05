@@ -34,10 +34,20 @@ public final class NovelaModel {
     public record Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
                         UUID frameImageId, String frameUrl, boolean frameApproved, String videoState, String videoUrl,
                         String videoError, String frameReference, UUID speakerId, String voice, List<Line> lines,
-                        List<UUID> worldIds, String cameraShot, String cameraMove, String lighting) {
+                        List<UUID> worldIds, String cameraShot, String cameraMove, String lighting, Integer seconds) {
 
         public Scene {
             worldIds = worldIds == null ? List.of() : List.copyOf(worldIds);
+        }
+
+        /** Sem duração própria: a do gerador. */
+        public Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
+                     UUID frameImageId, String frameUrl, boolean frameApproved, String videoState, String videoUrl,
+                     String videoError, String frameReference, UUID speakerId, String voice, List<Line> lines,
+                     List<UUID> worldIds, String cameraShot, String cameraMove, String lighting) {
+            this(id, position, description, narration, characterIds, frameImageId, frameUrl, frameApproved, videoState,
+                    videoUrl, videoError, frameReference, speakerId, voice, lines, worldIds, cameraShot, cameraMove,
+                    lighting, null);
         }
 
         public Scene(UUID id, int position, String description, String narration, List<UUID> characterIds,
@@ -77,7 +87,12 @@ public final class NovelaModel {
      * {@code filmWanted}: o autor pediu o episódio inteiro e o filme sai sozinho quando a última cena ficar pronta.
      */
     public record Episode(UUID id, int number, String title, String synopsis, boolean approved, UUID chapterId,
-                          String chapterTitle, List<Scene> scenes, boolean filmWanted) {
+                          String chapterTitle, List<Scene> scenes, boolean filmWanted, String screenplay) {
+
+        public Episode(UUID id, int number, String title, String synopsis, boolean approved, UUID chapterId,
+                       String chapterTitle, List<Scene> scenes, boolean filmWanted) {
+            this(id, number, title, synopsis, approved, chapterId, chapterTitle, scenes, filmWanted, null);
+        }
     }
 
     /**

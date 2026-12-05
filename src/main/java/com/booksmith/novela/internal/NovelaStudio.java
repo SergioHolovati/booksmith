@@ -169,9 +169,9 @@ public class NovelaStudio {
             jdbc.sql("""
                             insert into novela.episodes (id, novela_id, number, title, synopsis, chapter_id,
                                                          chapter_position, chapter_title, moment_id, moment_position,
-                                                         created_at, updated_at)
+                                                         screenplay, created_at, updated_at)
                             values (:id, :novela, :number, :title, :synopsis, :chapter, :position, :chapterTitle,
-                                    :moment, :momentPosition, :now, :now)
+                                    :moment, :momentPosition, :screenplay, :now, :now)
                             """)
                     .param("id", episodeId).param("novela", novelaId).param("number", number++)
                     .param("chapter", chapter == null ? null : chapter.id())
@@ -179,17 +179,26 @@ public class NovelaStudio {
                     .param("chapterTitle", chapter == null ? null : chapter.title())
                     .param("moment", source.momentId()).param("momentPosition", source.momentPosition())
                     .param("title", episode.title().isBlank() ? "Episódio" : episode.title())
-                    .param("synopsis", episode.synopsis()).param("now", now).update();
-            int position = 1;
-            for (NovelaScripts.Scene scene : episode.scenes()) {
+                    .param("synopsis", episode.synopsis()).param("screenplay", episode.screenplay())
+                    .param("now", now).update();
+            insertScenes(episodeId, episode.scenes(), now);
+        }
+        renumber(novelaId);
+    }
+
+    /** As cenas escritas pela IA, na ordem, no fim do episódio (que está vazio). */
+    private void insertScenes(UUID episodeId, List<NovelaScripts.Scene> scenes, Timestamp now) {
+        int position = 1;
+        for (NovelaScripts.Scene scene : scenes) {
                 jdbc.sql("""
                                 insert into novela.scenes (id, episode_id, position, description, narration, character_ids,
                                                            speaker_id, voice, lines, camera_shot, camera_move, lighting,
-                                                           updated_at)
+                                                           seconds, updated_at)
                                 values (:id, :episode, :position, :description, :narration, :characters, :speaker,
-                                        :voice, cast(:lines as jsonb), :shot, :move, :lighting, :now)
+                                        :voice, cast(:lines as jsonb), :shot, :move, :lighting, :seconds, :now)
                                 """)
                         .param("shot", scene.cameraShot()).param("move", scene.cameraMove())
+                        .param("seconds", scene.seconds())
                         .param("lighting", scene.lighting())
                         .param("id", UUID.randomUUID()).param("episode", episodeId).param("position", position++)
                         .param("description", scene.description()).param("narration", scene.narration())
@@ -197,9 +206,7 @@ public class NovelaStudio {
                         .param("lines", json(scene.narration() == null || scene.narration().isBlank() ? List.of()
                                 : List.of(new Line(scene.speakerId(), scene.narration(), blankToNull(scene.voice())))))
                         .param("characters", scene.characterIds().toArray(new UUID[0])).param("now", now).update();
-            }
         }
-        renumber(novelaId);
     }
 
     /**
@@ -322,24 +329,84 @@ public class NovelaStudio {
      */
     @Transactional
     public Scene direct(UUID ownerId, UUID bookId, UUID sceneId, String shot, String move, String lighting) {
+        return direct(ownerId, bookId, sceneId, shot, move, lighting, null);
+    }
+
+    /** Com a duração da cena (5, 10 ou 15 segundos; null = a do gerador). */
+    @Transactional
+    public Scene direct(UUID ownerId, UUID bookId, UUID sceneId, String shot, String move, String lighting,
+                        Integer seconds) {
         novelas.get(ownerId, bookId);
         reads.scene(ownerId, bookId, sceneId);
         String s = blankToNull(shot);
         String m = blankToNull(move);
         String l = blankToNull(lighting == null ? null : lighting.strip());
         if ((s != null && !NovelaScripts.SHOTS.contains(s)) || (m != null && !NovelaScripts.MOVES.contains(m))
-                || (l != null && l.length() > MAX_LIGHTING)) {
+                || (l != null && l.length() > MAX_LIGHTING)
+                || (seconds != null && !NovelaScripts.SECONDS.contains(seconds))) {
             throw ApiException.unprocessable("novela_direction_invalid",
-                    "Escolha o plano e a câmera da lista e descreva a luz em até 120 caracteres.");
+                    "Escolha o plano, a câmera e a duração da lista e descreva a luz em até 120 caracteres.");
         }
         jdbc.sql("""
                         update novela.scenes set camera_shot = :shot, camera_move = :move, lighting = :lighting,
-                               updated_at = :now
+                               seconds = :seconds, updated_at = :now
                          where id = :id
                         """)
-                .param("shot", s).param("move", m).param("lighting", l).param("now", now()).param("id", sceneId)
+                .param("shot", s).param("move", m).param("lighting", l).param("seconds", seconds)
+                .param("now", now()).param("id", sceneId)
                 .update();
         return reads.scene(ownerId, bookId, sceneId);
+    }
+
+    /**
+     * O autor ajusta o roteiro do episódio (a etapa 1). As cenas já feitas ficam; para refazê-las a partir do roteiro
+     * novo, ele pede as cenas de novo.
+     *
+     * @throws ApiException 422 {@code novela_screenplay_invalid} (mais que {@link NovelaScripts#MAX_SCREENPLAY})
+     */
+    public Script editScreenplay(UUID ownerId, UUID bookId, UUID episodeId, String screenplay) {
+        novelas.get(ownerId, bookId);
+        UUID novelaId = reads.novelaId(bookId);
+        String text = screenplay == null ? "" : screenplay.strip();
+        if (text.length() > NovelaScripts.MAX_SCREENPLAY) {
+            throw ApiException.unprocessable("novela_screenplay_invalid",
+                    "O roteiro do episódio tem no máximo %d caracteres.".formatted(NovelaScripts.MAX_SCREENPLAY))
+                    .withArgs(NovelaScripts.MAX_SCREENPLAY);
+        }
+        reads.requireEpisode(novelaId, episodeId);
+        jdbc.sql("update novela.episodes set screenplay = :text, updated_at = :now where id = :id")
+                .param("text", text.isEmpty() ? null : text).param("now", now()).param("id", episodeId).update();
+        return reads.script(ownerId, bookId);
+    }
+
+    /**
+     * A etapa 2: as cenas do episódio a partir do roteiro dele. Troca as cenas que havia (os quadros e vídeos ficam
+     * na galeria). Gasta um uso de IA.
+     *
+     * @throws ApiException 422 {@code novela_screenplay_empty}; 429 sem cota; 503 IA fora
+     */
+    public Script writeScenes(UUID ownerId, UUID bookId, UUID episodeId) {
+        NovelaService.Novela novela = novelas.get(ownerId, bookId);
+        UUID novelaId = reads.novelaId(bookId);
+        reads.requireEpisode(novelaId, episodeId);
+        record Source(String title, String screenplay, UUID chapterId) {
+        }
+        Source source = jdbc.sql("select title, screenplay, chapter_id from novela.episodes where id = :id")
+                .param("id", episodeId)
+                .query((rs, i) -> new Source(rs.getString(1), rs.getString(2), rs.getObject(3, UUID.class))).single();
+        if (source.screenplay() == null || source.screenplay().isBlank()) {
+            throw ApiException.unprocessable("novela_screenplay_empty",
+                    "Escreva o roteiro do episódio antes de gerar as cenas.");
+        }
+        List<NovelaScripts.CastMember> cast = scriptCast(ownerId, bookId, novela);
+        List<NovelaScripts.Scene> scenes = scripts.scenes(ownerId, bookId, novela.style(), cast, source.title(),
+                source.screenplay(), source.chapterId());
+        tx.executeWithoutResult(status -> {
+            jdbc.sql("delete from novela.scenes where episode_id = :episode").param("episode", episodeId).update();
+            insertScenes(episodeId, scenes, now());
+        });
+        log.info("Cenas do episódio {} a partir do roteiro: {}", episodeId, scenes.size());
+        return reads.script(ownerId, bookId);
     }
 
     /** Uma cena escrita à mão, no fim do episódio. */

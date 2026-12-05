@@ -4,23 +4,40 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * O roteiro da novela em vídeo: a IA lê o livro e divide a história em episódios curtos e verticais, cada um com
- * cenas de 5 segundos (o que a câmera mostra, a narração e quem aparece). O autor edita e aprova depois. Gasta um uso
- * de IA.
+ * O roteiro da novela em vídeo, em duas etapas: primeiro a IA lê o livro (ou um capítulo) e escreve o roteiro de cada
+ * episódio, em texto, que o autor lê, ajusta e aprova; depois as cenas de cada episódio saem desse roteiro (o que a
+ * câmera mostra, quem fala, quanto dura). Cada etapa gasta um uso de IA.
  */
 public interface NovelaScripts {
 
     int MAX_EPISODES = 10;
-    int SCENES_PER_EPISODE = 6;
+    /** O máximo de cenas num episódio (de 5 a 15 segundos cada). */
+    int MAX_SCENES = 12;
+    /** O tamanho máximo do roteiro de um episódio. */
+    int MAX_SCREENPLAY = 6000;
+    /** As durações de cena que os geradores aceitam. */
+    java.util.Set<Integer> SECONDS = java.util.Set.of(5, 10, 15);
 
     /**
+     * Etapa 1: o roteiro de cada episódio, em texto (sem cenas ainda).
+     *
      * @param cast     os personagens que podem aparecer (nome → id), só os do elenco
-     * @param episodes  de 1 a {@link #MAX_EPISODES}
+     * @param episodes  de 1 a {@link #MAX_EPISODES}; 0 = a IA decide pelos arcos da história
      * @param chapterId só este capítulo vira roteiro; null = o livro inteiro
      * @throws com.booksmith.common.error.ApiException 429 sem cota de IA; 422 {@code book_empty}; 404
      *                                                 {@code chapter_not_found}; 503 IA fora
      */
     List<Episode> write(UUID ownerId, UUID bookId, String style, List<CastMember> cast, int episodes, UUID chapterId);
+
+    /**
+     * Etapa 2: as cenas de um episódio, a partir do roteiro dele (aprovado pelo autor). O capítulo, quando há, vai
+     * junto para os detalhes (lugar, luz, roupa). Gasta um uso de IA.
+     *
+     * @param chapterId o capítulo do episódio; null = sem o texto do livro, só o roteiro
+     * @throws com.booksmith.common.error.ApiException 429 sem cota; 422 {@code novela_screenplay_empty}; 503 IA fora
+     */
+    List<Scene> scenes(UUID ownerId, UUID bookId, String style, List<CastMember> cast, String title,
+                       String screenplay, UUID chapterId);
 
     /**
      * @param aliases como o livro também chama o personagem (apelido, sobrenome), para a IA não confundir ninguém
@@ -64,7 +81,12 @@ public interface NovelaScripts {
     List<Episode> writeFromMoments(UUID ownerId, UUID bookId, String style, List<CastMember> cast,
                                    List<Moment> moments);
 
-    record Episode(String title, String synopsis, List<Scene> scenes) {
+    /** {@code screenplay}: o roteiro do episódio em texto (etapa 1); {@code scenes} fica vazia até a etapa 2. */
+    record Episode(String title, String synopsis, List<Scene> scenes, String screenplay) {
+
+        public Episode(String title, String synopsis, List<Scene> scenes) {
+            this(title, synopsis, scenes, null);
+        }
     }
 
     int MAX_WORLD_ITEMS = 24;
@@ -92,7 +114,12 @@ public interface NovelaScripts {
      * @param voice     como é a voz (ex.: "voz de menina de 8 anos"); pode ser vazio
      */
     record Scene(String description, String narration, List<UUID> characterIds, UUID speakerId, String voice,
-                 String cameraShot, String cameraMove, String lighting) {
+                 String cameraShot, String cameraMove, String lighting, Integer seconds) {
+
+        public Scene(String description, String narration, List<UUID> characterIds, UUID speakerId, String voice,
+                     String cameraShot, String cameraMove, String lighting) {
+            this(description, narration, characterIds, speakerId, voice, cameraShot, cameraMove, lighting, null);
+        }
 
         public Scene(String description, String narration, List<UUID> characterIds) {
             this(description, narration, characterIds, null, null);

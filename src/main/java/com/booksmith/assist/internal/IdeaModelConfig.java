@@ -83,6 +83,11 @@ class IdeaModelConfig {
         }
 
         @Override
+        public List<ScreenplayEpisode> screenplay(Prompt prompt) {
+            throw disabled();
+        }
+
+        @Override
         public List<FoundMoment> moments(Prompt prompt) {
             throw disabled();
         }

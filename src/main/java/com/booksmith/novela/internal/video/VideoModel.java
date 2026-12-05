@@ -24,7 +24,16 @@ public interface VideoModel {
      * @param previous continuidade: o vídeo da cena anterior (data URL ou https), que vai como referência para a cena
      *                 continuar dele; só nos geradores que aceitam ({@link #canContinue()}); null = sem
      */
-    record Shot(String prompt, String frame, List<String> references, String apiKey, String video, String previous) {
+    /**
+     * @param seconds a duração pedida para esta cena; 0 = a do gerador ({@link #seconds()})
+     */
+    record Shot(String prompt, String frame, List<String> references, String apiKey, String video, String previous,
+                int seconds) {
+
+        public Shot(String prompt, String frame, List<String> references, String apiKey, String video,
+                    String previous) {
+            this(prompt, frame, references, apiKey, video, previous, 0);
+        }
 
         public Shot(String prompt, String frame, List<String> references, String apiKey, String video) {
             this(prompt, frame, references, apiKey, video, null);
@@ -63,6 +72,14 @@ public interface VideoModel {
 
     /** Segundos por cena (o que é cobrado). */
     int seconds();
+
+    /**
+     * Quantos segundos este gerador faz para a duração pedida (0 = a padrão). O Seedance faz 5, 10 e 15; um gerador
+     * que não aceita a duração pedida fica com a mais próxima que aceita.
+     */
+    default int lengthOf(int wanted) {
+        return wanted <= 0 ? seconds() : wanted;
+    }
 
     /**
      * @throws com.booksmith.common.error.ApiException 502 {@code video_failed}; 422 {@code video_moderated}

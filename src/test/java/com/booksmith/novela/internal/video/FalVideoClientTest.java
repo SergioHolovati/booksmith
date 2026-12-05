@@ -81,6 +81,18 @@ class FalVideoClientTest {
     }
 
     @Test
+    void eachSceneAsksItsOwnLengthAndKlingGetsTheClosestItMakes() {
+        var seedance = new FalVideoClient(RestClient.builder(),
+                new VideoProperties("fal", "chave", VideoProperties.SEEDANCE, 5, "480p", null, null, null), clock);
+        var longer = new VideoModel.Shot("cena", "q", java.util.List.of(), null, null, null, 15);
+        assertThat(seedance.body(longer)).containsEntry("duration", "15");
+        assertThat(seedance.body(new VideoModel.Shot("cena", "q", java.util.List.of()))).containsEntry("duration", "5");
+        assertThat(client.lengthOf(15)).isEqualTo(10);
+        assertThat(client.lengthOf(5)).isEqualTo(5);
+        assertThat(client.lengthOf(0)).isEqualTo(5);
+    }
+
+    @Test
     void seedanceAdjustsTheCurrentVideoWithTheSheetsAndKeepsItsLength() {
         var seedance = new FalVideoClient(RestClient.builder(),
                 new VideoProperties("fal", "chave", VideoProperties.SEEDANCE, 5, "720p", null, null, null), clock);

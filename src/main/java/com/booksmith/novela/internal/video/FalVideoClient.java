@@ -183,6 +183,15 @@ class FalVideoClient implements VideoModel {
         return properties.seconds();
     }
 
+    /** O Seedance faz 5, 10 e 15 segundos; o Kling só 5 e 10. */
+    @Override
+    public int lengthOf(int wanted) {
+        if (wanted <= 0) {
+            return seconds();
+        }
+        return properties.seedance() ? wanted : wanted >= 10 ? 10 : 5;
+    }
+
     @Override
     public boolean usesReferences() {
         return properties.seedance();
@@ -243,7 +252,7 @@ class FalVideoClient implements VideoModel {
             body.put("generate_audio", true);
             return body;
         }
-        body.put("duration", String.valueOf(properties.seconds()));
+        body.put("duration", String.valueOf(lengthOf(shot.seconds())));
         if (properties.seedance()) {
             List<String> images = new ArrayList<>();
             images.add(shot.frame());

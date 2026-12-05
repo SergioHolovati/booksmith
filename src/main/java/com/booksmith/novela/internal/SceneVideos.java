@@ -221,9 +221,11 @@ public class SceneVideos {
         // Continuidade (só no Higgsfield): a cena anterior pronta, no mesmo cenário, vai como @Video1
         String previous = VideoProviders.HIGGSFIELD.equals(name) && video.canContinue()
                 ? previousVideo(bookId, scene) : null;
+        int seconds = video.lengthOf(scene.seconds() == null ? 0 : scene.seconds());
         VideoModel.Shot shot = video.usesReferences()
-                ? shot(bookId, scene, what, image, novela, universeId, video.seconds(), previous)
-                : new VideoModel.Shot(ScenePrompts.motionPrompt(scene, what), image, List.of());
+                ? shot(bookId, scene, what, image, novela, universeId, seconds, previous)
+                : new VideoModel.Shot(ScenePrompts.motionPrompt(scene, what), image, List.of(), null, null, null,
+                seconds);
         return submit(ownerId, bookId, sceneId, shot, apiKey, name);
     }
 
@@ -297,8 +299,10 @@ public class SceneVideos {
 
     private Scene submit(UUID ownerId, UUID bookId, UUID sceneId, VideoModel.Shot shot, String apiKey, String provider) {
         VideoModel video = providers.get(provider);
+        // O ajuste mantém a duração do vídeo atual; o resto usa a da cena
+        int seconds = shot.video() != null ? video.seconds() : video.lengthOf(shot.seconds());
         VideoModel.Job job = video.submit(new VideoModel.Shot(shot.prompt(), shot.frame(), shot.references(), apiKey,
-                shot.video(), shot.previous()));
+                shot.video(), shot.previous(), seconds));
         jdbc.sql("""
                         update novela.scenes set video_status = 'queued', video_status_url = :status,
                                video_response_url = :response, video_error = null, video_requested_at = :now,
@@ -308,8 +312,8 @@ public class SceneVideos {
                         """)
                 .param("status", job.statusUrl()).param("response", job.responseUrl()).param("now", now())
                 .param("own", apiKey != null).param("provider", provider)
-                .param("seconds", video.seconds()).param("id", sceneId).update();
-        log.info("Vídeo pedido para a cena {} ({} {}, {} s{})", sceneId, provider, video.model(), video.seconds(),
+                .param("seconds", seconds).param("id", sceneId).update();
+        log.info("Vídeo pedido para a cena {} ({} {}, {} s{})", sceneId, provider, video.model(), seconds,
                 shot.video() != null ? ", ajuste do vídeo atual" : shot.previous() != null ? ", continuando a anterior" : "");
         return reads.scene(ownerId, bookId, sceneId);
     }
@@ -323,7 +327,7 @@ public class SceneVideos {
         members.forEach((id, member) -> names.put(id, member.name()));
         List<Place> places = placesOf(bookId, scene, universeId);
         return new VideoModel.Shot(ScenePrompts.referencePrompt(scene, change, novela.style(), cast, names, places,
-                seconds, previous != null), frame, references(cast, places), null, null, previous);
+                seconds, previous != null), frame, references(cast, places), null, null, previous, seconds);
     }
 
     /** As folhas aprovadas dos cenários e objetos da cena (o lugar primeiro), como referência do vídeo. */
