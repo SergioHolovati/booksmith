@@ -26,6 +26,15 @@ public interface VideoStorage {
         return store(ownerId, mp4);
     }
 
+    /**
+     * Idem, dizendo se só há adultos na cena ({@code adults}): aí a nudez em dúvida (decote, roupa de banho, que o
+     * classificador conta) entra e vai para a revisão da equipe em vez de ser recusada; a nudez clara continua
+     * recusada. Com criança, adolescente ou personagem sem idade, a nudez em dúvida já recusa.
+     */
+    default String store(UUID ownerId, byte[] mp4, UUID subjectId, boolean adults) {
+        return store(ownerId, mp4, subjectId);
+    }
+
     /** Uma cena do filme: o vídeo já guardado e a narração (vira legenda). */
     record FilmScene(String videoUrl, String caption) {
     }

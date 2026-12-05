@@ -3,7 +3,7 @@
  * produz conteúdo nas redes. Só obra original (fanfic não: personagens de outros donos). Parte 1 (29/11/2026): o
  * elenco, com o estilo da novela e a folha de referência de cada personagem, que o autor aprova e que trava a
  * aparência nas cenas. Depois: roteiro a partir do livro (o autor aprova) e os vídeos (pacotes de minutos). Nada de
- * conteúdo sexual nem sexualização em nenhuma etapa.
+ * nudez nem sexo (nem insinuado) em nenhuma etapa; sensualidade só entre adultos (05/12/2026), nunca com menor.
  */
 @ApplicationModule(
         displayName = "Novela",

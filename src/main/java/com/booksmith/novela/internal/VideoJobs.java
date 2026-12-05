@@ -65,8 +65,14 @@ class VideoJobs {
     }
 
     /** {@code provider}: quem fez o vídeo ({@code fal} nos pedidos de antes do Higgsfield). */
+    /** {@code adults}: só adultos na cena quando o vídeo foi pedido (a moderação é menos rígida com decote). */
     record Pending(UUID sceneId, UUID ownerId, String statusUrl, String responseUrl, Instant requestedAt,
-                   boolean ownKey, String provider) {
+                   boolean ownKey, String provider, boolean adults) {
+
+        Pending(UUID sceneId, UUID ownerId, String statusUrl, String responseUrl, Instant requestedAt,
+                boolean ownKey, String provider) {
+            this(sceneId, ownerId, statusUrl, responseUrl, requestedAt, ownKey, provider, false);
+        }
 
         Pending(UUID sceneId, UUID ownerId, String statusUrl, String responseUrl, Instant requestedAt) {
             this(sceneId, ownerId, statusUrl, responseUrl, requestedAt, false, VideoProviders.FAL);
@@ -77,7 +83,7 @@ class VideoJobs {
     void poll() {
         List<Pending> pending = jdbc.sql("""
                         select s.id, n.owner_id, s.video_status_url, s.video_response_url, s.video_requested_at,
-                               s.video_own_key, coalesce(s.video_provider, 'fal')
+                               s.video_own_key, coalesce(s.video_provider, 'fal'), s.video_adults
                           from novela.scenes s
                           join novela.episodes e on e.id = s.episode_id
                           join novela.novelas n on n.id = e.novela_id
@@ -86,7 +92,8 @@ class VideoJobs {
                          limit 20
                         """)
                 .query((rs, i) -> new Pending(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
-                        rs.getString(4), rs.getTimestamp(5).toInstant(), rs.getBoolean(6), rs.getString(7)))
+                        rs.getString(4), rs.getTimestamp(5).toInstant(), rs.getBoolean(6), rs.getString(7),
+                        rs.getBoolean(8)))
                 .list();
         for (Pending job : pending) {
             try {
@@ -166,7 +173,7 @@ class VideoJobs {
                 charge(job);
                 String url;
                 try {
-                    url = storage.store(job.ownerId(), result.bytes(), job.sceneId());
+                    url = storage.store(job.ownerId(), result.bytes(), job.sceneId(), job.adults());
                 } catch (ApiException e) {
                     switch (e.getCode()) {
                         // A moderação recusou: o autor muda a cena; o vídeo não foi guardado

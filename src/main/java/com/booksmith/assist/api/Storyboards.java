@@ -44,15 +44,23 @@ public interface Storyboards {
     }
 
     /**
-     * Confere o pedido de mudança de um vídeo da novela com as mesmas palavras barradas da ilustração (nudez, roupa
-     * íntima, sensualidade): vídeo gerado tem zero sexualização.
+     * Confere o pedido de mudança de um vídeo da novela com as mesmas palavras barradas da ilustração, no filtro mais
+     * rígido (pornografia e sensualidade).
      *
      * @throws com.booksmith.common.error.ApiException 422 {@code novela_video_change_blocked}
      */
     void requireAllowedChange(String change);
 
     /**
-     * Confere o nome e a descrição de um cenário ou objeto da novela com as mesmas palavras barradas.
+     * Idem, sabendo quem aparece: só adultos na cena ({@code adults}) liberam a sensualidade; nudez, roupa íntima e
+     * sexo continuam barrados.
+     */
+    default void requireAllowedChange(String change, boolean adults) {
+        requireAllowedChange(change);
+    }
+
+    /**
+     * Confere o nome e a descrição de um cenário ou objeto da novela (sem gente): só a pornografia é barrada.
      *
      * @throws com.booksmith.common.error.ApiException 422 {@code novela_world_blocked}
      */

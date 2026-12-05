@@ -51,13 +51,18 @@ class S3VideoStorage implements VideoStorage {
 
     @Override
     public String store(UUID ownerId, byte[] mp4, UUID subjectId) {
+        return store(ownerId, mp4, subjectId, false);
+    }
+
+    @Override
+    public String store(UUID ownerId, byte[] mp4, UUID subjectId, boolean adults) {
         if (!isMp4(mp4)) {
             throw ApiException.unprocessable("video_invalid", "O arquivo não é um vídeo MP4.");
         }
         if (mp4.length > MAX_BYTES) {
             throw ApiException.unprocessable("video_too_large", "O vídeo passa de 60 MB.");
         }
-        ImageModeration.Verdict verdict = check(mp4);
+        ImageModeration.Verdict verdict = check(mp4, adults);
         if (verdict.decision() == ImageModeration.Decision.BLOCK) {
             reviews.blocked(ownerId, ImageCategory.NOVELA_VIDEO, verdict.score(), verdict.reason(), mp4, "mp4",
                     "video/mp4", subjectId);
@@ -65,7 +70,7 @@ class S3VideoStorage implements VideoStorage {
             log.warn("Moderação: vídeo recusado ({}, {}) de userId: {}", verdict.reason(), verdict.score(), ownerId);
             throw ApiException.unprocessable("video_blocked", "ilegível".equals(verdict.reason())
                     ? "O vídeo veio num formato que não dá para ler. Tente de novo."
-                    : "A moderação recusou este vídeo: em algum momento ele parece ter nudez ou conteúdo sexual. "
+                    : "A moderação recusou este vídeo: em algum momento ele parece ter nudez ou sexo. "
                             + "Mude a descrição ou o quadro da cena; se for engano, fale com o suporte.");
         }
         String key = put(ownerId, mp4);
@@ -80,7 +85,7 @@ class S3VideoStorage implements VideoStorage {
     }
 
     /** Sem a moderação ligada (desenvolvimento), não confere; ligada, confere quadro a quadro. */
-    private ImageModeration.Verdict check(byte[] mp4) {
+    private ImageModeration.Verdict check(byte[] mp4, boolean adults) {
         if (!moderation.enabled()) {
             return new ImageModeration.Verdict(ImageModeration.Decision.UNCHECKED, 0);
         }
@@ -100,21 +105,29 @@ class S3VideoStorage implements VideoStorage {
         for (byte[] frame : frames) {
             verdicts.add(moderation.check(frame));
         }
-        return worst(verdicts);
+        return worst(verdicts, adults);
     }
 
     /**
-     * O pior quadro decide. Diferente das imagens enviadas, nudez em dúvida já recusa: o vídeo é gerado por nós e a
-     * novela não tem sexualização. Violência e ódio vão para a revisão (são temas de livro).
+     * O pior quadro decide, no rigor de quando pode haver menor na cena.
      */
     static ImageModeration.Verdict worst(List<ImageModeration.Verdict> verdicts) {
+        return worst(verdicts, false);
+    }
+
+    /**
+     * O pior quadro decide. Nudez clara recusa sempre. Nudez em dúvida (o classificador conta decote e roupa de banho)
+     * recusa quando pode haver menor na cena; só com adultos ({@code adults}), entra e vai para a revisão da equipe.
+     * Violência e ódio vão para a revisão (são temas de livro).
+     */
+    static ImageModeration.Verdict worst(List<ImageModeration.Verdict> verdicts, boolean adults) {
         ImageModeration.Verdict review = null;
         for (ImageModeration.Verdict v : verdicts) {
             if (v.decision() == ImageModeration.Decision.BLOCK) {
                 return v;
             }
             if (v.decision() == ImageModeration.Decision.REVIEW) {
-                if ("nudez".equals(v.reason())) {
+                if ("nudez".equals(v.reason()) && !adults) {
                     return new ImageModeration.Verdict(ImageModeration.Decision.BLOCK, v.score(), "nudez");
                 }
                 if (review == null || v.score() > review.score()) {

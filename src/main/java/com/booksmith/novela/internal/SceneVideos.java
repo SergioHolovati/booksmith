@@ -199,7 +199,7 @@ public class SceneVideos {
         VideoModel video = providers.get(name);
         NovelaService.Novela novela = novelas.get(ownerId, bookId);
         Scene scene = reads.scene(ownerId, bookId, sceneId);
-        String what = requireChange(change, edit);
+        String what = requireChange(change, edit, adultsOnly(reads.universeOf(ownerId, bookId), scene.characterIds()));
         if (!scene.frameApproved()) {
             throw ApiException.unprocessable("novela_frame_not_approved",
                     "Aprove o quadro da cena antes do vídeo: é dele que o vídeo sai.");
@@ -244,8 +244,17 @@ public class SceneVideos {
         return null;
     }
 
-    /** O que mudar: até 300 caracteres e sem palavras barradas; para ajustar o vídeo, obrigatório. */
+    /** O que mudar, no filtro mais rígido (o episódio inteiro pode ter qualquer pessoa). */
     String requireChange(String change, boolean edit) {
+        return requireChange(change, edit, false);
+    }
+
+    /**
+     * O que mudar: até 300 caracteres e sem palavras barradas; para ajustar o vídeo, obrigatório.
+     *
+     * @param adults só adultos na cena: a sensualidade passa; nudez, roupa íntima e sexo, nunca
+     */
+    String requireChange(String change, boolean edit, boolean adults) {
         String what = change == null ? "" : change.strip();
         if (what.length() > MAX_CHANGE) {
             throw ApiException.unprocessable("novela_video_change_invalid", "Diga o que mudar em até 300 caracteres.");
@@ -254,7 +263,7 @@ public class SceneVideos {
             throw ApiException.unprocessable("novela_video_change_missing", "Diga o que mudar no vídeo.");
         }
         if (!what.isEmpty()) {
-            storyboards.requireAllowedChange(what);
+            storyboards.requireAllowedChange(what, adults);
         }
         return what;
     }
@@ -303,13 +312,16 @@ public class SceneVideos {
         int seconds = shot.video() != null ? video.seconds() : video.lengthOf(shot.seconds());
         VideoModel.Job job = video.submit(new VideoModel.Shot(shot.prompt(), shot.frame(), shot.references(), apiKey,
                 shot.video(), shot.previous(), seconds));
+        boolean adults = adultsOnly(reads.universeOf(ownerId, bookId),
+                reads.scene(ownerId, bookId, sceneId).characterIds());
         jdbc.sql("""
                         update novela.scenes set video_status = 'queued', video_status_url = :status,
                                video_response_url = :response, video_error = null, video_requested_at = :now,
                                video_seconds = :seconds, video_own_key = :own, video_provider = :provider,
-                               video_after = null, updated_at = :now
+                               video_after = null, video_adults = :adults, updated_at = :now
                          where id = :id
                         """)
+                .param("adults", adults)
                 .param("status", job.statusUrl()).param("response", job.responseUrl()).param("now", now())
                 .param("own", apiKey != null).param("provider", provider)
                 .param("seconds", seconds).param("id", sceneId).update();
@@ -343,6 +355,28 @@ public class SceneVideos {
         List<String> refs = new ArrayList<>(cast.stream().map(Cast::reference).toList());
         places.forEach(p -> refs.add(p.reference()));
         return refs;
+    }
+
+    /**
+     * Só adultos na cena: ao menos um personagem e todos com idade aparente na ficha que não seja criança nem
+     * adolescente. Sem idade, ou sem ninguém identificado, conta como se pudesse haver menor (o mais rígido).
+     */
+    boolean adultsOnly(UUID universeId, List<UUID> characterIds) {
+        if (universeId == null || characterIds == null || characterIds.isEmpty()) {
+            return false;
+        }
+        Map<UUID, Universes.KnownEntity> entities = new java.util.HashMap<>();
+        universes.entities(universeId).forEach(e -> entities.put(e.id(), e));
+        return characterIds.stream().allMatch(id -> adult(entities.get(id)));
+    }
+
+    static boolean adult(Universes.KnownEntity character) {
+        if (character == null) {
+            return false;
+        }
+        Universes.Trait age = character.appearance().get("apparentAge");
+        return age != null && age.value() != null && !age.value().isBlank()
+                && !"child".equals(age.value()) && !"teen".equals(age.value());
     }
 
     /** As folhas aprovadas de quem aparece na cena, como referência de rosto. */

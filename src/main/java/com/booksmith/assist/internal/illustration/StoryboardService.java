@@ -20,7 +20,12 @@ class StoryboardService implements Storyboards {
 
     @Override
     public void requireAllowedChange(String change) {
-        if (TraitCheck.blocked(change)) {
+        requireAllowedChange(change, false);
+    }
+
+    @Override
+    public void requireAllowedChange(String change, boolean adults) {
+        if (TraitCheck.blocked(change, !adults)) {
             throw ApiException.unprocessable("novela_video_change_blocked",
                     "O pedido de mudança tem palavras que o vídeo não aceita (nudez, roupa íntima, sensualidade). "
                             + "Reescreva o que mudar.");
@@ -36,14 +41,14 @@ class StoryboardService implements Storyboards {
 
     @Override
     public void requireAllowedWorld(String text) {
-        if (TraitCheck.blocked(text)) {
+        if (TraitCheck.blocked(text, false)) {
             throw worldBlocked();
         }
     }
 
     private static ApiException worldBlocked() {
         return ApiException.unprocessable("novela_world_blocked",
-                "A descrição tem palavras que a novela não aceita (nudez, roupa íntima, sensualidade). Reescreva.");
+                "A descrição tem palavras que a novela não aceita (nudez, roupa íntima, sexo). Reescreva.");
     }
 
     @Override
@@ -52,7 +57,8 @@ class StoryboardService implements Storyboards {
         if (style == null || !CharacterSheets.STYLES.contains(style)) {
             throw ApiException.unprocessable("novela_invalid_style", "Escolha o estilo da novela.");
         }
-        if (TraitCheck.blocked(name) || TraitCheck.blocked(description) || TraitCheck.blocked(change)) {
+        if (TraitCheck.blocked(name, false) || TraitCheck.blocked(description, false)
+                || TraitCheck.blocked(change, false)) {
             throw worldBlocked();
         }
         String what = change == null ? "" : change.strip();

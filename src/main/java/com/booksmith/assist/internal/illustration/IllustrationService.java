@@ -322,7 +322,7 @@ public class IllustrationService {
                 : sheets.size() == names.size() ? names : null;
         String look = portraits ? "faces and bodies exactly as in the character portraits"
                 : "characters exactly as in the reference sheets";
-        String change = change(request);
+        String change = change(request, cast.minors());
         String prompt;
         if (request.editImageId() != null && !change.isEmpty()) {
             String previous = universes.imageReference(universeId, request.editImageId())
@@ -503,7 +503,7 @@ public class IllustrationService {
                 traits.put(key, label.strip());
             }
         });
-        TraitCheck.requireSafe(character.name(), traits);
+        TraitCheck.requireSafe(character.name(), traits, isMinor(character));
         return new IllustrationPrompt.Person(character.name(), traits);
     }
 
@@ -521,11 +521,16 @@ public class IllustrationService {
     /** {@code minors}: há criança ou adolescente na imagem (filtro do gerador no mais rígido). */
     /** O que mudar, conferido: até 300 caracteres e sem as palavras barradas da ficha (nudez, sensualidade…). */
     static String change(Request request) {
+        return change(request, true);
+    }
+
+    /** @param minors há criança ou adolescente na imagem: a sensualidade também é barrada */
+    static String change(Request request, boolean minors) {
         String change = request.change() == null ? "" : request.change().strip();
         if (change.length() > IllustrationPrompt.MAX_EXTRA) {
             throw ApiException.unprocessable("illustration_change_invalid", "Diga o que mudar em até 300 caracteres.");
         }
-        if (TraitCheck.blocked(change)) {
+        if (TraitCheck.blocked(change, minors)) {
             throw ApiException.unprocessable("illustration_change_blocked",
                     "O pedido de mudança tem palavras que a ilustração não aceita (nudez, roupa íntima, sensualidade). "
                             + "Reescreva o que mudar.");
@@ -538,7 +543,7 @@ public class IllustrationService {
      * prompt pede para mudar só aquilo. Sem o que mudar, gera do zero como antes.
      */
     private Plan adjusted(Plan plan, Request request, UUID universeId) {
-        String change = change(request);
+        String change = change(request, plan.minors());
         if (request.editImageId() == null || change.isEmpty()) {
             return plan;
         }
