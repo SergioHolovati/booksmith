@@ -104,6 +104,22 @@ class NovelaController {
     record ApproveRequest(@NotNull Boolean approved) {
     }
 
+    /** Quatro opções de rosto do personagem (cada uma conta como 1 ilustração). */
+    @PostMapping(BASE + "/cast/{characterId}/faces")
+    NovelaService.Novela faces(@PathVariable UUID bookId, @PathVariable UUID characterId) {
+        return novelas.generateFaces(currentUser.id(), bookId, characterId);
+    }
+
+    record FaceRequest(@NotNull UUID imageId) {
+    }
+
+    /** O rosto escolhido vira a imagem de exemplo do personagem (não gasta cota). */
+    @PutMapping(BASE + "/cast/{characterId}/face")
+    NovelaService.Novela pickFace(@PathVariable UUID bookId, @PathVariable UUID characterId,
+                                  @RequestBody @Valid FaceRequest request) {
+        return novelas.pickFace(currentUser.id(), bookId, characterId, request.imageId());
+    }
+
     /** {@code dataUrl}: PNG, JPEG ou WebP em base64, até 5 MB (o app reduz a imagem antes de enviar). */
     record ExampleRequest(@NotNull String dataUrl) {
     }

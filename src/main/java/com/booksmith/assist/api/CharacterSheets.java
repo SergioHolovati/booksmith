@@ -36,6 +36,17 @@ public interface CharacterSheets {
     Sheet generate(UUID ownerId, UUID universeId, UUID characterId, String style, UUID currentImageId, String change,
                    UUID exampleImageId);
 
+    /** Quantas opções de rosto saem de uma vez. */
+    int FACES = 4;
+
+    /**
+     * Opções de rosto do personagem (foto de teste de elenco), geradas juntas: cada uma conta como 1 ilustração. As que
+     * falharem (moderação, gerador) ficam de fora; sem nenhuma, o erro da primeira.
+     *
+     * @param style um de {@link #STYLES}
+     */
+    java.util.List<Sheet> faces(UUID ownerId, UUID universeId, UUID characterId, String style);
+
     record Sheet(UUID imageId, String url) {
     }
 }

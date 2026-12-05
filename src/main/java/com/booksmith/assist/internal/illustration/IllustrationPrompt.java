@@ -142,6 +142,33 @@ final class IllustrationPrompt {
         return join(parts);
     }
 
+    /** Formato de rosto de cada opção: as quatro saem de pessoas diferentes, não da mesma foto quatro vezes. */
+    static final List<String> FACE_VARIANTS = List.of("an oval face", "a square jawline", "a round face",
+            "a long, angular face");
+
+    /**
+     * Uma opção de rosto para o elenco da novela (o autor vê quatro e escolhe uma, que vira o exemplo da folha). Foto
+     * de teste de elenco: cabeça e ombros, de frente, fundo neutro. A idade vem da ficha e é dita no positivo (o rosto
+     * tem a idade descrita), sem palavras que o filtro do gerador lê como suspeitas.
+     *
+     * @param variant 0 a 3: o formato do rosto de cada opção
+     */
+    static String face(Style style, Person person, int variant) {
+        List<String> parts = new ArrayList<>();
+        parts.add("Casting headshot: head-and-shoulders portrait of " + describe(person)
+                + ", facing the camera, neutral relaxed expression");
+        String age = person.traits().get("apparentAge");
+        if (age != null && !age.isBlank()) {
+            parts.add("the face clearly looks the apparent age described (" + age.strip() + ")");
+        }
+        parts.add("a unique individual with " + FACE_VARIANTS.get(Math.floorMod(variant, FACE_VARIANTS.size()))
+                + " and natural, distinctive features, like a real person cast for a film, not a fashion model");
+        parts.add(styleLine(new Style(style.art(), style.color(), style.palette(), style.detail(), "white")));
+        parts.add("soft even studio light, wearing their everyday clothes");
+        parts.add("single character, no text, no watermark");
+        return join(parts);
+    }
+
     /**
      * Folha de referência do personagem para a novela em vídeo: frente, três quartos, perfil e costas de corpo
      * inteiro, mais três rostos (neutro, sorrindo, sério), no mesmo traje, fundo branco. Sempre vestido e sem pose

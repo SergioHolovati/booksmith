@@ -239,6 +239,14 @@ public class IllustrationService {
         if (character == null) {
             throw ApiException.unprocessable("illustration_invalid", "Escolha o personagem do retrato.").withMessageKey("illustration_invalid.4");
         }
+        Integer variant = faceVariant(request.format());
+        if (variant != null) {
+            // Opção de rosto do elenco: sem o retrato atual como referência, senão as quatro saem iguais a ele
+            int[] size = IllustrationPrompt.PORTRAIT_SIZE;
+            return new Plan(PORTRAIT, IllustrationPrompt.face(style, person(character), variant), size[0], size[1],
+                    List.of(), List.of(character.id()),
+                    "Rosto de " + character.name() + ", opção " + (variant + 1) + " (IA)", null, isMinor(character));
+        }
         // O retrato atual entra como referência (o novo continua parecido com ele) e, por último, a imagem de exemplo
         // que o autor escolheu (opcional, da galeria do universo), como na folha
         List<String> references = new ArrayList<>(universes.portraitReference(universeId, character.id()).stream().toList());
@@ -253,6 +261,22 @@ public class IllustrationService {
         return new Plan(PORTRAIT, prompt, size[0], size[1], references, List.of(character.id()),
                 "Retrato de " + character.name() + " (IA)", portraitFor, isMinor(character));
     }
+
+    /** {@code face-0} a {@code face-3}: a opção de rosto do elenco da novela; qualquer outro formato → null. */
+    static Integer faceVariant(String format) {
+        if (format == null || !format.startsWith(FACE_FORMAT)) {
+            return null;
+        }
+        try {
+            int variant = Integer.parseInt(format.substring(FACE_FORMAT.length()));
+            return variant >= 0 && variant < IllustrationPrompt.FACE_VARIANTS.size() ? variant : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** O formato do pedido de rosto do elenco, seguido do número da opção. */
+    static final String FACE_FORMAT = "face-";
 
     /** A imagem de exemplo do autor: só uma (a primeira), para não diluir a referência do retrato atual. */
     private static List<UUID> exampleIds(Request request) {
