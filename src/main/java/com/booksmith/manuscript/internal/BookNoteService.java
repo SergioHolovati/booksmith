@@ -73,7 +73,7 @@ public class BookNoteService implements BookNotes {
                         """)
                 .param("title", title == null ? note.title() : checkTitle(title))
                 .param("body", body == null ? note.body() : checkBody(body))
-                .param("pinned", pinned == null ? note.pinned() : pinned)
+                .param("pinned", pinned == null ? Boolean.valueOf(note.pinned()) : pinned)
                 .param("now", Timestamp.from(Instant.now(clock))).param("id", noteId).update();
         return get(ownerId, noteId);
     }
