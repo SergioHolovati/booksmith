@@ -34,9 +34,10 @@ class ReviewServiceTest {
     private final Universes universes = mock(Universes.class);
     private final AiProperties properties = new AiProperties("anthropic", 10, 1,
             new AiProperties.Anthropic("", "claude-opus-5-5", null), null);
+    private final com.booksmith.manuscript.api.BookNotes notes = org.mockito.Mockito.mock(com.booksmith.manuscript.api.BookNotes.class);
     private final ReviewService service = new ReviewService(
             new AiUsage(model, properties, repository, runs, Clock.fixed(Instant.parse("2026-11-11T12:00:00Z"), ZoneOffset.UTC)),
-            manuscripts, universes);
+            manuscripts, universes, notes);
 
     private final UUID owner = UUID.randomUUID();
     private final UUID book = UUID.randomUUID();
@@ -233,5 +234,13 @@ class ReviewServiceTest {
         // a formatação não precisa de revisão aberta
         assertThat(service.review(owner, new ReviewService.Request(book, chapter2, "format", null)).provider())
                 .isEqualTo("regras");
+    }
+
+    @org.junit.jupiter.api.Test
+    void theReviewNoteKeepsQuoteProblemAndSuggestion() {
+        String body = ReviewService.noteBody(List.of(
+                new ReviewService.Item("b1", "ela correu", "Tempo verbal trocado.", "ela corria", true),
+                new ReviewService.Item("b2", null, "Falta ritmo no fim.", null, false)));
+        assertThat(body).isEqualTo("“ela correu”\nTempo verbal trocado.\nSugestão: ela corria\n\nFalta ritmo no fim.");
     }
 }

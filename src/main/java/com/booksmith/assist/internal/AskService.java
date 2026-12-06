@@ -4,6 +4,7 @@ import com.booksmith.assist.internal.IdeaModel.Answer;
 import com.booksmith.assist.internal.IdeaModel.Source;
 import com.booksmith.assist.internal.Prompts.Section;
 import com.booksmith.common.error.ApiException;
+import com.booksmith.manuscript.api.BookNotes;
 import com.booksmith.manuscript.api.Manuscripts;
 import com.booksmith.manuscript.api.Manuscripts.Block;
 import com.booksmith.manuscript.api.Manuscripts.BookText;
@@ -52,8 +53,10 @@ public class AskService {
     private final AiUsage usage;
     private final Manuscripts manuscripts;
     private final Universes universes;
+    private final BookNotes notes;
 
-    public AskService(AiUsage usage, Manuscripts manuscripts, Universes universes) {
+    public AskService(AiUsage usage, Manuscripts manuscripts, Universes universes, BookNotes notes) {
+        this.notes = notes;
         this.usage = usage;
         this.manuscripts = manuscripts;
         this.universes = universes;
@@ -97,8 +100,10 @@ public class AskService {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "ai_bad_answer",
                     "A IA não conseguiu responder agora. Tente de novo ou mude a pergunta.").withMessageKey("ai_bad_answer.1");
         }
-        return new Result(text.length() > MAX_ANSWER ? text.substring(0, MAX_ANSWER) + "…" : text,
-                cite(answer.sources(), chapters), model.provider(), model.model(), model.local(),
+        String shown = text.length() > MAX_ANSWER ? text.substring(0, MAX_ANSWER) + "…" : text;
+        // Guardada nas notas do livro na hora: a resposta não se perde se a tela fechar
+        notes.saveAi(ownerId, request.bookId(), BookNotes.ASK, request.question(), shown, null);
+        return new Result(shown, cite(answer.sources(), chapters), model.provider(), model.model(), model.local(),
                 usage.remaining(ownerId));
     }
 

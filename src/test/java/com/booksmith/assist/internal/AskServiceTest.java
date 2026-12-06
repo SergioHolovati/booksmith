@@ -34,9 +34,10 @@ class AskServiceTest {
     private final Universes universes = mock(Universes.class);
     private final AiProperties properties = new AiProperties("anthropic", 10, 1,
             new AiProperties.Anthropic("", "claude-haiku-5-5", null), null);
+    private final com.booksmith.manuscript.api.BookNotes notes = org.mockito.Mockito.mock(com.booksmith.manuscript.api.BookNotes.class);
     private final AskService service = new AskService(
             new AiUsage(model, properties, repository, runs, Clock.fixed(Instant.parse("2026-11-12T12:00:00Z"), ZoneOffset.UTC)),
-            manuscripts, universes);
+            manuscripts, universes, notes);
 
     private final UUID owner = UUID.randomUUID();
     private final UUID book = UUID.randomUUID();
@@ -75,6 +76,9 @@ class AskServiceTest {
         var result = service.ask(owner, new AskService.Request(book, "Quem sabe o que dizia a carta?"));
 
         assertThat(result.answer()).startsWith("Ninguém deveria saber");
+        // A resposta fica guardada nas notas do livro, com a pergunta como título
+        org.mockito.Mockito.verify(notes).saveAi(owner, book, com.booksmith.manuscript.api.BookNotes.ASK,
+                "Quem sabe o que dizia a carta?", result.answer(), null);
         // a segunda fonte estava no capítulo 2, não no 1; a terceira não existe; a quarta repete a primeira
         assertThat(result.citations()).containsExactly(
                 new AskService.Citation(chapter1, 1, "A carta", "a2", "queimou a carta no fogão"),
