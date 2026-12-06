@@ -3,6 +3,7 @@ package com.booksmith.assist.internal;
 import com.booksmith.assist.internal.IdeaModel.Finding;
 import com.booksmith.assist.internal.Prompts.Section;
 import com.booksmith.common.error.ApiException;
+import com.booksmith.manuscript.api.BookNotes;
 import com.booksmith.manuscript.api.Manuscripts;
 import com.booksmith.manuscript.api.Manuscripts.Block;
 import com.booksmith.manuscript.api.Manuscripts.BookText;
@@ -50,8 +51,10 @@ public class ReviewService {
     private final AiUsage usage;
     private final Manuscripts manuscripts;
     private final Universes universes;
+    private final BookNotes notes;
 
-    public ReviewService(AiUsage usage, Manuscripts manuscripts, Universes universes) {
+    public ReviewService(AiUsage usage, Manuscripts manuscripts, Universes universes, BookNotes notes) {
+        this.notes = notes;
         this.usage = usage;
         this.manuscripts = manuscripts;
         this.universes = universes;
@@ -100,6 +103,34 @@ public class ReviewService {
                          String model, boolean local) {
     }
 
+    /** "Revisão de ortografia: capítulo 3 (O farol), parte 1 de 2". */
+    static String noteTitle(String check, ChapterText chapter, int index, int parts) {
+        boolean en = com.booksmith.common.i18n.AppLocale.EN.equals(com.booksmith.common.i18n.AppLocale.current());
+        String name = chapter.title() == null || chapter.title().isBlank() ? "" : " (" + chapter.title().strip() + ")";
+        String part = parts > 1 ? (en ? ", part " : ", parte ") + (index + 1) + (en ? " of " : " de ") + parts : "";
+        return (en ? "Review (" + check + "): chapter " : "Revisão de " + CHECKS.get(check) + ": capítulo ")
+                + chapter.position() + name + part;
+    }
+
+    /** Cada apontamento: o trecho, o problema e a sugestão. */
+    static String noteBody(List<Item> items) {
+        boolean en = com.booksmith.common.i18n.AppLocale.EN.equals(com.booksmith.common.i18n.AppLocale.current());
+        StringBuilder out = new StringBuilder();
+        for (Item item : items) {
+            if (!out.isEmpty()) {
+                out.append("\n\n");
+            }
+            if (item.quote() != null && !item.quote().isBlank()) {
+                out.append("“").append(item.quote().strip()).append("”\n");
+            }
+            out.append(item.problem() == null ? "" : item.problem().strip());
+            if (item.suggestion() != null && !item.suggestion().isBlank()) {
+                out.append("\n").append(en ? "Suggestion: " : "Sugestão: ").append(item.suggestion().strip());
+            }
+        }
+        return out.toString();
+    }
+
     public Result review(UUID ownerId, Request request) {
         String check = request.check();
         if (check == null || !CHECKS.containsKey(check)) {
@@ -140,6 +171,10 @@ public class ReviewService {
         List<Item> items = usage.run(ownerId, "review", check, "review",
                 () -> locate(model.findings(prompt), part, check), List::size);
         String next = index + 1 < parts.size() ? parts.get(index + 1).getFirst().blockId() : null;
+        if (!items.isEmpty()) {
+            notes.saveAi(ownerId, request.bookId(), BookNotes.REVIEW, noteTitle(check, chapter, index, parts.size()),
+                    noteBody(items), chapter.chapterId());
+        }
         return new Result(items, next, index + 1, parts.size(), usage.remaining(ownerId), model.provider(),
                 model.model(), model.local());
     }

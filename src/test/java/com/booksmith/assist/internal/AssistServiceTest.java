@@ -37,8 +37,10 @@ class AssistServiceTest {
     private final Manuscripts manuscripts = mock(Manuscripts.class);
     private final AiProperties properties = new AiProperties("anthropic", 3, 1,
             new AiProperties.Anthropic("", "claude-opus-5-5", null), null);
+    private final com.booksmith.manuscript.api.BookNotes notes = org.mockito.Mockito.mock(com.booksmith.manuscript.api.BookNotes.class);
     private final AssistService service = new AssistService(
-            new AiUsage(model, properties, repository, runs, Clock.fixed(NOW, ZoneOffset.UTC)), universes, manuscripts);
+            new AiUsage(model, properties, repository, runs, Clock.fixed(NOW, ZoneOffset.UTC)), universes, manuscripts,
+            notes);
 
     private final UUID owner = UUID.randomUUID();
     private final UUID universe = UUID.randomUUID();

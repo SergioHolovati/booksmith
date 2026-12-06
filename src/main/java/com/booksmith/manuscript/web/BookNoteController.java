@@ -1,0 +1,57 @@
+package com.booksmith.manuscript.web;
+
+import com.booksmith.identity.api.CurrentUser;
+import com.booksmith.manuscript.internal.BookNoteService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+/** As notas do livro: as do autor e as respostas da IA guardadas. */
+@RestController
+@RequestMapping("/api/v1")
+@RequiredArgsConstructor
+class BookNoteController {
+
+    private final BookNoteService notes;
+    private final CurrentUser currentUser;
+
+    @GetMapping("/books/{bookId}/notes")
+    List<BookNoteService.Note> list(@PathVariable UUID bookId) {
+        return notes.list(currentUser.id(), bookId);
+    }
+
+    @PostMapping("/books/{bookId}/notes")
+    @ResponseStatus(HttpStatus.CREATED)
+    BookNoteService.Note create(@PathVariable UUID bookId, @RequestBody CreateNote request) {
+        return notes.create(currentUser.id(), bookId, request.title(), request.body());
+    }
+
+    /** Campos ausentes ficam como estão. */
+    @PatchMapping("/book-notes/{noteId}")
+    BookNoteService.Note update(@PathVariable UUID noteId, @RequestBody UpdateNote request) {
+        return notes.update(currentUser.id(), noteId, request.title(), request.body(), request.pinned());
+    }
+
+    @DeleteMapping("/book-notes/{noteId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@PathVariable UUID noteId) {
+        notes.delete(currentUser.id(), noteId);
+    }
+
+    record CreateNote(String title, String body) {
+    }
+
+    record UpdateNote(String title, String body, Boolean pinned) {
+    }
+}

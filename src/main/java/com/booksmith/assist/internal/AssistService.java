@@ -3,6 +3,7 @@ package com.booksmith.assist.internal;
 import com.booksmith.assist.internal.IdeaModel.Idea;
 import com.booksmith.assist.internal.Prompts.Section;
 import com.booksmith.common.error.ApiException;
+import com.booksmith.manuscript.api.BookNotes;
 import com.booksmith.manuscript.api.Manuscripts;
 import com.booksmith.universe.api.Universes;
 import org.springframework.http.HttpStatus;
@@ -50,8 +51,10 @@ public class AssistService {
     private final AiUsage usage;
     private final Universes universes;
     private final Manuscripts manuscripts;
+    private final BookNotes notes;
 
-    public AssistService(AiUsage usage, Universes universes, Manuscripts manuscripts) {
+    public AssistService(AiUsage usage, Universes universes, Manuscripts manuscripts, BookNotes notes) {
+        this.notes = notes;
         this.usage = usage;
         this.universes = universes;
         this.manuscripts = manuscripts;
@@ -97,6 +100,21 @@ public class AssistService {
                 enabled ? usage.remaining(ownerId) : 0, usage.window(ownerId).toHours());
     }
 
+    /** Cada ideia: o título e o texto. */
+    static String ideasBody(List<Idea> ideas) {
+        StringBuilder out = new StringBuilder();
+        for (Idea idea : ideas) {
+            if (!out.isEmpty()) {
+                out.append("\n\n");
+            }
+            if (idea.title() != null && !idea.title().isBlank()) {
+                out.append(idea.title().strip()).append("\n");
+            }
+            out.append(idea.text() == null ? "" : idea.text().strip());
+        }
+        return out.toString();
+    }
+
     public Result suggest(UUID ownerId, Request request) {
         String kind = require(request.kind(), KINDS, "Tipo de sugestão desconhecido.");
         String mode = request.mode() == null || request.mode().isBlank() ? "ideas"
@@ -123,6 +141,12 @@ public class AssistService {
             }
             return cleaned;
         }, List::size);
+        if ("plot".equals(kind) && request.bookId() != null) {
+            // Ideias para o livro: guardadas nas notas na hora, para não se perderem
+            String label = request.fieldLabel() == null || request.fieldLabel().isBlank() ? field
+                    : request.fieldLabel().strip();
+            notes.saveAi(ownerId, request.bookId(), BookNotes.IDEAS, label, ideasBody(ideas), null);
+        }
         return new Result(ideas, model.provider(), model.model(), model.local(), usage.remaining(ownerId));
     }
 
