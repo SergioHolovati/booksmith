@@ -110,7 +110,7 @@ public class NovelaJobs {
                     .param("now", Timestamp.from(now)).update();
         } catch (DuplicateKeyException e) {
             throw ApiException.conflict("novela_image_running", "Essa imagem já está sendo gerada. Espere terminar.",
-                    Map.of());
+                    Map.of()).causedBy(e);
         }
         Locale locale = LocaleContextHolder.getLocale();
         UUID universeId = reads.universeOf(ownerId, bookId);

@@ -102,7 +102,7 @@ public class WalletTopups {
 
     public Topup get(UUID userId, UUID id) {
         return jdbc.sql(SELECT + " where id = :id and user_id = :user").param("id", id).param("user", userId)
-                .query(this::map).optional()
+                .query((rs, row) -> map(rs)).optional()
                 .orElseThrow(() -> ApiException.notFound("wallet_topup_not_found", "Compra não encontrada."));
     }
 
@@ -110,7 +110,7 @@ public class WalletTopups {
     public List<Topup> pending(UUID userId) {
         return jdbc.sql(SELECT + " where user_id = :user and status = 'pending' and (expires_at is null or expires_at > :now)"
                         + " order by created_at desc limit 5")
-                .param("user", userId).param("now", Timestamp.from(Instant.now(clock))).query(this::map).list();
+                .param("user", userId).param("now", Timestamp.from(Instant.now(clock))).query((rs, row) -> map(rs)).list();
     }
 
     /** O token do webhook confere (comparação em tempo constante). */
@@ -207,7 +207,7 @@ public class WalletTopups {
                    paid_at
               from billing.wallet_topups""";
 
-    private Topup map(java.sql.ResultSet rs, int i) throws java.sql.SQLException {
+    private Topup map(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new Topup(rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getString(5),
                 rs.getString(6), rs.getString(7), instant(rs.getTimestamp(8)), instant(rs.getTimestamp(9)),
                 instant(rs.getTimestamp(10)));

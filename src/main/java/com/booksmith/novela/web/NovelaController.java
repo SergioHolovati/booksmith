@@ -41,7 +41,7 @@ class NovelaController {
     private final NovelaFilms films;
     private final com.booksmith.novela.internal.EpisodeVideos episodeVideos;
     private final com.booksmith.novela.internal.VideoKeys keys;
-    private final com.booksmith.novela.internal.NovelaWorld world;
+    private final NovelaWorld world;
     private final com.booksmith.novela.internal.NovelaJobs jobs;
     private final CurrentUser currentUser;
 
