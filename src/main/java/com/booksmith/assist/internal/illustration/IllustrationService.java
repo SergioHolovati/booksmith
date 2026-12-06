@@ -107,7 +107,26 @@ public class IllustrationService {
                           String format, String framing, String expression, String art, Boolean color, String palette,
                           String detail, String background, String extra, Boolean setAsPortrait, UUID placeId,
                           String timeOfDay, String mood, String shot, UUID bookId, String subject,
-                          List<UUID> referenceImageIds, UUID editImageId, String change, List<WorldRef> world) {
+                          List<UUID> referenceImageIds, UUID editImageId, String change, List<WorldRef> world,
+                          boolean strict) {
+
+        /** Sem {@code strict}: o rigor vem da idade de quem aparece. */
+        public Request(String kind, UUID universeId, UUID characterId, List<UUID> characterIds, String scene,
+                       String format, String framing, String expression, String art, Boolean color, String palette,
+                       String detail, String background, String extra, Boolean setAsPortrait, UUID placeId,
+                       String timeOfDay, String mood, String shot, UUID bookId, String subject,
+                       List<UUID> referenceImageIds, UUID editImageId, String change, List<WorldRef> world) {
+            this(kind, universeId, characterId, characterIds, scene, format, framing, expression, art, color, palette,
+                    detail, background, extra, setAsPortrait, placeId, timeOfDay, mood, shot, bookId, subject,
+                    referenceImageIds, editImageId, change, world, false);
+        }
+
+        /** O mesmo pedido no rigor máximo (novela infantil). */
+        public Request strictly() {
+            return new Request(kind, universeId, characterId, characterIds, scene, format, framing, expression, art,
+                    color, palette, detail, background, extra, setAsPortrait, placeId, timeOfDay, mood, shot, bookId,
+                    subject, referenceImageIds, editImageId, change, world, true);
+        }
 
         public Request(String kind, UUID universeId, UUID characterId, List<UUID> characterIds, String scene,
                        String format, String framing, String expression, String art, Boolean color, String palette,
@@ -201,6 +220,11 @@ public class IllustrationService {
         };
         if (!FRAME.equals(request.kind())) {
             plan = adjusted(plan, request, universeId);
+        }
+        if (request.strict()) {
+            // Novela infantil: o filtro do gerador no mais rígido com qualquer elenco, e o pedido diz o público
+            plan = new Plan(plan.kind(), plan.prompt() + " " + IllustrationPrompt.KIDS, plan.width(), plan.height(),
+                    plan.references(), plan.entityIds(), plan.caption(), plan.portraitFor(), true);
         }
         // O formulário é conferido antes da cota: um pedido inválido diz o que está errado, não "limite da semana"
         Status status = status(ownerId);
@@ -323,7 +347,7 @@ public class IllustrationService {
                 : sheets.size() == names.size() ? names : null;
         String look = portraits ? "faces and bodies exactly as in the character portraits"
                 : "characters exactly as in the reference sheets";
-        String change = change(request, cast.minors());
+        String change = change(request, cast.minors() || request.strict());
         String prompt;
         if (request.editImageId() != null && !change.isEmpty()) {
             String previous = universes.imageReference(universeId, request.editImageId())

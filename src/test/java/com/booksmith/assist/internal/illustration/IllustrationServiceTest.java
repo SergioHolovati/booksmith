@@ -99,6 +99,23 @@ class IllustrationServiceTest {
     }
 
     @Test
+    void aKidsNovelaUsesTheStrictestFilterEvenForAnAdultAndSaysTheAudience() {
+        UUID adult = UUID.randomUUID();
+        when(universes.entities(UNIVERSE)).thenReturn(List.of(new KnownEntity(adult, "character", "Rui", List.of(),
+                Map.of("apparentAge", new Trait("adult", "Adulto")))));
+        when(universes.portraitReference(UNIVERSE, adult)).thenReturn(Optional.empty());
+        var request = new IllustrationService.Request("portrait", UNIVERSE, adult, null, null, null, "half", "smile",
+                "watercolor", true, "warm", "medium", "plain", null, false, null, null, null, null, null, null, null);
+
+        service.generate(OWNER, request);
+        service.generate(OWNER, request.strictly());
+
+        verify(model).generate(argThat(p -> !p.contains("children's show")), anyInt(), anyInt(), anyList(), eq(false));
+        verify(model).generate(argThat(p -> p.endsWith(IllustrationPrompt.KIDS)), anyInt(), anyInt(), anyList(),
+                eq(true));
+    }
+
+    @Test
     void portraitUsesOnlyTheVisualTraitsAndTheCurrentPortraitAsReference() {
         var result = service.generate(OWNER, portrait(true));
 

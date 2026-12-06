@@ -88,12 +88,13 @@ class NovelaController {
     }
 
     /** {@code style}: anime, realistic, render3d, watercolor ou comic. */
-    record StyleRequest(@NotBlank String style) {
+    /** {@code kids}: novela infantil; ausente = mantém. */
+    record StyleRequest(@NotBlank String style, Boolean kids) {
     }
 
     @PutMapping(BASE)
     NovelaService.Novela setStyle(@PathVariable UUID bookId, @RequestBody @Valid StyleRequest request) {
-        return novelas.setStyle(currentUser.id(), bookId, request.style());
+        return novelas.setStyle(currentUser.id(), bookId, request.style(), request.kids());
     }
 
     /** Gera a folha de referência no estilo da novela (conta na cota semanal de ilustrações). */

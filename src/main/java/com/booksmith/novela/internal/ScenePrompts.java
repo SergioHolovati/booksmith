@@ -16,6 +16,10 @@ import java.util.UUID;
  */
 final class ScenePrompts {
 
+    /** O público da novela infantil, no positivo: o gerador recusa pedidos com palavras negativas de risco. */
+    static final String KIDS = "Children's show: wholesome, gentle and playful, everyone fully and modestly dressed, "
+            + "soft friendly mood.";
+
     /** A língua falada no vídeo: a de quem usa o app (inglês para quem usa em inglês). */
     private static String spokenLanguage() {
         return com.booksmith.common.i18n.AppLocale.EN.equals(com.booksmith.common.i18n.AppLocale.current())

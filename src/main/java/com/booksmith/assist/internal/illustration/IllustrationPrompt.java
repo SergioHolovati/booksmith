@@ -55,6 +55,10 @@ final class IllustrationPrompt {
             Map.entry("woodcut", "woodcut print, linocut texture, high contrast"),
             Map.entry(PHOTO, PHOTO_LOOK));
 
+    /** O público da novela infantil, dito no positivo (palavras negativas fazem o filtro do gerador recusar). */
+    static final String KIDS = "Wholesome, gentle, family-friendly scene for a children's show, everyone fully and "
+            + "modestly dressed.";
+
     /** O estilo da novela → o do gerador: "realistic" (como um filme) vira foto; os outros ficam. */
     static String novelaArt(String style) {
         return "realistic".equals(style) ? PHOTO : style;

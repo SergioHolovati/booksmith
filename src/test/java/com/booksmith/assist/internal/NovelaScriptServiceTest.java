@@ -199,4 +199,11 @@ class NovelaScriptServiceTest {
         assertThat(request.split("</roteiro>", -1)).hasSize(2);
         assertThat(request.split("</material>", -1)).hasSize(2);
     }
+
+    @org.junit.jupiter.api.Test
+    void theKidsRulesForbidRomanceViolenceAndScaresWhateverTheBookHas() {
+        org.assertj.core.api.Assertions.assertThat(NovelaScriptService.KIDS_RULES)
+                .contains("NOVELA INFANTIL", "Nenhum romance", "beijo", "Nenhuma violência", "terror",
+                        "versão infantil");
+    }
 }

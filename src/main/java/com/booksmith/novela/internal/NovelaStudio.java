@@ -75,7 +75,8 @@ public class NovelaStudio {
     public Script writeScript(UUID ownerId, UUID bookId, int episodes, UUID chapterId) {
         NovelaService.Novela novela = novelas.get(ownerId, bookId);
         List<NovelaScripts.CastMember> cast = scriptCast(ownerId, bookId, novela);
-        List<NovelaScripts.Episode> written = scripts.write(ownerId, bookId, novela.style(), cast, episodes, chapterId);
+        List<NovelaScripts.Episode> written = scripts.write(ownerId, bookId, novela.style(), cast, episodes, chapterId,
+                novela.kids());
         Chapter chapter = chapterId == null ? null : chapter(ownerId, bookId, chapterId);
         UUID novelaId = reads.novelaId(bookId);
         tx.executeWithoutResult(status -> {
@@ -113,7 +114,8 @@ public class NovelaStudio {
         List<NovelaScripts.Moment> input = chosen.stream().map(m -> new NovelaScripts.Moment(m.chapterId(),
                 m.chapterPosition() == null ? 0 : m.chapterPosition(), m.chapterTitle(), m.title(), m.summary(),
                 m.excerpt(), m.characterIds())).toList();
-        List<NovelaScripts.Episode> written = scripts.writeFromMoments(ownerId, bookId, novela.style(), cast, input);
+        List<NovelaScripts.Episode> written = scripts.writeFromMoments(ownerId, bookId, novela.style(), cast, input,
+                novela.kids());
         List<Source> sources = new ArrayList<>();
         for (int i = 0; i < written.size(); i++) {
             Moment m = chosen.get(i);
@@ -400,7 +402,7 @@ public class NovelaStudio {
         }
         List<NovelaScripts.CastMember> cast = scriptCast(ownerId, bookId, novela);
         List<NovelaScripts.Scene> scenes = scripts.scenes(ownerId, bookId, novela.style(), cast, source.title(),
-                source.screenplay(), source.chapterId());
+                source.screenplay(), source.chapterId(), novela.kids());
         tx.executeWithoutResult(status -> {
             jdbc.sql("delete from novela.scenes where episode_id = :episode").param("episode", episodeId).update();
             insertScenes(episodeId, scenes, now());

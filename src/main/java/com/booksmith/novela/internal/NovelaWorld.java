@@ -207,7 +207,7 @@ public class NovelaWorld {
         UUID example = row.example() != null && universes.imageUrl(universeId, row.example()).isPresent()
                 ? row.example() : null;
         Storyboards.Frame sheet = storyboards.worldSheet(ownerId, universeId, row.kind(), row.name(),
-                row.description(), novela.style(), what.isEmpty() ? null : row.sheet(), what, example);
+                row.description(), novela.style(), what.isEmpty() ? null : row.sheet(), what, example, novela.kids());
         jdbc.sql("""
                         update novela.world_items set sheet_image_id = :sheet, approved_at = null, updated_at = :now
                          where id = :id

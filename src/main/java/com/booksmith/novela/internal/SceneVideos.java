@@ -118,7 +118,7 @@ public class SceneVideos {
         UUID universeId = reads.universeOf(ownerId, bookId);
         Storyboards.Frame frame = storyboards.frame(ownerId, universeId, scene.characterIds(), sheets,
                 frameText(scene), novela.style(), chosen, what.isEmpty() ? null : scene.frameImageId(), what,
-                world.approvedFor(bookId, scene));
+                world.approvedFor(bookId, scene), novela.kids());
         jdbc.sql("""
                         update novela.scenes set frame_image_id = :image, frame_approved_at = null,
                                frame_reference = :reference, updated_at = :now
@@ -258,7 +258,9 @@ public class SceneVideos {
                           String resolution) {
         NovelaService.Novela novela = novelas.get(ownerId, bookId);
         Scene scene = reads.scene(ownerId, bookId, sceneId);
-        String what = requireChange(change, edit, adultsOnly(reads.universeOf(ownerId, bookId), scene.characterIds()));
+        // Novela infantil: o pedido de mudança no rigor de quando há criança, com qualquer elenco
+        String what = requireChange(change, edit,
+                !novela.kids() && adultsOnly(reads.universeOf(ownerId, bookId), scene.characterIds()));
         if (!scene.frameApproved()) {
             throw ApiException.unprocessable("novela_frame_not_approved",
                     "Aprove o quadro da cena antes do vídeo: é dele que o vídeo sai.");
@@ -272,8 +274,8 @@ public class SceneVideos {
         }
         UUID universeId = reads.universeOf(ownerId, bookId);
         if (edit) {
-            return submit(ownerId, bookId, sceneId, withResolution(editShot(video, bookId, scene, what, novela, universeId),
-                    resolution), apiKey);
+            return submit(ownerId, bookId, sceneId, forAudience(withResolution(editShot(video, bookId, scene, what,
+                    novela, universeId), resolution), novela), apiKey);
         }
         String image = imageReference(universeId, scene.frameImageId())
                 .orElseThrow(() -> ApiException.unprocessable("novela_frame_missing", "O quadro não está mais na galeria.").withMessageKey("novela_frame_missing.4"));
@@ -284,7 +286,16 @@ public class SceneVideos {
                 ? shot(bookId, scene, what, image, novela, universeId, seconds, previous)
                 : new VideoModel.Shot(ScenePrompts.motionPrompt(scene, what), image, List.of(), null, null, null,
                 seconds);
-        return submit(ownerId, bookId, sceneId, withResolution(shot, resolution), apiKey);
+        return submit(ownerId, bookId, sceneId, forAudience(withResolution(shot, resolution), novela), apiKey);
+    }
+
+    /** Novela infantil: o pedido do vídeo diz o público (no positivo, como no quadro). */
+    static VideoModel.Shot forAudience(VideoModel.Shot shot, NovelaService.Novela novela) {
+        if (!novela.kids()) {
+            return shot;
+        }
+        return new VideoModel.Shot(shot.prompt() + " " + ScenePrompts.KIDS, shot.frame(), shot.references(),
+                shot.apiKey(), shot.video(), shot.previous(), shot.seconds(), shot.resolution());
     }
 
     private static VideoModel.Shot withResolution(VideoModel.Shot shot, String resolution) {
@@ -378,7 +389,8 @@ public class SceneVideos {
             }
             throw e;
         }
-        boolean adults = adultsOnly(reads.universeOf(ownerId, bookId),
+        // Novela infantil: a moderação do vídeo pronto no rigor de quando há criança
+        boolean adults = !novelas.get(ownerId, bookId).kids() && adultsOnly(reads.universeOf(ownerId, bookId),
                 reads.scene(ownerId, bookId, sceneId).characterIds());
         jdbc.sql("""
                         update novela.scenes set video_status = 'queued', video_status_url = :status,

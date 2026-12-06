@@ -51,12 +51,19 @@ public class NovelaService {
         this.clock = clock;
     }
 
-    /** {@code style}: null até o autor escolher. */
-    public record Novela(UUID bookId, String title, String style, List<CastMember> cast) {
+    /**
+     * {@code style}: null até o autor escolher. {@code kids}: novela infantil (roteiro para crianças, imagens e vídeo
+     * no rigor máximo, sem nenhuma sensualidade nem violência, com qualquer elenco).
+     */
+    public record Novela(UUID bookId, String title, String style, List<CastMember> cast, boolean kids) {
+
+        public Novela(UUID bookId, String title, String style, List<CastMember> cast) {
+            this(bookId, title, style, cast, false);
+        }
     }
 
     /**
-     * @param missing    o que falta na ficha (nomes da tela), vazio = completa
+     * @param missing    o que ajudaria a ficha (nomes da tela), só dica: a folha e os rostos saem sem
      * @param sheetUrl   a folha de referência atual, ou null
      * @param approved   o autor aprovou a folha: é ela que o vídeo vai usar
      * @param exampleUrl a imagem de exemplo do autor (vai como referência na folha), ou null
@@ -82,6 +89,7 @@ public class NovelaService {
         Optional<UUID> novelaId = novelaId(bookId);
         String style = novelaId.map(id -> jdbc.sql("select style from novela.novelas where id = :id").param("id", id)
                 .query(String.class).single()).orElse(null);
+        boolean kids = novelaId.map(this::kids).orElse(false);
         Map<UUID, Object[]> stored = new HashMap<>();
         novelaId.ifPresent(id -> jdbc.sql("""
                         select character_id, sheet_image_id, approved_at, example_image_id, face_image_ids
@@ -111,23 +119,30 @@ public class NovelaService {
             cast.add(new CastMember(character.id(), character.name(), missing(character), url == null ? null : sheet,
                     url, url != null && row[1] != null, exampleUrl == null ? null : example, exampleUrl, faces));
         }
-        return new Novela(bookId, book.title(), style, cast);
+        return new Novela(bookId, book.title(), style, cast, kids);
     }
 
     @Transactional
     public Novela setStyle(UUID ownerId, UUID bookId, String style) {
+        return setStyle(ownerId, bookId, style, null);
+    }
+
+    /** @param kids novela infantil; null = mantém como está (nova: não infantil) */
+    @Transactional
+    public Novela setStyle(UUID ownerId, UUID bookId, String style, Boolean kids) {
         book(ownerId, bookId);
         if (style == null || !CharacterSheets.STYLES.contains(style)) {
             throw ApiException.unprocessable("novela_invalid_style", "Escolha o estilo da novela.");
         }
         Timestamp now = Timestamp.from(Instant.now(clock));
         jdbc.sql("""
-                        insert into novela.novelas (id, book_id, owner_id, style, created_at, updated_at)
-                        values (:id, :book, :owner, :style, :now, :now)
-                        on conflict (book_id) do update set style = excluded.style, updated_at = excluded.updated_at
+                        insert into novela.novelas (id, book_id, owner_id, style, kids, created_at, updated_at)
+                        values (:id, :book, :owner, :style, coalesce(:kids, false), :now, :now)
+                        on conflict (book_id) do update set style = excluded.style,
+                               kids = coalesce(:kids, novela.novelas.kids), updated_at = excluded.updated_at
                         """)
                 .param("id", UUID.randomUUID()).param("book", bookId).param("owner", ownerId).param("style", style)
-                .param("now", now).update();
+                .param("kids", kids).param("now", now).update();
         return get(ownerId, bookId);
     }
 
@@ -155,7 +170,7 @@ public class NovelaService {
             example = null;
         }
         CharacterSheets.Sheet sheet = sheets.generate(ownerId, book.universeId(), characterId, style, current, change,
-                example);
+                example, kids(novela));
         jdbc.sql("""
                         insert into novela.cast_members (novela_id, character_id, sheet_image_id, approved_at, updated_at)
                         values (:novela, :character, :sheet, null, :now)
@@ -169,22 +184,24 @@ public class NovelaService {
                 exampleUrl);
     }
 
+    /** Novela infantil: tudo no rigor máximo. */
+    boolean kids(UUID novela) {
+        return Boolean.TRUE.equals(jdbc.sql("select kids from novela.novelas where id = :id").param("id", novela)
+                .query(Boolean.class).single());
+    }
+
     /** A novela do livro; sem estilo escolhido ainda, não existe. */
     private UUID requireNovela(UUID bookId) {
         return novelaId(bookId).orElseThrow(() -> ApiException.unprocessable("novela_style_required",
                 "Escolha primeiro o estilo da novela."));
     }
 
-    /** O personagem com a ficha completa (idade, pele, cabelo, olhos…): sem ela, a imagem muda de cara a cada vez. */
+    /**
+     * O personagem do livro. A ficha não precisa estar completa (06/12/2026): o que faltar, a IA inventa; a lista do
+     * que falta ({@link #missing}) é só dica na tela.
+     */
     private Universes.KnownEntity completeCharacter(Manuscripts.BookBrief book, UUID characterId) {
-        Universes.KnownEntity character = character(book, characterId);
-        List<String> missing = missing(character);
-        if (!missing.isEmpty()) {
-            String list = String.join(", ", missing);
-            throw ApiException.unprocessable("novela_sheet_incomplete",
-                    "Complete a ficha de %s antes: %s.".formatted(character.name(), list)).withArgs(character.name(), list);
-        }
-        return character;
+        return character(book, characterId);
     }
 
     /**
@@ -193,10 +210,10 @@ public class NovelaService {
      */
     public void checkCast(UUID ownerId, UUID bookId, UUID characterId, String change) {
         Manuscripts.BookBrief book = book(ownerId, bookId);
-        requireNovela(bookId);
+        UUID novela = requireNovela(bookId);
         Universes.KnownEntity character = completeCharacter(book, characterId);
         if (change != null && !change.isBlank()) {
-            sheets.requireAllowedChange(change, !SceneVideos.adult(character));
+            sheets.requireAllowedChange(change, kids(novela) || !SceneVideos.adult(character));
         }
     }
 
@@ -211,7 +228,7 @@ public class NovelaService {
         completeCharacter(book, characterId);
         String style = jdbc.sql("select style from novela.novelas where id = :id").param("id", novela)
                 .query(String.class).single();
-        List<CharacterSheets.Sheet> faces = sheets.faces(ownerId, book.universeId(), characterId, style);
+        List<CharacterSheets.Sheet> faces = sheets.faces(ownerId, book.universeId(), characterId, style, kids(novela));
         UUID[] ids = faces.stream().map(CharacterSheets.Sheet::imageId).toArray(UUID[]::new);
         jdbc.sql("""
                         insert into novela.cast_members (novela_id, character_id, face_image_ids, updated_at)
@@ -331,7 +348,7 @@ public class NovelaService {
         return get(ownerId, bookId);
     }
 
-    /** O que falta na ficha para o vídeo; vazio = completa. */
+    /** O que ajudaria o personagem a sair igual em todas as cenas; só dica (não bloqueia nada). */
     static List<String> missing(Universes.KnownEntity character) {
         List<String> missing = new ArrayList<>();
         Map<String, Universes.Trait> appearance = character.appearance();

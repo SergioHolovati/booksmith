@@ -24,8 +24,16 @@ public interface Storyboards {
      * Idem, com as folhas aprovadas dos cenários e objetos que aparecem na cena (depois das pessoas, até o limite de
      * referências do gerador).
      */
+    default Frame frame(UUID ownerId, UUID universeId, List<UUID> characterIds, List<UUID> sheetImageIds,
+                        String description, String style, String reference, UUID editImageId, String change,
+                        List<World> world) {
+        return frame(ownerId, universeId, characterIds, sheetImageIds, description, style, reference, editImageId,
+                change, world, false);
+    }
+
+    /** @param kids novela infantil: o pedido de mudança e o filtro do gerador no mais rígido */
     Frame frame(UUID ownerId, UUID universeId, List<UUID> characterIds, List<UUID> sheetImageIds, String description,
-                String style, String reference, UUID editImageId, String change, List<World> world);
+                String style, String reference, UUID editImageId, String change, List<World> world, boolean kids);
 
     /**
      * A folha de um cenário ({@code location}) ou objeto ({@code prop}) da novela, vista de vários lados e sem gente.
@@ -36,8 +44,15 @@ public interface Storyboards {
      * @throws com.booksmith.common.error.ApiException 422 {@code novela_world_blocked} (palavras barradas) e os
      *                                                 mesmos erros das ilustrações
      */
+    default Frame worldSheet(UUID ownerId, UUID universeId, String kind, String name, String description,
+                             String style, UUID currentImageId, String change, UUID exampleImageId) {
+        return worldSheet(ownerId, universeId, kind, name, description, style, currentImageId, change,
+                exampleImageId, false);
+    }
+
+    /** @param kids novela infantil: o filtro do gerador no mais rígido */
     Frame worldSheet(UUID ownerId, UUID universeId, String kind, String name, String description, String style,
-                     UUID currentImageId, String change, UUID exampleImageId);
+                     UUID currentImageId, String change, UUID exampleImageId, boolean kids);
 
     /** Uma folha aprovada de cenário ou objeto, com o tipo e o nome (para o pedido dizer qual é qual). */
     record World(UUID imageId, String kind, String name) {

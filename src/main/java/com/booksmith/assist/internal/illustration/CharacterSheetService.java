@@ -30,20 +30,21 @@ class CharacterSheetService implements CharacterSheets {
     @Override
     public Sheet generate(UUID ownerId, UUID universeId, UUID characterId, String style, UUID currentImageId,
                           String change) {
-        return generate(ownerId, universeId, characterId, style, currentImageId, change, null);
+        return generate(ownerId, universeId, characterId, style, currentImageId, change, null, false);
     }
 
     @Override
     public Sheet generate(UUID ownerId, UUID universeId, UUID characterId, String style, UUID currentImageId,
-                          String change, UUID exampleImageId) {
+                          String change, UUID exampleImageId, boolean kids) {
         if (style == null || !STYLES.contains(style)) {
             throw ApiException.unprocessable("novela_invalid_style", "Escolha o estilo da novela.");
         }
         var request = new IllustrationService.Request(IllustrationService.SHEET, universeId, characterId, null, null,
-                null, null, null, IllustrationPrompt.novelaArt(style), true, "vibrant", "rich", "white", null, false, null,
+                null, null, null, IllustrationPrompt.novelaArt(style), true, "vibrant", "rich", "white", null, false,
+                null,
                 null, null, null, null, null, exampleImageId == null ? null : List.of(exampleImageId),
                 currentImageId, change);
-        IllustrationService.Result result = illustrations.generate(ownerId, request);
+        IllustrationService.Result result = illustrations.generate(ownerId, kids ? request.strictly() : request);
         return new Sheet(result.imageId(), result.url());
     }
 
@@ -53,7 +54,7 @@ class CharacterSheetService implements CharacterSheets {
     }
 
     @Override
-    public List<Sheet> faces(UUID ownerId, UUID universeId, UUID characterId, String style) {
+    public List<Sheet> faces(UUID ownerId, UUID universeId, UUID characterId, String style, boolean kids) {
         if (style == null || !STYLES.contains(style)) {
             throw ApiException.unprocessable("novela_invalid_style", "Escolha o estilo da novela.");
         }
@@ -61,9 +62,11 @@ class CharacterSheetService implements CharacterSheets {
         try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
             for (int variant = 0; variant < FACES; variant++) {
                 var request = new IllustrationService.Request(IllustrationService.PORTRAIT, universeId, characterId,
-                        null, null, IllustrationService.FACE_FORMAT + variant, "face", "neutral", IllustrationPrompt.novelaArt(style), true,
+                        null, null, IllustrationService.FACE_FORMAT + variant, "face", "neutral",
+                        IllustrationPrompt.novelaArt(style), true,
                         "vibrant", "rich", "white", null, false, null, null, null, null, null, null, null);
-                jobs.add(pool.submit(() -> illustrations.generate(ownerId, request)));
+                var asked = kids ? request.strictly() : request;
+                jobs.add(pool.submit(() -> illustrations.generate(ownerId, asked)));
             }
         }
         List<Sheet> faces = new ArrayList<>();

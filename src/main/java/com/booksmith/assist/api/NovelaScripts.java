@@ -27,7 +27,14 @@ public interface NovelaScripts {
      * @throws com.booksmith.common.error.ApiException 429 sem cota de IA; 422 {@code book_empty}; 404
      *                                                 {@code chapter_not_found}; 503 IA fora
      */
-    List<Episode> write(UUID ownerId, UUID bookId, String style, List<CastMember> cast, int episodes, UUID chapterId);
+    default List<Episode> write(UUID ownerId, UUID bookId, String style, List<CastMember> cast, int episodes,
+                                UUID chapterId) {
+        return write(ownerId, bookId, style, cast, episodes, chapterId, false);
+    }
+
+    /** @param kids novela infantil: o roteiro segue as regras de público infantil */
+    List<Episode> write(UUID ownerId, UUID bookId, String style, List<CastMember> cast, int episodes, UUID chapterId,
+                        boolean kids);
 
     /**
      * Etapa 2: as cenas de um episódio, a partir do roteiro dele (aprovado pelo autor). O capítulo, quando há, vai
@@ -36,8 +43,14 @@ public interface NovelaScripts {
      * @param chapterId o capítulo do episódio; null = sem o texto do livro, só o roteiro
      * @throws com.booksmith.common.error.ApiException 429 sem cota; 422 {@code novela_screenplay_empty}; 503 IA fora
      */
+    default List<Scene> scenes(UUID ownerId, UUID bookId, String style, List<CastMember> cast, String title,
+                               String screenplay, UUID chapterId) {
+        return scenes(ownerId, bookId, style, cast, title, screenplay, chapterId, false);
+    }
+
+    /** @param kids novela infantil */
     List<Scene> scenes(UUID ownerId, UUID bookId, String style, List<CastMember> cast, String title,
-                       String screenplay, UUID chapterId);
+                       String screenplay, UUID chapterId, boolean kids);
 
     /**
      * @param aliases como o livro também chama o personagem (apelido, sobrenome), para a IA não confundir ninguém
@@ -78,8 +91,14 @@ public interface NovelaScripts {
      *
      * @param moments de 1 a {@link #MAX_EPISODES}
      */
+    default List<Episode> writeFromMoments(UUID ownerId, UUID bookId, String style, List<CastMember> cast,
+                                           List<Moment> moments) {
+        return writeFromMoments(ownerId, bookId, style, cast, moments, false);
+    }
+
+    /** @param kids novela infantil */
     List<Episode> writeFromMoments(UUID ownerId, UUID bookId, String style, List<CastMember> cast,
-                                   List<Moment> moments);
+                                   List<Moment> moments, boolean kids);
 
     /** {@code screenplay}: o roteiro do episódio em texto (etapa 1); {@code scenes} fica vazia até a etapa 2. */
     record Episode(String title, String synopsis, List<Scene> scenes, String screenplay) {

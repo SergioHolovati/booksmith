@@ -33,8 +33,14 @@ public interface CharacterSheets {
      *
      * @param exampleImageId a imagem de exemplo; pode ser null
      */
+    default Sheet generate(UUID ownerId, UUID universeId, UUID characterId, String style, UUID currentImageId,
+                           String change, UUID exampleImageId) {
+        return generate(ownerId, universeId, characterId, style, currentImageId, change, exampleImageId, false);
+    }
+
+    /** @param kids novela infantil: o filtro do gerador no mais rígido, com qualquer idade */
     Sheet generate(UUID ownerId, UUID universeId, UUID characterId, String style, UUID currentImageId, String change,
-                   UUID exampleImageId);
+                   UUID exampleImageId, boolean kids);
 
     /**
      * Confere o que mudar na folha antes de pôr na fila (as mesmas regras de quando gera).
@@ -55,7 +61,12 @@ public interface CharacterSheets {
      *
      * @param style um de {@link #STYLES}
      */
-    java.util.List<Sheet> faces(UUID ownerId, UUID universeId, UUID characterId, String style);
+    default java.util.List<Sheet> faces(UUID ownerId, UUID universeId, UUID characterId, String style) {
+        return faces(ownerId, universeId, characterId, style, false);
+    }
+
+    /** @param kids novela infantil: o filtro do gerador no mais rígido */
+    java.util.List<Sheet> faces(UUID ownerId, UUID universeId, UUID characterId, String style, boolean kids);
 
     record Sheet(UUID imageId, String url) {
     }
