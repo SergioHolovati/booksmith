@@ -140,14 +140,8 @@ public class NovelaService {
      */
     public CastMember generateSheet(UUID ownerId, UUID bookId, UUID characterId, String change) {
         Manuscripts.BookBrief book = book(ownerId, bookId);
-        UUID novela = novelaId(bookId).orElseThrow(() -> ApiException.unprocessable("novela_style_required",
-                "Escolha primeiro o estilo da novela."));
-        Universes.KnownEntity character = character(book, characterId);
-        List<String> missing = missing(character);
-        if (!missing.isEmpty()) {
-            throw ApiException.unprocessable("novela_sheet_incomplete",
-                    "Complete a ficha de %s antes: %s.".formatted(character.name(), String.join(", ", missing))).withArgs(character.name(), String.join(", ", missing));
-        }
+        UUID novela = requireNovela(bookId);
+        Universes.KnownEntity character = completeCharacter(book, characterId);
         String style = jdbc.sql("select style from novela.novelas where id = :id").param("id", novela)
                 .query(String.class).single();
         UUID current = change == null || change.isBlank() ? null : jdbc.sql("""
@@ -175,20 +169,32 @@ public class NovelaService {
                 exampleUrl);
     }
 
+    /** A novela do livro; sem estilo escolhido ainda, não existe. */
+    private UUID requireNovela(UUID bookId) {
+        return novelaId(bookId).orElseThrow(() -> ApiException.unprocessable("novela_style_required",
+                "Escolha primeiro o estilo da novela."));
+    }
+
+    /** O personagem com a ficha completa (idade, pele, cabelo, olhos…): sem ela, a imagem muda de cara a cada vez. */
+    private Universes.KnownEntity completeCharacter(Manuscripts.BookBrief book, UUID characterId) {
+        Universes.KnownEntity character = character(book, characterId);
+        List<String> missing = missing(character);
+        if (!missing.isEmpty()) {
+            String list = String.join(", ", missing);
+            throw ApiException.unprocessable("novela_sheet_incomplete",
+                    "Complete a ficha de %s antes: %s.".formatted(character.name(), list)).withArgs(character.name(), list);
+        }
+        return character;
+    }
+
     /**
      * Confere o pedido da folha ou dos rostos antes de pôr na fila: estilo, personagem, ficha completa e o que mudar.
      * Os mesmos erros de quando gera, na hora.
      */
     public void checkCast(UUID ownerId, UUID bookId, UUID characterId, String change) {
         Manuscripts.BookBrief book = book(ownerId, bookId);
-        novelaId(bookId).orElseThrow(() -> ApiException.unprocessable("novela_style_required",
-                "Escolha primeiro o estilo da novela."));
-        Universes.KnownEntity character = character(book, characterId);
-        List<String> missing = missing(character);
-        if (!missing.isEmpty()) {
-            throw ApiException.unprocessable("novela_sheet_incomplete",
-                    "Complete a ficha de %s antes: %s.".formatted(character.name(), String.join(", ", missing))).withArgs(character.name(), String.join(", ", missing));
-        }
+        requireNovela(bookId);
+        Universes.KnownEntity character = completeCharacter(book, characterId);
         if (change != null && !change.isBlank()) {
             sheets.requireAllowedChange(change, !SceneVideos.adult(character));
         }
@@ -201,14 +207,8 @@ public class NovelaService {
      */
     public Novela generateFaces(UUID ownerId, UUID bookId, UUID characterId) {
         Manuscripts.BookBrief book = book(ownerId, bookId);
-        UUID novela = novelaId(bookId).orElseThrow(() -> ApiException.unprocessable("novela_style_required",
-                "Escolha primeiro o estilo da novela."));
-        Universes.KnownEntity character = character(book, characterId);
-        List<String> missing = missing(character);
-        if (!missing.isEmpty()) {
-            throw ApiException.unprocessable("novela_sheet_incomplete",
-                    "Complete a ficha de %s antes: %s.".formatted(character.name(), String.join(", ", missing))).withArgs(character.name(), String.join(", ", missing));
-        }
+        UUID novela = requireNovela(bookId);
+        completeCharacter(book, characterId);
         String style = jdbc.sql("select style from novela.novelas where id = :id").param("id", novela)
                 .query(String.class).single();
         List<CharacterSheets.Sheet> faces = sheets.faces(ownerId, book.universeId(), characterId, style);
