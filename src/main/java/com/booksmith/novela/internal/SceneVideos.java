@@ -450,11 +450,8 @@ public class SceneVideos {
     }
 
     static boolean adult(Universes.KnownEntity character) {
-        if (character == null) {
-            return false;
-        }
         // Bebê, criança, adolescente ou sem idade na ficha: não é adulto (a mesma regra da imagem)
-        return !CharacterAge.minor(character.appearance());
+        return character != null && !CharacterAge.minor(character.appearance());
     }
 
     /** As folhas aprovadas de quem aparece na cena, como referência de rosto. */

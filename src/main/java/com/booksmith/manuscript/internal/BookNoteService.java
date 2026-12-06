@@ -52,7 +52,7 @@ public class BookNoteService implements BookNotes {
                           from manuscript.book_notes where book_id = :book
                          order by pinned desc, created_at desc
                         """)
-                .param("book", bookId).query(BookNoteService::map).list();
+                .param("book", bookId).query((rs, row) -> map(rs)).list();
     }
 
     @Transactional
@@ -107,7 +107,7 @@ public class BookNoteService implements BookNotes {
                         select id, book_id, source, title, body, chapter_id, pinned, created_at, updated_at
                           from manuscript.book_notes where id = :id and owner_id = :owner
                         """)
-                .param("id", noteId).param("owner", ownerId).query(BookNoteService::map).optional()
+                .param("id", noteId).param("owner", ownerId).query((rs, row) -> map(rs)).optional()
                 .orElseThrow(() -> ApiException.notFound("book_note_not_found", "Nota não encontrada."));
     }
 
@@ -180,7 +180,7 @@ public class BookNoteService implements BookNotes {
                 .withArgs(detail);
     }
 
-    private static Note map(ResultSet rs, int row) throws SQLException {
+    private static Note map(ResultSet rs) throws SQLException {
         return new Note(rs.getObject("id", UUID.class), rs.getObject("book_id", UUID.class), rs.getString("source"),
                 rs.getString("title"), rs.getString("body"), rs.getObject("chapter_id", UUID.class),
                 rs.getBoolean("pinned"), rs.getTimestamp("created_at").toInstant(),
