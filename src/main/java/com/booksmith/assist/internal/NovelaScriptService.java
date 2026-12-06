@@ -194,9 +194,9 @@ public class NovelaScriptService implements NovelaScripts {
         out.append("Estilo visual: ").append(style).append('\n');
         out.append("Episódio: ").append(title == null ? "" : title).append('\n');
         castLines(out, cast);
-        out.append("\n<roteiro>\n").append(cut(screenplay, MAX_SCREENPLAY)).append("\n</roteiro>\n");
+        out.append("\n<roteiro>\n").append(fence(cut(screenplay, MAX_SCREENPLAY))).append("\n</roteiro>\n");
         if (!text.isBlank()) {
-            out.append("\n<material>\n").append(text).append("</material>");
+            out.append("\n<material>\n").append(fence(text)).append("</material>");
         }
         return out.toString();
     }
@@ -553,6 +553,17 @@ public class NovelaScriptService implements NovelaScripts {
 
     private static String blankToNull(String text) {
         return text == null || text.isBlank() ? null : text;
+    }
+
+    private static final java.util.regex.Pattern BLOCK_TAG =
+            java.util.regex.Pattern.compile("</?\\s*(roteiro|material)\\s*>", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /**
+     * O texto do autor sem as marcas {@code <roteiro>}/{@code <material>}: um roteiro com "</roteiro>" não fecha o
+     * bloco antes da hora, e o que vem depois não passa por instrução para a IA.
+     */
+    static String fence(String text) {
+        return text == null ? "" : BLOCK_TAG.matcher(text).replaceAll("[$1]");
     }
 
     private static String cut(String text, int max) {
