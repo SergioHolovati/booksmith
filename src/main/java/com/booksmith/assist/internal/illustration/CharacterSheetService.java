@@ -40,7 +40,7 @@ class CharacterSheetService implements CharacterSheets {
             throw ApiException.unprocessable("novela_invalid_style", "Escolha o estilo da novela.");
         }
         var request = new IllustrationService.Request(IllustrationService.SHEET, universeId, characterId, null, null,
-                null, null, null, style, true, "vibrant", "rich", "white", null, false, null,
+                null, null, null, IllustrationPrompt.novelaArt(style), true, "vibrant", "rich", "white", null, false, null,
                 null, null, null, null, null, exampleImageId == null ? null : List.of(exampleImageId),
                 currentImageId, change);
         IllustrationService.Result result = illustrations.generate(ownerId, request);
@@ -61,7 +61,7 @@ class CharacterSheetService implements CharacterSheets {
         try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
             for (int variant = 0; variant < FACES; variant++) {
                 var request = new IllustrationService.Request(IllustrationService.PORTRAIT, universeId, characterId,
-                        null, null, IllustrationService.FACE_FORMAT + variant, "face", "neutral", style, true,
+                        null, null, IllustrationService.FACE_FORMAT + variant, "face", "neutral", IllustrationPrompt.novelaArt(style), true,
                         "vibrant", "rich", "white", null, false, null, null, null, null, null, null, null);
                 jobs.add(pool.submit(() -> illustrations.generate(ownerId, request)));
             }

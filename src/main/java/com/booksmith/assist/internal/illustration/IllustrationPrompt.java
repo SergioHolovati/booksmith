@@ -3,7 +3,6 @@ package com.booksmith.assist.internal.illustration;
 import com.booksmith.common.error.ApiException;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -27,9 +26,16 @@ final class IllustrationPrompt {
     static final int MAX_SUBJECT = 300;
     static final int MAX_EXTRA = 300;
     static final int MAX_CHARACTERS = 4;
-    /** Teto de caracteres da descrição de cada personagem (traços compactados). */
-    static final int MAX_TRAITS_CHARS = 220;
     static final int MAX_PLACE_CHARS = 180;
+
+    /**
+     * O "como um filme" da novela: foto de cinema, não desenho realista. "realistic illustration" fazia o gerador
+     * pintar; dizer câmera, lente e pele de verdade (e o que não é) é o que dá cara de foto.
+     */
+    static final String PHOTO = "photo";
+    static final String PHOTO_LOOK = "photorealistic live-action film still, real photograph shot on a 35mm cinema "
+            + "camera, natural skin texture, realistic lighting and depth of field; not a drawing, not a painting, "
+            + "not an illustration, not 3D animation";
 
     static final Map<String, String> STYLES = Map.ofEntries(
             Map.entry("lineart", "clean fine-line ink illustration"),
@@ -46,7 +52,13 @@ final class IllustrationPrompt {
             Map.entry("digital", "digital painting, painterly, cinematic lighting"),
             Map.entry("celshading", "cel-shaded illustration, flat colors, hard shadows"),
             Map.entry("pixel", "pixel art, limited palette"),
-            Map.entry("woodcut", "woodcut print, linocut texture, high contrast"));
+            Map.entry("woodcut", "woodcut print, linocut texture, high contrast"),
+            Map.entry(PHOTO, PHOTO_LOOK));
+
+    /** O estilo da novela → o do gerador: "realistic" (como um filme) vira foto; os outros ficam. */
+    static String novelaArt(String style) {
+        return "realistic".equals(style) ? PHOTO : style;
+    }
 
     static final Map<String, String> PALETTES = Map.of(
             "warm", "warm palette", "cool", "cool palette", "neutral", "muted palette",
@@ -95,19 +107,16 @@ final class IllustrationPrompt {
     /** Capa 1:1,6 (1600 × 2560 do editor), abaixo de 1 MP. */
     static final int[] COVER_SIZE = {800, 1280};
 
-    /**
-     * Campos da aparência que se veem na imagem, na ordem em que o gerador os aproveita melhor. Personalidade, voz
-     * e valores não entram. "Campo da ficha" → "rótulo curto em inglês"; vazio = só o valor.
-     */
-    static final Map<String, String> VISUAL_FIELDS = visualFields();
-
     private IllustrationPrompt() {
     }
 
     record Style(String art, boolean color, String palette, String detail, String background) {
     }
 
-    /** Um personagem: nome e os traços da ficha, campo → valor como a ficha mostra ("Verdes"). */
+    /**
+     * Um personagem: nome e os traços da ficha, campo → código da opção ({@code green}, {@code wings,tail}) ou o
+     * texto livre do autor; {@code age} é a idade escrita na ficha ("6 meses").
+     */
     record Person(String name, Map<String, String> traits) {
     }
 
@@ -142,38 +151,49 @@ final class IllustrationPrompt {
         return join(parts);
     }
 
-    /** Formato de rosto de cada opção: as quatro saem de pessoas diferentes, não da mesma foto quatro vezes. */
-    static final List<String> FACE_VARIANTS = List.of("an oval face", "a square jawline", "a round face",
+    /** Quatro opções de rosto: o que muda entre elas (para não sair a mesma foto quatro vezes), por tipo. */
+    static final int FACE_OPTIONS = 4;
+    private static final List<String> HUMAN_FACES = List.of("an oval face", "a square jawline", "a round face",
             "a long, angular face");
+    private static final List<String> BABY_FACES = List.of("chubby round cheeks", "big curious eyes",
+            "a small button nose", "a wide gummy smile");
+    private static final List<String> CREATURE_FACES = List.of("a broad, heavy head", "a narrow, elegant head",
+            "a rugged head with distinctive markings", "a young-looking head with large eyes");
 
     /**
      * Uma opção de rosto para o elenco da novela (o autor vê quatro e escolhe uma, que vira o exemplo da folha). Foto
-     * de teste de elenco: cabeça e ombros, de frente, fundo neutro. A idade vem da ficha e é dita no positivo (o rosto
-     * tem a idade descrita), sem palavras que o filtro do gerador lê como suspeitas.
+     * de teste de elenco: cabeça e ombros, de frente, fundo neutro. A idade vai no sujeito ("a 6-month-old baby
+     * boy"), dita no positivo, sem palavras que o filtro do gerador lê como suspeitas.
      *
-     * @param variant 0 a 3: o formato do rosto de cada opção
+     * @param variant 0 a 3: o que muda entre as opções
      */
     static String face(Style style, Person person, int variant) {
+        CharacterLook.Kind kind = CharacterLook.kind(person.traits());
+        int pick = Math.floorMod(variant, FACE_OPTIONS);
         List<String> parts = new ArrayList<>();
-        parts.add("Casting headshot: head-and-shoulders portrait of " + describe(person)
-                + ", facing the camera, neutral relaxed expression");
-        String age = person.traits().get("apparentAge");
-        if (age != null && !age.isBlank()) {
-            parts.add("the face clearly looks the apparent age described (" + age.strip() + ")");
+        switch (kind) {
+            case CREATURE -> {
+                parts.add("Close-up portrait of the head of " + describe(person) + ", facing the camera, calm");
+                parts.add("a unique individual with " + CREATURE_FACES.get(pick));
+            }
+            case BABY -> {
+                parts.add("Close-up portrait of " + describe(person) + ", face and shoulders, looking at the camera, "
+                        + "calm and content");
+                parts.add("a unique real baby with " + BABY_FACES.get(pick));
+            }
+            default -> {
+                parts.add("Casting headshot: head-and-shoulders portrait of " + describe(person)
+                        + ", facing the camera, neutral relaxed expression");
+                parts.add("a unique individual with " + HUMAN_FACES.get(pick)
+                        + " and natural, distinctive features, like a real person cast for a film, not a fashion model");
+            }
         }
-        parts.add("a unique individual with " + FACE_VARIANTS.get(Math.floorMod(variant, FACE_VARIANTS.size()))
-                + " and natural, distinctive features, like a real person cast for a film, not a fashion model");
         parts.add(styleLine(new Style(style.art(), style.color(), style.palette(), style.detail(), "white")));
-        parts.add("soft even studio light, wearing their everyday clothes");
+        parts.add(kind == CharacterLook.Kind.CREATURE ? "soft even studio light" : "soft even studio light, dressed");
         parts.add("single character, no text, no watermark");
         return join(parts);
     }
 
-    /**
-     * Folha de referência do personagem para a novela em vídeo: frente, três quartos, perfil e costas de corpo
-     * inteiro, mais três rostos (neutro, sorrindo, sério), no mesmo traje, fundo branco. Sempre vestido e sem pose
-     * sugestiva; personagem menor de idade ganha a regra de retrato adequado à idade.
-     */
     /**
      * A folha de referência. Sem palavras negativas ("sem nudez", "menor de idade"): o filtro do gerador lê essa
      * combinação como pedido suspeito e recusa a folha de criança e adolescente. A roupa vem descrita no positivo; a
@@ -184,20 +204,42 @@ final class IllustrationPrompt {
     }
 
     /**
-     * @param example a última imagem de referência é o exemplo que o autor escolheu para o visual do personagem
+     * Frente, três quartos, perfil e costas de corpo inteiro e três closes do rosto, no fundo branco. Bebê aparece
+     * sentado (não fica em pé); criatura na postura dela (quatro patas), sem roupa de gente.
+     *
+     * @param example a última imagem de referência é o exemplo (o rosto) que o autor escolheu
      */
     static String sheet(Style style, Person person, boolean example) {
+        CharacterLook.Kind kind = CharacterLook.kind(person.traits());
         List<String> parts = new ArrayList<>();
-        parts.add("Character reference sheet (model sheet) of " + describe(person));
-        parts.add("turnaround in one row: front view, three-quarter view, side view and back view, full body, "
-                + "same outfit and proportions in every view, standing neutral pose, arms relaxed");
-        parts.add("a second row with three head close-ups: neutral, smiling, serious");
+        switch (kind) {
+            case CREATURE -> {
+                parts.add("Creature reference sheet (model sheet) of " + describe(person));
+                parts.add("turnaround in one row: front view, three-quarter view, side view and back view, full body "
+                        + "in its natural stance, same proportions and markings in every view");
+                parts.add("a second row with three head close-ups: calm, curious, alert");
+            }
+            case BABY -> {
+                parts.add("Character reference sheet (model sheet) of " + describe(person));
+                parts.add("one row with the whole baby sitting on the floor: front view, three-quarter view, side view "
+                        + "and back view, same outfit and proportions in every view");
+                parts.add("a second row with three face close-ups: calm, smiling, curious");
+            }
+            default -> {
+                parts.add("Character reference sheet (model sheet) of " + describe(person));
+                parts.add("turnaround in one row: front view, three-quarter view, side view and back view, full body, "
+                        + "same outfit and proportions in every view, standing neutral pose, arms relaxed");
+                parts.add("a second row with three head close-ups: neutral, smiling, serious");
+            }
+        }
         parts.add(styleLine(new Style(style.art(), style.color(), style.palette(), style.detail(), "white")));
-        parts.add("wearing their everyday clothes, relaxed friendly posture");
+        if (kind == CharacterLook.Kind.HUMAN) {
+            parts.add("dressed as described, relaxed friendly posture");
+        }
         if (example) {
-            parts.add("the LAST reference image is the author's visual example for this character: follow its design "
-                    + "closely (face, body shape, silhouette, colors, outfit and any creature features), redrawn in the "
-                    + "art style above; ignore its background, framing and any text in it");
+            parts.add("the LAST reference image is the face the author chose for this character: keep exactly that "
+                    + "face, " + (kind == CharacterLook.Kind.CREATURE ? "head, colors and markings" : "hair and skin")
+                    + " in every view, in the style above; ignore its background, framing and any text in it");
         }
         parts.add("no text, no labels, no watermark");
         return join(parts);
@@ -257,7 +299,7 @@ final class IllustrationPrompt {
                         String shot, String extra) {
         String text = required(scene, MAX_SCENE, "Descreva a cena que a ilustração deve mostrar.", "A descrição da cena");
         List<String> parts = new ArrayList<>();
-        parts.add("Book illustration: " + text);
+        parts.add((PHOTO.equals(style.art()) ? "Film still: " : "Book illustration: ") + text);
         if (!people.isEmpty()) {
             List<String> who = new ArrayList<>();
             for (Person person : people) {
@@ -401,21 +443,9 @@ final class IllustrationPrompt {
         return size;
     }
 
-    /** "Lia (human, young adult, light brown skin, green eyes, red curly long hair, slim, worn leather jacket)". */
+    /** "Lia, a young adult woman (light brown skin, green eyes, long curly red hair, wearing a leather jacket)". */
     static String describe(Person person) {
-        StringBuilder traits = new StringBuilder();
-        for (Map.Entry<String, String> field : VISUAL_FIELDS.entrySet()) {
-            String value = person.traits().get(field.getKey());
-            if (value == null || value.isBlank()) {
-                continue;
-            }
-            String piece = (field.getValue().isEmpty() ? "" : field.getValue() + " ") + value.strip().toLowerCase(Locale.ROOT);
-            if (traits.length() + piece.length() + 2 > MAX_TRAITS_CHARS) {
-                break;
-            }
-            traits.append(traits.isEmpty() ? "" : ", ").append(piece);
-        }
-        return traits.isEmpty() ? person.name() : person.name() + " (" + traits + ")";
+        return CharacterLook.describe(person);
     }
 
     static String describe(Place place) {
@@ -435,6 +465,12 @@ final class IllustrationPrompt {
     }
 
     private static String styleLine(Style style) {
+        if (PHOTO.equals(style.art())) {
+            // Foto: paleta "vibrante" e "muito detalhada" puxam para ilustração; aqui vale a cor natural do filme
+            return PHOTO_LOOK + ", " + (style.color() ? "natural cinematic color grading" : "black and white film photo")
+                    + ", " + require(BACKGROUNDS, style.background(), "background").replace("clean white background",
+                    "plain white studio backdrop");
+        }
         return require(STYLES, style.art(), "art") + ", "
                 + (style.color() ? require(PALETTES, style.palette(), "palette")
                         : "black and white, grayscale, for black-ink printing") + ", "
@@ -494,39 +530,5 @@ final class IllustrationPrompt {
 
     private static ApiException invalid(String field) {
         return ApiException.unprocessable("illustration_invalid", "Opção inválida no formulário (" + field + ").").withMessageKey("illustration_invalid.10");
-    }
-
-    private static Map<String, String> visualFields() {
-        Map<String, String> fields = new LinkedHashMap<>();
-        fields.put("species", "");
-        fields.put("apparentAge", "");
-        fields.put("gender", "");
-        fields.put("heritage", "");
-        fields.put("skinTone", "skin");
-        fields.put("eyeColor", "eyes");
-        fields.put("eyeShape", "eyes");
-        fields.put("hairColor", "hair");
-        fields.put("hairTexture", "hair");
-        fields.put("hairLength", "hair");
-        fields.put("hairStyle", "hair");
-        fields.put("facialHair", "");
-        fields.put("faceShape", "face");
-        fields.put("height", "height");
-        fields.put("build", "build");
-        fields.put("shoulders", "shoulders");
-        fields.put("torso", "chest");
-        fields.put("marks", "");
-        fields.put("marksDetail", "");
-        fields.put("tattoos", "tattoos");
-        fields.put("fantasy", "");
-        fields.put("physical", "");
-        fields.put("clothingStyle", "wearing");
-        fields.put("outfit", "");
-        fields.put("colors", "colors");
-        fields.put("accessories", "");
-        fields.put("glasses", "");
-        fields.put("signatureItem", "");
-        fields.put("posture", "posture");
-        return fields;
     }
 }

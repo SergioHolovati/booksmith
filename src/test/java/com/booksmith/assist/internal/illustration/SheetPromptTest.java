@@ -20,20 +20,20 @@ class SheetPromptTest {
     @Test
     void theSheetDescribesClothesInThePositiveWithoutWordsTheGeneratorFilterFlags() {
         var style = new IllustrationPrompt.Style("watercolor", true, "warm", "medium", "plain");
-        String prompt = IllustrationPrompt.sheet(style, new IllustrationPrompt.Person("Ben", Map.of("apparentAge", "Criança")));
-        assertThat(prompt).contains("everyday clothes").contains("turnaround");
+        String prompt = IllustrationPrompt.sheet(style, new IllustrationPrompt.Person("Ben", Map.of("apparentAge", "child")));
+        assertThat(prompt).contains("wearing simple everyday clothes", "dressed as described", "turnaround");
         assertThat(prompt.toLowerCase()).doesNotContain("nud", "sexual", "minor", "suggestive");
     }
 
     @Test
     void theAuthorsExampleImageGoesLastAndGuidesTheLookWithoutCopyingItsBackground() {
         var style = new IllustrationPrompt.Style("anime", true, "vibrant", "rich", "white");
-        var ben = new IllustrationPrompt.Person("Ben", Map.of("apparentAge", "Adulto"));
+        var ben = new IllustrationPrompt.Person("Ben", Map.of("apparentAge", "adult"));
         String plain = IllustrationPrompt.sheet(style, ben);
         String withExample = IllustrationPrompt.sheet(style, ben, true);
         assertThat(plain).doesNotContain("LAST reference image");
-        assertThat(withExample).contains("LAST reference image is the author's visual example", "follow its design",
-                "redrawn in the art style above", "ignore its background");
+        assertThat(withExample).contains("LAST reference image is the face the author chose", "keep exactly that face",
+                "in every view", "ignore its background");
         // O texto continua terminando sem letras na imagem
         assertThat(withExample).contains("no text, no labels, no watermark");
     }
@@ -41,11 +41,11 @@ class SheetPromptTest {
     @Test
     void eachFaceOptionIsADifferentPersonOfTheAgeInTheSheetWithoutFlaggedWords() {
         var style = new IllustrationPrompt.Style("realistic", true, "vibrant", "rich", "white");
-        var ben = new IllustrationPrompt.Person("Ben", Map.of("apparentAge", "Criança", "hairColor", "Castanho"));
+        var ben = new IllustrationPrompt.Person("Ben", Map.of("apparentAge", "child", "hairColor", "brown"));
         String first = IllustrationPrompt.face(style, ben, 0);
         String second = IllustrationPrompt.face(style, ben, 1);
-        assertThat(first).startsWith("Casting headshot").contains("the face clearly looks the apparent age described (Criança)",
-                "an oval face", "not a fashion model", "no text, no watermark");
+        assertThat(first).startsWith("Casting headshot: head-and-shoulders portrait of Ben, a young child (")
+                .contains("brown hair", "an oval face", "not a fashion model", "no text, no watermark");
         assertThat(second).contains("a square jawline").doesNotContain("an oval face");
         assertThat(first.toLowerCase()).doesNotContain("nud", "sexual", "minor", "suggestive");
     }
@@ -72,6 +72,8 @@ class SheetPromptTest {
 
     @Test
     void childrenTeensAndCharactersWithoutAnAgeGetTheStrictestFilter() {
+        assertThat(IllustrationService.isMinor(character("baby"))).isTrue();
+        assertThat(IllustrationService.isMinor(character("toddler"))).isTrue();
         assertThat(IllustrationService.isMinor(character("child"))).isTrue();
         assertThat(IllustrationService.isMinor(character("teen"))).isTrue();
         assertThat(IllustrationService.isMinor(character(null))).isTrue();

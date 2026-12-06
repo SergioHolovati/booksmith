@@ -3,6 +3,7 @@ package com.booksmith.universe.internal;
 import com.booksmith.common.error.ApiException;
 import com.booksmith.media.api.ImageCategory;
 import com.booksmith.media.api.ImageStorage;
+import com.booksmith.universe.api.CharacterAge;
 import com.booksmith.universe.api.Universes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -253,8 +254,29 @@ public class UniverseService implements Universes {
                     if (e.getValue().isString()) {
                         appearance.put(e.getKey(), new Trait(e.getValue().stringValue(),
                                 appearanceForm.optionLabel(e.getKey(), e.getValue().stringValue())));
+                    } else if (e.getValue().isArray()) {
+                        // Múltipla escolha (asas, cauda, sardas…): códigos com vírgula, rótulos com ", "
+                        List<String> values = new ArrayList<>();
+                        List<String> labels = new ArrayList<>();
+                        e.getValue().forEach(v -> {
+                            String value = v.isString() ? v.stringValue().strip() : "";
+                            if (!value.isEmpty()) {
+                                values.add(value);
+                                labels.add(appearanceForm.optionLabel(e.getKey(), value));
+                            }
+                        });
+                        if (!values.isEmpty()) {
+                            appearance.put(e.getKey(), new Trait(String.join(",", values), String.join(", ", labels)));
+                        }
                     }
                 });
+                if (UniverseEntity.CHARACTER.equals(kind) && !appearance.containsKey(CharacterAge.AGE)) {
+                    // A idade escrita na ficha ("6 meses") vale mais que a aparente para a imagem e o vídeo
+                    String age = jsonMapper.readTree(entity.getAttributes()).path(CharacterAge.AGE).asString("").strip();
+                    if (!age.isEmpty()) {
+                        appearance.put(CharacterAge.AGE, new Trait(age, age));
+                    }
+                }
                 result.add(new KnownEntity(entity.getId(), kind, entity.getName(),
                         List.of(entity.getAliases()), appearance));
             }

@@ -17,12 +17,14 @@ class IllustrationPromptTest {
 
     private static IllustrationPrompt.Person lia() {
         Map<String, String> traits = new LinkedHashMap<>();
-        traits.put("coreValues", "Lealdade");          // não se vê: fica de fora
-        traits.put("hairColor", "Ruivo");
-        traits.put("eyeColor", "Verdes");
-        traits.put("species", "Humana");
-        traits.put("clothingStyle", "Jaqueta de couro gasta");
-        traits.put("voiceTone", "Grave");               // não se vê
+        traits.put("coreValues", "family");            // não se vê: fica de fora
+        traits.put("hairColor", "red");
+        traits.put("eyeColor", "green");
+        traits.put("species", "human");
+        traits.put("gender", "feminine");
+        traits.put("apparentAge", "young_adult");
+        traits.put("clothingStyle", "jaqueta de couro gasta");  // texto livre: vai como escrito
+        traits.put("voiceTone", "deep");                 // não se vê
         return new IllustrationPrompt.Person("Lia", traits);
     }
 
@@ -30,22 +32,26 @@ class IllustrationPromptTest {
     void portraitIsShortOrderedAndOnlyVisualTraits() {
         String prompt = IllustrationPrompt.portrait(WATERCOLOR, lia(), "half", "smile", null);
 
-        assertThat(prompt).isEqualTo("half-body portrait of Lia (humana, eyes verdes, hair ruivo, wearing jaqueta de couro gasta), "
-                + "gentle smile. watercolor painting, soft washes, paper texture, warm palette, moderate detail, "
-                + "plain solid background. single character, no text, no watermark.");
-        assertThat(prompt).doesNotContain("Lealdade").doesNotContain("Grave");
+        assertThat(prompt).isEqualTo("half-body portrait of Lia, a young adult woman (green eyes, red hair, wearing "
+                + "jaqueta de couro gasta), gentle smile. watercolor painting, soft washes, paper texture, warm palette, "
+                + "moderate detail, plain solid background. single character, no text, no watermark.");
+        assertThat(prompt).doesNotContain("family").doesNotContain("deep");
         assertThat(prompt.length()).isLessThan(300);
     }
 
     @Test
     void traitsAreCappedSoOneCharacterNeverFloodsThePrompt() {
         Map<String, String> traits = new LinkedHashMap<>();
-        for (String key : IllustrationPrompt.VISUAL_FIELDS.keySet()) {
-            traits.put(key, "x".repeat(40));
+        for (String key : List.of("heritage", "skinTone", "eyeColor", "hairStyle", "marksDetail", "outfit", "colors",
+                "signatureItem", "skinTexture", "eyeDetail", "ears", "build", "glasses")) {
+            traits.put(key, "x".repeat(70));
         }
+        traits.put("apparentAge", "adult");
         String described = IllustrationPrompt.describe(new IllustrationPrompt.Person("Tomás", traits));
 
-        assertThat(described.length()).isLessThanOrEqualTo("Tomás ()".length() + IllustrationPrompt.MAX_TRAITS_CHARS);
+        assertThat(described).startsWith("Tomás, an adult person (");
+        assertThat(described.length()).isLessThanOrEqualTo("Tomás, an adult person ()".length()
+                + CharacterLook.MAX_TRAITS_CHARS);
     }
 
     @Test
@@ -55,7 +61,7 @@ class IllustrationPromptTest {
         String prompt = IllustrationPrompt.scene(new IllustrationPrompt.Style("ink", false, null, "rich", "scene"),
                 "Lia sobe a escada do farol durante a tempestade", place, List.of(lia()), "storm", "tense", "low", null);
 
-        assertThat(prompt).startsWith("Book illustration: Lia sobe a escada do farol durante a tempestade. Characters: Lia (");
+        assertThat(prompt).startsWith("Book illustration: Lia sobe a escada do farol durante a tempestade. Characters: Lia, a young adult woman (");
         assertThat(prompt).contains("(match the reference images). Setting: Farol de Vel, a building: Um farol de pedra");
         assertThat(prompt).contains("stormy, dramatic light. tense, suspenseful mood. low-angle shot. ink and brush drawing");
         assertThat(prompt).contains("black and white, grayscale, for black-ink printing");

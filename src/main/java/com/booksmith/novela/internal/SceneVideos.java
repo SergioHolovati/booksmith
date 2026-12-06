@@ -7,6 +7,7 @@ import com.booksmith.novela.internal.NovelaModel.Scene;
 import com.booksmith.novela.internal.ScenePrompts.Cast;
 import com.booksmith.novela.internal.ScenePrompts.Place;
 import com.booksmith.novela.internal.video.VideoModel;
+import com.booksmith.universe.api.CharacterAge;
 import com.booksmith.universe.api.Universes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -440,9 +441,8 @@ public class SceneVideos {
         if (character == null) {
             return false;
         }
-        Universes.Trait age = character.appearance().get("apparentAge");
-        return age != null && age.value() != null && !age.value().isBlank()
-                && !"child".equals(age.value()) && !"teen".equals(age.value());
+        // Bebê, criança, adolescente ou sem idade na ficha: não é adulto (a mesma regra da imagem)
+        return !CharacterAge.minor(character.appearance());
     }
 
     /** As folhas aprovadas de quem aparece na cena, como referência de rosto. */

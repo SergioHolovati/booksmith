@@ -3,6 +3,7 @@ package com.booksmith.assist.internal.illustration;
 import com.booksmith.billing.api.Entitlements;
 import com.booksmith.common.error.ApiException;
 import com.booksmith.manuscript.api.Manuscripts;
+import com.booksmith.universe.api.CharacterAge;
 import com.booksmith.universe.api.Universes;
 import com.booksmith.universe.api.Universes.KnownEntity;
 import lombok.extern.slf4j.Slf4j;
@@ -269,7 +270,7 @@ public class IllustrationService {
         }
         try {
             int variant = Integer.parseInt(format.substring(FACE_FORMAT.length()));
-            return variant >= 0 && variant < IllustrationPrompt.FACE_VARIANTS.size() ? variant : null;
+            return variant >= 0 && variant < IllustrationPrompt.FACE_OPTIONS ? variant : null;
         } catch (NumberFormatException e) {
             return null;
         }
@@ -492,18 +493,23 @@ public class IllustrationService {
     }
 
     /**
-     * A aparência da ficha, campo → como a ficha mostra ("Verdes"); o prompt filtra e ordena. O texto livre (as partes
-     * do corpo podem ser escritas) passa antes pela {@link TraitCheck}.
+     * A aparência da ficha, campo → código da opção ({@code green}) ou o texto livre do autor; o prompt traduz para
+     * inglês, filtra e ordena. Tudo passa antes pela {@link TraitCheck} (os rótulos também, para o texto livre de
+     * campos com opção).
      */
     static IllustrationPrompt.Person person(KnownEntity character) {
         Map<String, String> traits = new LinkedHashMap<>();
+        Map<String, String> shown = new LinkedHashMap<>();
         character.appearance().forEach((key, trait) -> {
-            String label = trait.label() == null || trait.label().isBlank() ? trait.value() : trait.label();
-            if (label != null && !label.isBlank()) {
-                traits.put(key, label.strip());
+            if (trait.value() != null && !trait.value().isBlank()) {
+                traits.put(key, trait.value().strip());
+                String label = trait.label() == null || trait.label().isBlank() ? trait.value() : trait.label();
+                shown.put(key, label.strip());
             }
         });
-        TraitCheck.requireSafe(character.name(), traits, isMinor(character));
+        boolean minor = isMinor(character);
+        TraitCheck.requireSafe(character.name(), shown, minor);
+        TraitCheck.requireSafe(character.name(), traits, minor);
         return new IllustrationPrompt.Person(character.name(), traits);
     }
 
@@ -512,10 +518,12 @@ public class IllustrationService {
                 "Muita gente gerando ilustrações agora. Tente de novo em instantes; nada foi descontado.");
     }
 
-    /** Criança ou adolescente pela ficha; sem idade aparente preenchida, conta como menor (o filtro mais rígido). */
+    /**
+     * Bebê, criança ou adolescente pela ficha (idade escrita ou aparente); sem idade, conta como menor (o filtro mais
+     * rígido).
+     */
     static boolean isMinor(KnownEntity character) {
-        var age = character.appearance().get("apparentAge");
-        return age == null || "child".equals(age.value()) || "teen".equals(age.value());
+        return CharacterAge.minor(character.appearance());
     }
 
     /** {@code minors}: há criança ou adolescente na imagem (filtro do gerador no mais rígido). */

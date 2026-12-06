@@ -102,7 +102,7 @@ class IllustrationServiceTest {
     void portraitUsesOnlyTheVisualTraitsAndTheCurrentPortraitAsReference() {
         var result = service.generate(OWNER, portrait(true));
 
-        verify(model).generate(argThat(p -> p.startsWith("half-body portrait of Lia (eyes verdes, hair ruivo), gentle smile.")
+        verify(model).generate(argThat(p -> p.startsWith("half-body portrait of Lia (green eyes, red hair), gentle smile.")
                         && !p.contains("Lealdade") && p.contains("watercolor")),
                 eq(896), eq(1152), eq(List.of("https://booksmith.com.br/media/lia.jpg")), eq(true));
         verify(universes).addGeneratedImage(eq(OWNER), eq(UNIVERSE), any(), eq("image/jpeg"), eq("Retrato de Lia (IA)"),
@@ -121,7 +121,7 @@ class IllustrationServiceTest {
 
         service.generate(OWNER, request);
 
-        verify(model).generate(argThat(p -> p.contains("LAST reference image is the author's visual example")),
+        verify(model).generate(argThat(p -> p.contains("LAST reference image is the face the author chose")),
                 anyInt(), anyInt(), eq(List.of("https://booksmith.com.br/media/lia.jpg", "https://booksmith.com.br/media/exemplo.jpg")),
                 anyBoolean());
     }

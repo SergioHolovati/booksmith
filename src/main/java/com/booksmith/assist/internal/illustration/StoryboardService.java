@@ -64,7 +64,7 @@ class StoryboardService implements Storyboards {
         String what = change == null ? "" : change.strip();
         boolean edit = currentImageId != null && !what.isEmpty();
         var request = new IllustrationService.Request(IllustrationService.WORLD, universeId, null, null, description,
-                "prop".equals(kind) ? "prop" : "location", null, null, style, true, "vibrant", "rich", null, null,
+                "prop".equals(kind) ? "prop" : "location", null, null, IllustrationPrompt.novelaArt(style), true, "vibrant", "rich", null, null,
                 false, null, null, null, null, null, name, exampleImageId == null ? null : List.of(exampleImageId),
                 edit ? currentImageId : null, edit ? what : null);
         IllustrationService.Result result = illustrations.generate(ownerId, request);
@@ -84,7 +84,7 @@ class StoryboardService implements Storyboards {
         }
         boolean edit = editImageId != null && !what.isEmpty();
         var request = new IllustrationService.Request(IllustrationService.FRAME, universeId, null, characterIds,
-                description, "portraits".equals(reference) ? "portraits" : "sheets", null, null, style, true,
+                description, "portraits".equals(reference) ? "portraits" : "sheets", null, null, IllustrationPrompt.novelaArt(style), true,
                 "vibrant", "rich", "scene", null, false, null, null, null, null, null, null,
                 sheetImageIds, edit ? editImageId : null, edit ? what : null,
                 world == null ? List.of() : world.stream()
