@@ -1,9 +1,11 @@
 package com.booksmith.novela.internal;
 
 import com.booksmith.common.error.ApiException;
+import com.booksmith.common.time.RunAlone;
 import com.booksmith.media.api.VideoStorage;
 import com.booksmith.novela.internal.video.VideoModel;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -22,6 +24,14 @@ import java.util.UUID;
 @Slf4j
 @Component
 class VideoJobs {
+
+    /** Com mais de um servidor, a tarefa agendada roda em um só (null nos testes de unidade: só roda). */
+    private RunAlone runAlone;
+
+    @Autowired(required = false)
+    void setRunAlone(RunAlone runAlone) {
+        this.runAlone = runAlone;
+    }
 
     static final Duration GIVE_UP = Duration.ofMinutes(20);
 
@@ -82,6 +92,10 @@ class VideoJobs {
 
     @Scheduled(fixedDelay = 15_000, initialDelay = 20_000)
     void poll() {
+        RunAlone.run(runAlone, "novela-videos", Duration.ofMinutes(10), this::pollHere);
+    }
+
+    private void pollHere() {
         List<Pending> pending = jdbc.sql("""
                         select s.id, n.owner_id, s.video_status_url, s.video_response_url, s.video_requested_at,
                                s.video_own_key, coalesce(s.video_provider, 'fal'), s.video_adults

@@ -61,13 +61,15 @@ class SecurityConfig {
     SecurityFilterChain staffChain(HttpSecurity http,
                                    com.booksmith.identity.internal.staff.StaffSecurity staff,
                                    RateLimitProperties rateLimits,
-                                   org.springframework.context.ApplicationEventPublisher events) throws Exception {
+                                   org.springframework.context.ApplicationEventPublisher events,
+                                   org.springframework.data.redis.core.StringRedisTemplate redis,
+                                   java.time.Clock clock) throws Exception {
         return stateless(http.securityMatcher("/api/v1/admin/**", "/api/v1/staff/**"))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/v1/staff/auth/**").permitAll()
                         .anyRequest().authenticated())
-                .addFilterBefore(new RateLimitingFilter(rateLimits, events), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new RateLimitingFilter(rateLimits, events, redis, clock), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(staff.filter(), UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(exception -> exception.authenticationEntryPoint((request, response, ex) -> {
                     response.setStatus(HttpStatus.UNAUTHORIZED.value());
@@ -83,7 +85,9 @@ class SecurityConfig {
     SecurityFilterChain apiChain(HttpSecurity http,
                                  JwtTokenProvider tokenProvider,
                                  RateLimitProperties rateLimits,
-                                 org.springframework.context.ApplicationEventPublisher events) throws Exception {
+                                 org.springframework.context.ApplicationEventPublisher events,
+                                 org.springframework.data.redis.core.StringRedisTemplate redis,
+                                 java.time.Clock clock) throws Exception {
         return stateless(http)
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
@@ -98,7 +102,7 @@ class SecurityConfig {
                         // Aviso de pagamento do Asaas: sem login, o token do cabeçalho é conferido no controller
                         .requestMatchers(HttpMethod.POST, "/api/v1/webhooks/asaas").permitAll()
                         .anyRequest().authenticated())
-                .addFilterBefore(new RateLimitingFilter(rateLimits, events), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new RateLimitingFilter(rateLimits, events, redis, clock), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new JwtAuthenticationFilter(tokenProvider), UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(exception -> exception.authenticationEntryPoint((request, response, ex) -> {
                     response.setStatus(HttpStatus.UNAUTHORIZED.value());

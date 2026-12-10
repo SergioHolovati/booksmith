@@ -1,9 +1,11 @@
 package com.booksmith.novela.internal;
 
 import com.booksmith.common.error.ApiException;
+import com.booksmith.common.time.RunAlone;
 import com.booksmith.media.api.ImageReviews;
 import com.booksmith.universe.api.Universes;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -35,6 +37,14 @@ import java.util.UUID;
 @Slf4j
 @Service
 public class NovelaJobs {
+
+    /** Com mais de um servidor, a tarefa agendada roda em um só (null nos testes de unidade: só roda). */
+    private RunAlone runAlone;
+
+    @Autowired(required = false)
+    void setRunAlone(RunAlone runAlone) {
+        this.runAlone = runAlone;
+    }
 
     public static final String SHEET = "sheet";
     public static final String FACES = "faces";
@@ -267,6 +277,10 @@ public class NovelaJobs {
      */
     @Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
     void failStale() {
+        RunAlone.run(runAlone, "novela-imagens-perdidas", Duration.ofMinutes(5), this::failStaleHere);
+    }
+
+    private void failStaleHere() {
         Instant now = Instant.now(clock);
         int failed = jdbc.sql("""
                         update novela.image_jobs set status = 'failed', finished_at = :now,

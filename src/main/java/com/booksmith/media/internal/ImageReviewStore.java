@@ -1,15 +1,17 @@
 package com.booksmith.media.internal;
 
+import com.booksmith.common.time.RunAlone;
 import com.booksmith.media.api.ImageCategory;
 import com.booksmith.media.api.ImageReviews;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
-import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.CopyObjectRequest;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
@@ -31,6 +33,14 @@ import java.util.UUID;
 @Slf4j
 @Component
 class ImageReviewStore implements ImageReviews {
+
+    /** Com mais de um servidor, a tarefa agendada roda em um só (null nos testes de unidade: só roda). */
+    private RunAlone runAlone;
+
+    @Autowired(required = false)
+    void setRunAlone(RunAlone runAlone) {
+        this.runAlone = runAlone;
+    }
 
     private final JdbcClient jdbc;
     private final TransactionTemplate own;
@@ -225,6 +235,10 @@ class ImageReviewStore implements ImageReviews {
     /** Apaga da quarentena o que passou de {@link #QUARANTINE_DAYS} dias (a recusa e o registro ficam). */
     @org.springframework.scheduling.annotation.Scheduled(cron = "0 17 4 * * *", zone = "America/Sao_Paulo")
     void purgeQuarantine() {
+        RunAlone.run(runAlone, "quarentena", Duration.ofMinutes(30), this::purgeQuarantineHere);
+    }
+
+    private void purgeQuarantineHere() {
         List<UUID> old = jdbc.sql("""
                         select id from media.image_reviews
                          where status = 'blocked' and image_key is not null and created_at < :limit

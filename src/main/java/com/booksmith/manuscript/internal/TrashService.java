@@ -1,8 +1,10 @@
 package com.booksmith.manuscript.internal;
 
 import com.booksmith.common.error.ApiException;
+import com.booksmith.common.time.RunAlone;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +23,14 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class TrashService {
+
+    /** Com mais de um servidor, a tarefa agendada roda em um só (null nos testes de unidade: só roda). */
+    private RunAlone runAlone;
+
+    @Autowired(required = false)
+    void setRunAlone(RunAlone runAlone) {
+        this.runAlone = runAlone;
+    }
 
     public static final Duration RETENTION = Duration.ofDays(30);
 
@@ -70,6 +80,10 @@ public class TrashService {
     @Scheduled(cron = "0 30 3 * * *")
     @Transactional
     public void purgeExpired() {
+        RunAlone.run(runAlone, "lixeira-livros", Duration.ofMinutes(30), this::purgeExpiredHere);
+    }
+
+    private void purgeExpiredHere() {
         Instant cutoff = cutoff();
         int chapters = chapterRepository.purgeDeletedBefore(cutoff); // versões vão junto (on delete cascade)
         int books = bookRepository.purgeDeletedBefore(cutoff);

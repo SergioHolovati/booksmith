@@ -1,14 +1,17 @@
 package com.booksmith.identity.internal.document;
 
 import com.booksmith.common.error.ApiException;
+import com.booksmith.common.time.RunAlone;
 import com.booksmith.identity.internal.user.User;
 import com.booksmith.identity.internal.user.UserRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 
@@ -20,6 +23,14 @@ import java.util.Map;
 @Slf4j
 @Service
 public class DocumentService {
+
+    /** Com mais de um servidor, a tarefa agendada roda em um só (null nos testes de unidade: só roda). */
+    private RunAlone runAlone;
+
+    @Autowired(required = false)
+    void setRunAlone(RunAlone runAlone) {
+        this.runAlone = runAlone;
+    }
 
     private final CpfVerifier verifier;
     private final UserRepository users;
@@ -81,6 +92,10 @@ public class DocumentService {
     @Scheduled(fixedDelayString = "PT30M", initialDelayString = "PT2M")
     @Transactional
     public void recheck() {
+        RunAlone.run(runAlone, "cpf-reconferir", Duration.ofMinutes(25), this::recheckHere);
+    }
+
+    private void recheckHere() {
         if ("off".equals(verifier.provider())) {
             return;
         }

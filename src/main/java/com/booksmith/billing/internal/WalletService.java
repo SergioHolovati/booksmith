@@ -2,7 +2,9 @@ package com.booksmith.billing.internal;
 
 import com.booksmith.billing.api.Wallet;
 import com.booksmith.common.error.ApiException;
+import com.booksmith.common.time.RunAlone;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -26,6 +28,14 @@ import java.util.UUID;
 @Slf4j
 @Service
 public class WalletService implements Wallet {
+
+    /** Com mais de um servidor, a tarefa agendada roda em um só (null nos testes de unidade: só roda). */
+    private RunAlone runAlone;
+
+    @Autowired(required = false)
+    void setRunAlone(RunAlone runAlone) {
+        this.runAlone = runAlone;
+    }
 
     /** Reserva que ninguém resolveu depois disto foi esquecida (o vídeo desiste em 20 min): os créditos voltam. */
     static final Duration STALE_HOLD = Duration.ofHours(3);
@@ -250,6 +260,10 @@ public class WalletService implements Wallet {
     /** Reservas esquecidas (cena apagada no meio, servidor caiu): o valor volta. */
     @Scheduled(fixedDelay = 900_000, initialDelay = 120_000)
     void releaseStale() {
+        RunAlone.run(runAlone, "creditos-reservas-velhas", Duration.ofMinutes(10), this::releaseStaleHere);
+    }
+
+    private void releaseStaleHere() {
         List<UUID> stale = jdbc.sql("select id from billing.wallet_entries where status = 'held' and created_at < :before")
                 .param("before", Timestamp.from(Instant.now(clock).minus(STALE_HOLD))).query(UUID.class).list();
         stale.forEach(this::release);

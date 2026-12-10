@@ -2,11 +2,13 @@ package com.booksmith.export.internal.drive;
 
 import com.booksmith.common.crypto.SecretBox;
 import com.booksmith.common.error.ApiException;
+import com.booksmith.common.time.RunAlone;
 import com.booksmith.export.internal.ExportFormat;
 import com.booksmith.export.internal.ExportService;
 import com.booksmith.identity.api.UserDirectory;
 import com.booksmith.manuscript.api.Manuscripts;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -34,6 +36,14 @@ import java.util.UUID;
 @Slf4j
 @Service
 public class DriveBackupService {
+
+    /** Com mais de um servidor, a tarefa agendada roda em um só (null nos testes de unidade: só roda). */
+    private RunAlone runAlone;
+
+    @Autowired(required = false)
+    void setRunAlone(RunAlone runAlone) {
+        this.runAlone = runAlone;
+    }
 
     static final Duration STATE_TTL = Duration.ofMinutes(10);
     private static final String STATE_PREFIX = "drive:state:";
@@ -195,6 +205,10 @@ public class DriveBackupService {
     /** Toda madrugada, um backup de quem ligou o Drive. Falha de uma pessoa não para as outras. */
     @Scheduled(cron = "${booksmith.drive.backup-cron:0 0 4 * * *}", zone = "America/Sao_Paulo")
     public void nightly() {
+        RunAlone.run(runAlone, "backup-drive", Duration.ofMinutes(120), this::nightlyHere);
+    }
+
+    private void nightlyHere() {
         for (DriveConnection connection : connections.findAll()) {
             try {
                 backup(connection.getUserId());
