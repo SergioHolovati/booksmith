@@ -3,11 +3,9 @@ package com.booksmith.novela.internal;
 import com.booksmith.common.error.ApiException;
 import com.booksmith.media.api.ImageReviews;
 import com.booksmith.universe.api.Universes;
-import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.MessageSource;
-import org.springframework.context.event.EventListener;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -25,15 +23,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.function.Supplier;
 
 /**
  * A fila das imagens da novela (05/12/2026): rostos, folha de personagem, folha de cenário ou objeto e quadro da cena.
  * O pedido confere tudo na hora (o erro de validação volta como antes) e a geração, que leva de 20 segundos a um
- * minuto, roda aqui em segundo plano. A tela consulta {@link #status} até a imagem sair e avisa quando ela foi para a
- * revisão da equipe ou foi recusada pela moderação.
+ * minuto, roda em segundo plano. A tela consulta {@link #status} até a imagem sair e avisa quando ela foi para a
+ * revisão da equipe ou foi recusada pela moderação. Desde 10/12/2026 a fila fica no Redis ({@link NovelaQueues}): o
+ * pedido inteiro (quem, o quê, o que mudar) vai na linha do banco e a mensagem leva só o id, então o trabalho não se
+ * perde se a API reiniciar e qualquer servidor pode gerar. Cada pessoa tem até {@link #MAX_PER_PERSON} na fila.
  */
 @Slf4j
 @Service
@@ -44,31 +41,48 @@ public class NovelaJobs {
     public static final String WORLD = "world";
     public static final String FRAME = "frame";
 
-    /** Gerações ao mesmo tempo: o ilustrador tem a sua própria fila (2 por vez), estas só esperam a vez dela. */
+    /** Gerações ao mesmo tempo por servidor: o ilustrador tem a sua própria fila (2 por vez), estas só esperam a vez dela. */
     static final int WORKERS = 2;
-    /** Uma geração que passa disto foi perdida (o servidor reiniciou no meio): vira falha para o autor refazer. */
+    /** Na fila ou gerando, por pessoa: quem pede "gerar tudo" não ocupa a fila de todo mundo. */
+    static final int MAX_PER_PERSON = 6;
+    /** Gerando há mais que isto: perdida (a fila já teria retomado). Vira falha para o autor refazer. */
     static final Duration STALE = Duration.ofMinutes(15);
+    /** Esperando a vez há mais que isto: a fila parou (o Redis caiu e voltou vazio). Vira falha. */
+    static final Duration QUEUE_GIVE_UP = Duration.ofMinutes(60);
     /** As terminadas há menos que isto voltam na consulta, para a tela avisar e recarregar. */
     static final Duration RECENT = Duration.ofMinutes(10);
 
     private final JdbcClient jdbc;
     private final NovelaService novelas;
     private final NovelaReads reads;
+    private final SceneVideos sceneVideos;
+    private final NovelaWorld world;
     private final Universes universes;
     private final ImageReviews reviews;
     private final MessageSource messages;
+    private final RedisQueue queue;
     private final Clock clock;
-    private final ExecutorService pool = Executors.newFixedThreadPool(WORKERS, Thread.ofVirtual().factory());
 
-    NovelaJobs(JdbcClient jdbc, NovelaService novelas, NovelaReads reads, Universes universes, ImageReviews reviews,
-               MessageSource messages, Clock clock) {
+    NovelaJobs(JdbcClient jdbc, NovelaService novelas, NovelaReads reads, SceneVideos sceneVideos, NovelaWorld world,
+               Universes universes, ImageReviews reviews, MessageSource messages,
+               @Qualifier(NovelaQueues.IMAGES) RedisQueue queue, Clock clock) {
         this.jdbc = jdbc;
         this.novelas = novelas;
         this.reads = reads;
+        this.sceneVideos = sceneVideos;
+        this.world = world;
         this.universes = universes;
         this.reviews = reviews;
         this.messages = messages;
+        this.queue = queue;
         this.clock = clock;
+    }
+
+    /**
+     * O que gerar: o tipo, o alvo (personagem, cenário/objeto ou cena), o que mudar na imagem atual (vazio = do zero)
+     * e, no quadro, a referência ({@code sheets} ou {@code portraits}; null = a da cena).
+     */
+    public record Request(String kind, UUID targetId, String change, String reference) {
     }
 
     /**
@@ -90,36 +104,87 @@ public class NovelaJobs {
     /**
      * Põe a geração na fila e volta na hora. A conferência do pedido já foi feita por quem chama.
      *
-     * @param work gera e grava; devolve as imagens novas (para saber se alguma foi para a revisão)
-     * @throws ApiException 409 {@code novela_image_running} se a mesma imagem já está sendo gerada
+     * @throws ApiException 409 {@code novela_image_running} se a mesma imagem já está sendo gerada; 429
+     *                      {@code novela_images_busy} se a pessoa já tem {@link #MAX_PER_PERSON} na fila
      */
-    public Job start(UUID ownerId, UUID bookId, String kind, UUID targetId, Supplier<List<UUID>> work) {
+    public Job start(UUID ownerId, UUID bookId, Request request) {
         novelas.get(ownerId, bookId);
         UUID novelaId = reads.novelaId(bookId);
         if (novelaId == null) {
             throw ApiException.unprocessable("novela_style_required", "Escolha primeiro o estilo da novela.");
         }
+        Integer waiting = jdbc.sql("select count(*) from novela.image_jobs where owner_id = :owner and status = 'running'")
+                .param("owner", ownerId).query(Integer.class).single();
+        if (waiting >= MAX_PER_PERSON) {
+            throw new ApiException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "novela_images_busy",
+                    "Você já tem %d imagens na fila. Espere algumas saírem e peça de novo.".formatted(MAX_PER_PERSON))
+                    .withArgs(MAX_PER_PERSON);
+        }
         UUID id = UUID.randomUUID();
         Instant now = Instant.now(clock);
         try {
             jdbc.sql("""
-                            insert into novela.image_jobs (id, novela_id, kind, target_id, status, created_at)
-                            values (:id, :novela, :kind, :target, 'running', :now)
+                            insert into novela.image_jobs (id, novela_id, owner_id, book_id, kind, target_id, change,
+                                                           reference, locale, status, created_at)
+                            values (:id, :novela, :owner, :book, :kind, :target, :change, :reference, :locale,
+                                    'running', :now)
                             """)
-                    .param("id", id).param("novela", novelaId).param("kind", kind).param("target", targetId)
+                    .param("id", id).param("novela", novelaId).param("owner", ownerId).param("book", bookId)
+                    .param("kind", request.kind()).param("target", request.targetId())
+                    .param("change", request.change()).param("reference", request.reference())
+                    .param("locale", LocaleContextHolder.getLocale().toLanguageTag())
                     .param("now", Timestamp.from(now)).update();
         } catch (DuplicateKeyException e) {
             throw ApiException.conflict("novela_image_running", "Essa imagem já está sendo gerada. Espere terminar.",
                     Map.of()).causedBy(e);
         }
-        Locale locale = LocaleContextHolder.getLocale();
-        UUID universeId = reads.universeOf(ownerId, bookId);
-        pool.submit(() -> run(id, universeId, locale, work));
-        log.info("Imagem da novela na fila: {} {} ({})", kind, targetId, id);
-        return new Job(id, kind, targetId, "running", null, null, false, now, null);
+        queue.add(Map.of("job", id.toString()));
+        log.info("Imagem da novela na fila: {} {} ({})", request.kind(), request.targetId(), id);
+        return new Job(id, request.kind(), request.targetId(), "running", null, null, false, now, null);
     }
 
-    private void run(UUID id, UUID universeId, Locale locale, Supplier<List<UUID>> work) {
+    /** O pedido como está no banco (o dono, o livro e o que gerar). */
+    private record Queued(UUID ownerId, UUID bookId, Request request, Locale locale) {
+    }
+
+    /** A vez da geração na fila ({@link NovelaQueues}): gera e grava; a que já terminou (ou desistiu) é ignorada. */
+    void handle(RedisQueue.Message message) {
+        UUID id = message.uuid("job");
+        Queued job = id == null ? null : jdbc.sql("""
+                        select owner_id, book_id, kind, target_id, change, reference, locale
+                          from novela.image_jobs where id = :id and status = 'running' and owner_id is not null
+                        """)
+                .param("id", id)
+                .query((rs, i) -> new Queued(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        new Request(rs.getString(3), rs.getObject(4, UUID.class), rs.getString(5), rs.getString(6)),
+                        rs.getString(7) == null ? Locale.forLanguageTag("pt-BR") : Locale.forLanguageTag(rs.getString(7))))
+                .optional().orElse(null);
+        if (job == null) {
+            return;
+        }
+        jdbc.sql("update novela.image_jobs set started_at = :now where id = :id")
+                .param("now", Timestamp.from(Instant.now(clock))).param("id", id).update();
+        run(id, reads.universeOf(job.ownerId(), job.bookId()), job.locale(), () -> work(job));
+    }
+
+    /** Gera de verdade (as mesmas chamadas de antes da fila); devolve as imagens novas. */
+    private List<UUID> work(Queued job) {
+        UUID owner = job.ownerId();
+        UUID book = job.bookId();
+        Request r = job.request();
+        return switch (r.kind()) {
+            case SHEET -> List.of(novelas.generateSheet(owner, book, r.targetId(), r.change()).sheetImageId());
+            case FACES -> novelas.generateFaces(owner, book, r.targetId()).cast().stream()
+                    .filter(m -> m.characterId().equals(r.targetId()))
+                    .flatMap(m -> m.faces().stream().map(NovelaService.Face::imageId)).toList();
+            case FRAME -> List.of(sceneVideos.frame(owner, book, r.targetId(), r.reference(), r.change())
+                    .frameImageId());
+            case WORLD -> List.of(world.generateSheet(owner, book, r.targetId(), r.change()).sheetImageId());
+            default -> throw new IllegalStateException("Tipo de imagem desconhecido: " + r.kind());
+        };
+    }
+
+    private void run(UUID id, UUID universeId, Locale locale, java.util.function.Supplier<List<UUID>> work) {
         LocaleContextHolder.setLocale(locale);
         try {
             List<UUID> images = work.get();
@@ -196,31 +261,23 @@ public class NovelaJobs {
         return pending;
     }
 
-    /** O servidor reiniciou: nenhuma geração continua rodando. */
-    @EventListener(ApplicationReadyEvent.class)
-    void interruptedOnStart() {
-        failRunning(Instant.now(clock));
-    }
-
+    /**
+     * A geração perdida vira falha: gerando há mais de {@link #STALE} (a fila já a teria retomado) ou esperando a vez há
+     * mais de {@link #QUEUE_GIVE_UP}. Roda em todo servidor; a atualização é a mesma, não importa quem chega antes.
+     */
     @Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
     void failStale() {
-        failRunning(Instant.now(clock).minus(STALE));
-    }
-
-    private void failRunning(Instant before) {
+        Instant now = Instant.now(clock);
         int failed = jdbc.sql("""
                         update novela.image_jobs set status = 'failed', finished_at = :now,
                                error = 'A geração foi interrompida. Gere de novo; nada foi descontado.'
-                         where status = 'running' and created_at < :before
+                         where status = 'running'
+                           and (started_at < :stale or (started_at is null and created_at < :queued))
                         """)
-                .param("now", Timestamp.from(Instant.now(clock))).param("before", Timestamp.from(before)).update();
+                .param("now", Timestamp.from(now)).param("stale", Timestamp.from(now.minus(STALE)))
+                .param("queued", Timestamp.from(now.minus(QUEUE_GIVE_UP))).update();
         if (failed > 0) {
             log.warn("{} imagens da novela interrompidas viraram falha", failed);
         }
-    }
-
-    @PreDestroy
-    void stop() {
-        pool.shutdown();
     }
 }

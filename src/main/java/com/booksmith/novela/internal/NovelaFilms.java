@@ -4,7 +4,6 @@ import com.booksmith.common.error.ApiException;
 import com.booksmith.media.api.VideoStorage;
 import com.booksmith.novela.internal.NovelaModel.Film;
 import com.booksmith.novela.internal.video.VideoModel;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -23,7 +22,6 @@ import java.util.UUID;
 /** Os filmes: as cenas prontas que o autor escolheu, juntas num vídeo só (montado no ffmpeg isolado). */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class NovelaFilms {
 
     private static final int MAX_TITLE = 80;
@@ -35,9 +33,22 @@ public class NovelaFilms {
     private final NovelaReads reads;
     private final VideoModel video;
     private final VideoStorage videos;
-    private final FilmQueue queue;
+    private final RedisQueue queue;
     private final FilmNotices notices;
     private final Clock clock;
+
+    NovelaFilms(JdbcClient jdbc, NovelaService novelas, NovelaReads reads, VideoModel video, VideoStorage videos,
+                @org.springframework.beans.factory.annotation.Qualifier(NovelaQueues.FILMS) RedisQueue queue,
+                FilmNotices notices, Clock clock) {
+        this.jdbc = jdbc;
+        this.novelas = novelas;
+        this.reads = reads;
+        this.video = video;
+        this.videos = videos;
+        this.queue = queue;
+        this.notices = notices;
+        this.clock = clock;
+    }
 
     /** Como terminou a vez do filme na fila: pronto, falhou de vez, ou falhou e vale tentar de novo. */
     enum Outcome { READY, FAILED, RETRY }
@@ -86,7 +97,7 @@ public class NovelaFilms {
                         """)
                 .param("id", filmId).param("novela", novelaId).param("title", name)
                 .param("scenes", ids.toArray(new UUID[0])).param("seconds", seconds).param("now", now()).update();
-        queue.add(filmId, 1);
+        enqueue(filmId, 1);
         log.info("Filme {} na fila: {} cenas, {} s", filmId, ids.size(), seconds);
         return reads.film(novelaId, filmId);
     }
@@ -132,13 +143,26 @@ public class NovelaFilms {
                 .query(Boolean.class).single());
     }
 
+    private void enqueue(UUID filmId, int attempt) {
+        queue.add(Map.of("film", filmId.toString(), "attempt", Integer.toString(attempt)));
+    }
+
+    /** A vez do filme na fila: monta e, se falhou e ainda dá para tentar, volta para o fim da fila. */
+    void handle(RedisQueue.Message message) {
+        UUID filmId = message.uuid("film");
+        int attempt = message.number("attempt", 1);
+        if (filmId != null && render(filmId, attempt) == Outcome.RETRY) {
+            enqueue(filmId, attempt + 1);
+        }
+    }
+
     /** O filme como está no banco, com o dono e o livro (para o aviso). */
     private record Queued(UUID novelaId, UUID ownerId, UUID bookId, String title, List<UUID> sceneIds,
                           String status) {
     }
 
     /**
-     * A vez do filme na fila ({@link FilmWorker}): baixa as cenas, monta no ffmpeg isolado e guarda. Filme apagado ou
+     * A montagem ({@link #handle}): baixa as cenas, monta no ffmpeg isolado e guarda. Filme apagado ou
      * que já terminou sai da fila sem fazer nada. No fim (pronto ou falha de vez), o autor recebe o aviso por e-mail.
      */
     Outcome render(UUID filmId, int attempt) {
