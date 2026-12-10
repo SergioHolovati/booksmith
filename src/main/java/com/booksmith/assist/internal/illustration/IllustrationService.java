@@ -6,6 +6,7 @@ import com.booksmith.manuscript.api.Manuscripts;
 import com.booksmith.universe.api.CharacterAge;
 import com.booksmith.universe.api.Universes;
 import com.booksmith.universe.api.Universes.KnownEntity;
+import com.fasterxml.jackson.annotation.JsonCreator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -110,7 +111,8 @@ public class IllustrationService {
                           List<UUID> referenceImageIds, UUID editImageId, String change, List<WorldRef> world,
                           boolean strict) {
 
-        /** Sem {@code strict}: o rigor vem da idade de quem aparece. */
+        /** O pedido do app (sem {@code strict}: o rigor vem da idade de quem aparece; o máximo é decisão do servidor). */
+        @JsonCreator
         public Request(String kind, UUID universeId, UUID characterId, List<UUID> characterIds, String scene,
                        String format, String framing, String expression, String art, Boolean color, String palette,
                        String detail, String background, String extra, Boolean setAsPortrait, UUID placeId,
