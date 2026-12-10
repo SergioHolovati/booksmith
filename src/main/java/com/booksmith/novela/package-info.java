@@ -8,7 +8,7 @@
 @ApplicationModule(
         displayName = "Novela",
         allowedDependencies = {"common", "identity :: api", "manuscript :: api", "universe :: api", "assist :: api",
-                "media :: api", "billing :: api"}
+                "media :: api", "billing :: api", "notification :: api"}
 )
 package com.booksmith.novela;
 

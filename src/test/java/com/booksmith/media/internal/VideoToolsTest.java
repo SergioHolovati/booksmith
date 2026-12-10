@@ -4,10 +4,13 @@ import com.booksmith.common.error.ApiException;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -66,13 +69,67 @@ class VideoToolsTest {
                         e -> assertThat(e.getCode()).isEqualTo("video_tools_unavailable"));
     }
 
+    /** O montador de mentira: guarda cada pedido (método, caminho e tamanho do corpo) e responde a montagem. */
+    private String montador(int renderStatus, List<String> calls) throws IOException {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            byte[] body = exchange.getRequestBody().readAllBytes();
+            String path = exchange.getRequestURI().getPath();
+            String method = exchange.getRequestMethod();
+            calls.add(method + " " + path + (method.equals("POST") && path.endsWith("/render")
+                    ? " " + new String(body, StandardCharsets.UTF_8) : body.length > 0 ? " " + body.length : ""));
+            int status = 200;
+            byte[] reply = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
+            if (method.equals("POST") && path.equals("/films")) {
+                reply = "{\"id\":\"abc\"}".getBytes(StandardCharsets.UTF_8);
+            } else if (path.endsWith("/render")) {
+                status = renderStatus;
+            } else if (method.equals("GET")) {
+                reply = "xxxxftypisom".getBytes(StandardCharsets.US_ASCII);
+            }
+            exchange.sendResponseHeaders(status, reply.length);
+            exchange.getResponseBody().write(reply);
+            exchange.close();
+        });
+        server.start();
+        return "http://127.0.0.1:" + server.getAddress().getPort() + "/";
+    }
+
     @Test
-    void theFilmSendsEachSceneWithItsCaption() throws IOException {
-        AtomicReference<String> received = new AtomicReference<>();
-        String url = serve(200, "video/mp4", "xxxxftypisom".getBytes(StandardCharsets.US_ASCII), received);
-        byte[] film = new VideoTools(url).film(List.of(new VideoTools.Clip(new byte[]{1, 2}, "— Mais um dia."),
-                new VideoTools.Clip(new byte[]{3}, null)));
-        assertThat(film).hasSize(12);
-        assertThat(received.get()).startsWith("/episode ").contains("\"video\":\"AQI=\"", "Mais um dia", "\"caption\":\"\"");
+    void theFilmGoesSceneBySceneFromFilesAndComesBackIntoAFile(@TempDir Path dir) throws IOException {
+        List<String> calls = new java.util.concurrent.CopyOnWriteArrayList<>();
+        String url = montador(200, calls);
+        Path first = Files.write(dir.resolve("a.mp4"), new byte[]{1, 2});
+        Path second = Files.write(dir.resolve("b.mp4"), new byte[]{3});
+        Path out = dir.resolve("filme.mp4");
+
+        long size = new VideoTools(url).film(List.of(new VideoTools.Clip(first, "— Mais um dia."),
+                new VideoTools.Clip(second, null)), out);
+
+        assertThat(size).isEqualTo(12);
+        assertThat(Files.readAllBytes(out)).startsWith("xxxxftyp".getBytes(StandardCharsets.US_ASCII));
+        assertThat(calls).containsExactly("POST /films", "PUT /films/abc/scenes/0 2", "PUT /films/abc/scenes/1 1",
+                "POST /films/abc/render {\"captions\":[\"— Mais um dia.\",\"\"]}", "GET /films/abc",
+                "DELETE /films/abc");
+    }
+
+    @Test
+    void aFailedFilmStillClosesTheWorkOnTheOtherSide(@TempDir Path dir) throws IOException {
+        List<String> calls = new java.util.concurrent.CopyOnWriteArrayList<>();
+        String url = montador(500, calls);
+        Path scene = Files.write(dir.resolve("a.mp4"), new byte[]{1});
+
+        assertThatThrownBy(() -> new VideoTools(url).film(List.of(new VideoTools.Clip(scene, "")),
+                dir.resolve("filme.mp4")))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("film_failed"));
+        assertThat(calls).last().isEqualTo("DELETE /films/abc");
+    }
+
+    @Test
+    void aBusyMontadorMeansTryAgainLater(@TempDir Path dir) throws IOException {
+        String url = serve(429, "application/json", "{\"error\":\"busy\"}".getBytes(StandardCharsets.UTF_8), null);
+        assertThatThrownBy(() -> new VideoTools(url).film(List.of(), dir.resolve("filme.mp4")))
+                .isInstanceOfSatisfying(ApiException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("video_tools_unavailable"));
     }
 }

@@ -9,12 +9,18 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.core.sync.ResponseTransformer;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -143,20 +149,72 @@ class S3VideoStorage implements VideoStorage {
                 : verdicts.getFirst().decision(), top);
     }
 
+    /**
+     * As cenas descem do bucket para arquivos temporários, o montador devolve o filme em outro arquivo e ele sobe para
+     * o bucket: nada disso passa pela memória da API.
+     */
     @Override
     public String film(UUID ownerId, List<FilmScene> scenes) {
-        List<VideoTools.Clip> clips = new ArrayList<>();
-        for (FilmScene scene : scenes) {
-            byte[] bytes = read(scene.videoUrl()).orElseThrow(() -> ApiException.unprocessable("film_scene_missing",
-                    "Uma das cenas escolhidas não está mais guardada. Gere o vídeo dela de novo ou tire do filme."));
-            clips.add(new VideoTools.Clip(bytes, scene.caption()));
+        Path work = null;
+        try {
+            work = Files.createTempDirectory("film-");
+            List<VideoTools.Clip> clips = new ArrayList<>();
+            for (int i = 0; i < scenes.size(); i++) {
+                Path clip = work.resolve("s" + i + ".mp4");
+                download(scenes.get(i).videoUrl(), clip);
+                clips.add(new VideoTools.Clip(clip, scenes.get(i).caption()));
+            }
+            Path film = work.resolve("filme.mp4");
+            long size = tools.film(clips, film);
+            if (size > MAX_FILM_BYTES || !isMp4(film)) {
+                throw VideoTools.filmFailed();
+            }
+            String key = MediaKeys.of(ownerId, MediaKeys.VIDEOS, "mp4");
+            s3Client.putObject(PutObjectRequest.builder().bucket(properties.bucket()).key(key)
+                    .contentType("video/mp4").build(), RequestBody.fromFile(film));
+            return properties.publicBaseUrl() + "/" + key;
+        } catch (IOException e) {
+            log.error("Filme: o disco temporário falhou", e);
+            throw VideoTools.filmFailed().causedBy(e);
+        } finally {
+            deleteQuietly(work);
         }
-        byte[] film = tools.film(clips);
-        if (!isMp4(film) || film.length > MAX_FILM_BYTES) {
-            throw new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY, "film_failed",
-                    "Não deu para montar o filme agora. Tente de novo; se continuar, fale com o suporte.");
+    }
+
+    /** A cena guardada, num arquivo. */
+    private void download(String url, Path to) {
+        String key = key(url);
+        if (key == null) {
+            throw sceneMissing();
         }
-        return properties.publicBaseUrl() + "/" + put(ownerId, film);
+        try {
+            s3Client.getObject(GetObjectRequest.builder().bucket(properties.bucket()).key(key).build(),
+                    ResponseTransformer.toFile(to));
+        } catch (NoSuchKeyException e) {
+            throw sceneMissing().causedBy(e);
+        }
+    }
+
+    private static ApiException sceneMissing() {
+        return ApiException.unprocessable("film_scene_missing",
+                "Uma das cenas escolhidas não está mais guardada. Gere o vídeo dela de novo ou tire do filme.");
+    }
+
+    private static boolean isMp4(Path file) throws IOException {
+        try (InputStream in = Files.newInputStream(file)) {
+            return isMp4(in.readNBytes(9));
+        }
+    }
+
+    private static void deleteQuietly(Path dir) {
+        if (dir == null) {
+            return;
+        }
+        try (var files = Files.walk(dir)) {
+            files.sorted(java.util.Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+        } catch (IOException e) {
+            log.warn("Filme: sobrou a pasta temporária {}: {}", dir, e.getMessage());
+        }
     }
 
     private String put(UUID ownerId, byte[] mp4) {

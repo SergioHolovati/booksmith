@@ -33,8 +33,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class NovelaReads {
 
-    /** Montagem sem resposta depois disso (a API reiniciou no meio) aparece como falha. */
-    static final Duration FILM_GIVE_UP = Duration.ofMinutes(10);
+    /**
+     * Filme sem notícia depois disso (perdido na fila ou na montagem) aparece como falha. A fila põe o relógio em dia
+     * quando a montagem começa: esperar a vez não conta.
+     */
+    static final Duration FILM_GIVE_UP = Duration.ofMinutes(60);
 
     private static final String FILM_SELECT = """
             select id, title, scene_ids, status, url, error, seconds, created_at, updated_at from novela.films""";
