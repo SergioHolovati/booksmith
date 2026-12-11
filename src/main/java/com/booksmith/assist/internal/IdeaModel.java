@@ -113,6 +113,23 @@ public interface IdeaModel {
     record Screenplay(List<ScreenplayEpisode> episodes) {
     }
 
+    /**
+     * "Melhorar o capítulo": os parágrafos que a IA reescreveu, melhorando a escrita sem mudar a história (saída
+     * estruturada). O autor aprova um por um. Falha → {@code ApiException} 503.
+     */
+    List<Rewritten> rewrite(Prompt prompt);
+
+    /**
+     * @param paragraph o número do parágrafo, como veio no pedido ("[3]")
+     * @param text      o parágrafo inteiro, reescrito
+     * @param why       em poucas palavras, o que melhorou
+     */
+    record Rewritten(int paragraph, String text, String why) {
+    }
+
+    record RewriteList(List<Rewritten> paragraphs) {
+    }
+
     /** Os momentos do livro que rendem cena na novela (saída estruturada). Falha → {@code ApiException} 503. */
     List<FoundMoment> moments(Prompt prompt);
 

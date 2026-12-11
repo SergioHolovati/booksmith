@@ -114,6 +114,13 @@ class ClaudeIdeas implements IdeaModel {
     }
 
     @Override
+    public List<Rewritten> rewrite(Prompt prompt) {
+        List<Rewritten> paragraphs = new ArrayList<>();
+        ask(prompt, RewriteList.class).forEach(list -> paragraphs.addAll(list.paragraphs()));
+        return paragraphs;
+    }
+
+    @Override
     public List<FoundMoment> moments(Prompt prompt) {
         List<FoundMoment> moments = new ArrayList<>();
         careful(prompt, MomentList.class).forEach(m -> moments.addAll(m.moments()));
@@ -188,6 +195,7 @@ class ClaudeIdeas implements IdeaModel {
         return switch (type.getSimpleName()) {
             case "IdeaList" -> "ideas";
             case "FindingList" -> "review";
+            case "RewriteList" -> "rewrite";
             case "RatingList" -> "rating";
             case "CharacterList" -> "characters";
             case "Script" -> "script";

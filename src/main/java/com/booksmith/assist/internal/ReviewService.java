@@ -31,10 +31,17 @@ import java.util.UUID;
 @Service
 public class ReviewService {
 
+    /** "Melhorar o capítulo": a IA reescreve os parágrafos e o autor aprova um por um. Roda sozinho. */
+    static final String REWRITE = "rewrite";
     /** As revisões e o nome de cada uma no registro de uso. */
     static final Map<String, String> CHECKS = Map.of(
             "format", "formatação", "spelling", "ortografia", "style", "frases e estilo",
-            "holes", "furos de roteiro", "continuity", "continuidade", "improvements", "melhorias no enredo");
+            "holes", "furos de roteiro", "continuity", "continuidade", "improvements", "melhorias no enredo",
+            REWRITE, "melhorar o capítulo");
+    /** Na reescrita, a resposta tem o tamanho do trecho: partes menores, para caber e não demorar. */
+    static final int REWRITE_PART = 6_000;
+    /** O pedido do autor ("mais enxuto", "mais tensão"). */
+    static final int MAX_REQUEST = 300;
     /** Tamanho de cada parte do capítulo: a ortografia olha de perto, as outras precisam de mais texto. */
     static final int SPELLING_PART = 3_500;
     static final int STYLE_PART = 6_000;
@@ -67,15 +74,27 @@ public class ReviewService {
      * @param fromBlock o bloco onde começa a parte pedida ({@code nextBlock} da resposta anterior); vazio = a
      *                  primeira
      */
-    public record Request(UUID bookId, UUID chapterId, String check, String fromBlock, UUID runId) {
+    public record Request(UUID bookId, UUID chapterId, String check, String fromBlock, UUID runId, String request) {
+
+        public Request(UUID bookId, UUID chapterId, String check, String fromBlock, UUID runId) {
+            this(bookId, chapterId, check, fromBlock, runId, null);
+        }
 
         public Request(UUID bookId, UUID chapterId, String check, String fromBlock) {
-            this(bookId, chapterId, check, fromBlock, null);
+            this(bookId, chapterId, check, fromBlock, null, null);
         }
     }
 
-    /** Abrir a revisão com IA de um capítulo. */
-    public record StartRequest(UUID bookId, UUID chapterId) {
+    /**
+     * Abrir a revisão com IA de um capítulo.
+     *
+     * @param kind {@code rewrite} abre o "Melhorar o capítulo"; vazio, as cinco revisões
+     */
+    public record StartRequest(UUID bookId, UUID chapterId, String kind) {
+
+        public StartRequest(UUID bookId, UUID chapterId) {
+            this(bookId, chapterId, null);
+        }
     }
 
     /** @param runId vai em cada chamada das revisões com IA ({@link Request#runId()}) */
@@ -105,13 +124,15 @@ public class ReviewService {
                          String model, boolean local) {
     }
 
-    /** "Revisão de ortografia: capítulo 3 (O farol), parte 1 de 2". */
+    /** "Revisão de ortografia: capítulo 3 (O farol), parte 1 de 2"; "Capítulo melhorado pela IA: capítulo 3…". */
     static String noteTitle(String check, ChapterText chapter, int index, int parts) {
         boolean en = com.booksmith.common.i18n.AppLocale.EN.equals(com.booksmith.common.i18n.AppLocale.current());
         String name = chapter.title() == null || chapter.title().isBlank() ? "" : " (" + chapter.title().strip() + ")";
         String part = parts > 1 ? (en ? ", part " : ", parte ") + (index + 1) + (en ? " of " : " de ") + parts : "";
-        return (en ? "Review (" + check + "): chapter " : "Revisão de " + CHECKS.get(check) + ": capítulo ")
-                + chapter.position() + name + part;
+        String kind = REWRITE.equals(check)
+                ? (en ? "Improved by AI: chapter " : "Capítulo melhorado pela IA: capítulo ")
+                : (en ? "Review (" + check + "): chapter " : "Revisão de " + CHECKS.get(check) + ": capítulo ");
+        return kind + chapter.position() + name + part;
     }
 
     /** Cada apontamento: o trecho, o problema e a sugestão. */
@@ -163,6 +184,9 @@ public class ReviewService {
         String label = "o capítulo " + chapter.position()
                 + (chapter.title() == null || chapter.title().isBlank() ? "" : " (\"" + chapter.title() + "\")")
                 + (parts.size() > 1 ? ", parte " + (index + 1) + " de " + parts.size() : "");
+        if (REWRITE.equals(check)) {
+            return rewrite(ownerId, request, book, chapter, parts, index, label);
+        }
         boolean local = "spelling".equals(check) || "style".equals(check);
         IdeaModel.Prompt prompt = local
                 ? Prompts.review(check, label, spellingMaterial(book), SPELLING_MATERIAL, render(part))
@@ -190,7 +214,9 @@ public class ReviewService {
             throw invalid("Diga qual capítulo revisar.");
         }
         ChapterText chapter = chapter(manuscripts.bookText(ownerId, request.bookId()), request.chapterId());
-        int calls = AI_CHECKS.stream().mapToInt(c -> parts(chapter.blocks(), partSize(c)).size()).sum();
+        int calls = REWRITE.equals(request.kind())
+                ? parts(chapter.blocks(), REWRITE_PART).size()
+                : AI_CHECKS.stream().mapToInt(c -> parts(chapter.blocks(), partSize(c)).size()).sum();
         if (calls == 0) {
             throw ApiException.unprocessable("chapter_empty", "O capítulo ainda não tem texto para revisar.");
         }
@@ -273,6 +299,7 @@ public class ReviewService {
         return switch (check) {
             case "spelling" -> SPELLING_PART;
             case "style" -> STYLE_PART;
+            case REWRITE -> REWRITE_PART;
             default -> STORY_PART;
         };
     }
@@ -311,6 +338,70 @@ public class ReviewService {
         }
         throw ApiException.unprocessable("review_part_invalid",
                 "O capítulo mudou durante a revisão. Comece de novo.");
+    }
+
+    /**
+     * "Melhorar o capítulo", uma parte: os parágrafos vão numerados e voltam só os que a IA melhorou, cada um
+     * inteiro no lugar do original ("Aceitar" no app troca só as palavras que mudaram).
+     */
+    private Result rewrite(UUID ownerId, Request request, BookText book, ChapterText chapter, List<List<Block>> parts,
+                           int index, String label) {
+        List<Block> part = parts.get(index);
+        String wish = request.request() == null ? "" : clip(request.request(), MAX_REQUEST);
+        IdeaModel.Prompt prompt = Prompts.rewrite(label, spellingMaterial(book), SPELLING_MATERIAL, wish,
+                numbered(part));
+        IdeaModel model = usage.model();
+        List<Item> items = usage.run(ownerId, "review", REWRITE, "review",
+                () -> rewritten(model.rewrite(prompt), part), List::size);
+        String next = index + 1 < parts.size() ? parts.get(index + 1).getFirst().blockId() : null;
+        if (!items.isEmpty()) {
+            notes.saveAi(ownerId, request.bookId(), BookNotes.REVIEW, noteTitle(REWRITE, chapter, index, parts.size()),
+                    noteBody(items), chapter.chapterId());
+        }
+        return new Result(items, next, index + 1, parts.size(), usage.remaining(ownerId), model.provider(),
+                model.model(), model.local());
+    }
+
+    /** "[1] Primeiro parágrafo\n\n[2] Segundo…": o número é como a IA diz qual parágrafo reescreveu. */
+    static String numbered(List<Block> part) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < part.size(); i++) {
+            if (i > 0) {
+                out.append("\n\n");
+            }
+            out.append('[').append(i + 1).append("] ").append(part.get(i).text());
+        }
+        return out.toString();
+    }
+
+    /**
+     * Cada parágrafo reescrito vira um apontamento que substitui o parágrafo inteiro, na ordem do texto. Caem o
+     * número que não existe, o repetido, o igual ao original e o que cresceu demais (a IA inventando).
+     */
+    static List<Item> rewritten(List<IdeaModel.Rewritten> answer, List<Block> part) {
+        java.util.TreeMap<Integer, Item> byParagraph = new java.util.TreeMap<>();
+        if (answer == null) {
+            return List.of();
+        }
+        for (IdeaModel.Rewritten paragraph : answer) {
+            if (paragraph == null || paragraph.paragraph() < 1 || paragraph.paragraph() > part.size()
+                    || byParagraph.containsKey(paragraph.paragraph())) {
+                continue;
+            }
+            Block block = part.get(paragraph.paragraph() - 1);
+            String text = paragraph.text() == null ? "" : paragraph.text().strip();
+            if (text.isEmpty() || text.equals(block.text().strip()) || text.length() > grown(block.text())) {
+                continue;
+            }
+            byParagraph.put(paragraph.paragraph(),
+                    new Item(block.blockId(), block.text(), clip(paragraph.why(), MAX_PROBLEM), text, true));
+        }
+        return List.copyOf(byParagraph.values());
+    }
+
+    /** Até onde a reescrita pode crescer: melhorar a escrita não dobra o parágrafo. */
+    private static int grown(String original) {
+        return original.length() * 2 + 200;
     }
 
     private static String render(List<Block> part) {

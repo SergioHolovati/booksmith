@@ -88,6 +88,11 @@ class IdeaModelConfig {
         }
 
         @Override
+        public List<Rewritten> rewrite(Prompt prompt) {
+            throw disabled();
+        }
+
+        @Override
         public List<FoundMoment> moments(Prompt prompt) {
             throw disabled();
         }
