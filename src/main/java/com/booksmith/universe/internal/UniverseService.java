@@ -399,6 +399,30 @@ public class UniverseService implements Universes {
         return universe;
     }
 
+    /** Os gêneros que uma série pode ter: os livros que não são ficção. */
+    public static final java.util.Set<String> SERIES_GENRES =
+            java.util.Set.of("CHRISTIAN", "SPIRITUAL", "SELF_HELP", "EDUCATIONAL", "OTHER");
+
+    /**
+     * Universo (ficção) vira série (livro que não é ficção) ou volta a ser universo. Só muda o nome e as ferramentas
+     * na tela: personagens, lugares e linha do tempo ficam guardados.
+     */
+    @Transactional
+    public Universe setKind(UUID ownerId, UUID universeId, String kind, String seriesGenre) {
+        Universe universe = require(ownerId, universeId);
+        if ("universe".equals(kind)) {
+            universe.setKind("universe");
+            universe.setSeriesGenre(null);
+        } else if ("series".equals(kind) && seriesGenre != null && SERIES_GENRES.contains(seriesGenre)) {
+            universe.setKind("series");
+            universe.setSeriesGenre(seriesGenre);
+        } else {
+            throw ApiException.unprocessable("universe_kind_invalid",
+                    "Escolha universo ou série, e o gênero da série.");
+        }
+        return universe;
+    }
+
     private Universe require(UUID ownerId, UUID universeId) {
         return universeRepository.findByIdAndOwnerId(universeId, ownerId)
                 .orElseThrow(() -> ApiException.notFound("universe_not_found", "Universo não encontrado."));

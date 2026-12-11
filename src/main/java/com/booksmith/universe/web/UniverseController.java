@@ -78,6 +78,13 @@ class UniverseController {
         return summary(universeService.get(currentUser.id(), universeId));
     }
 
+    /** Universo de ficção ou série (livros que não são ficção, com o gênero: cristão, espiritual…). */
+    @PutMapping("/universes/{universeId}/kind")
+    UniverseResponse setKind(@PathVariable UUID universeId, @RequestBody KindRequest request) {
+        universeService.setKind(currentUser.id(), universeId, request.kind(), request.seriesGenre());
+        return response(universeService.get(currentUser.id(), universeId));
+    }
+
     @PutMapping("/universes/{universeId}/details")
     UniverseResponse saveDetails(@PathVariable UUID universeId, @RequestBody @Valid DetailsRequest request) {
         universeService.saveDetails(currentUser.id(), universeId, request.version(), request.name(), request.details());
@@ -105,7 +112,8 @@ class UniverseController {
         }
         return new UniverseSummary(u.universe().getId(), u.universe().getName(), premise.isEmpty() ? null : premise,
                 u.universe().getMapUrl(), u.characters(), u.places(), u.events(),
-                universeForm.count(details, "magic"), universeForm.count(details, "laws"), u.universe().getCreatedAt());
+                universeForm.count(details, "magic"), universeForm.count(details, "laws"), u.universe().getCreatedAt(),
+                u.universe().getKind(), u.universe().getSeriesGenre());
     }
 
     private UniverseResponse response(UniverseWithCounts u) {
@@ -113,7 +121,8 @@ class UniverseController {
         return new UniverseResponse(universe.getId(), universe.getName(), universeService.details(universe),
                 UniverseForm.VERSION, universe.getMapUrl(), universeService.mapGenerator(universe), universe.getVersion(),
                 u.characters(), u.places(),
-                u.events(), universe.getCreatedAt(), universe.getUpdatedAt());
+                u.events(), universe.getCreatedAt(), universe.getUpdatedAt(), universe.getKind(),
+                universe.getSeriesGenre());
     }
 
     record NameRequest(@NotBlank(message = "Dê um nome ao universo.") @Size(max = 120) String name) {
@@ -124,17 +133,22 @@ class UniverseController {
                           JsonNode details) {
     }
 
+    /** @param seriesGenre só na série: CHRISTIAN, SPIRITUAL, SELF_HELP, EDUCATIONAL ou OTHER */
+    record KindRequest(String kind, String seriesGenre) {
+    }
+
     /** {@code generator}: semente e ajustes, quando o mapa foi gerado no app. */
     record MapRequest(@NotBlank(message = "Escolha a imagem do mapa.") String image, JsonNode generator) {
     }
 
     record UniverseSummary(UUID id, String name, String premise, String mapUrl, long characterCount, long placeCount,
-                           long eventCount, int magicCount, int lawCount, Instant createdAt) {
+                           long eventCount, int magicCount, int lawCount, Instant createdAt, String kind,
+                           String seriesGenre) {
     }
 
     record UniverseResponse(UUID id, String name, JsonNode details, int formVersion, String mapUrl,
                             JsonNode mapGenerator, long version,
                             long characterCount, long placeCount, long eventCount, Instant createdAt,
-                            Instant updatedAt) {
+                            Instant updatedAt, String kind, String seriesGenre) {
     }
 }
