@@ -43,12 +43,12 @@ class NovelaController {
     private final com.booksmith.novela.internal.EpisodeVideos episodeVideos;
     private final com.booksmith.novela.internal.VideoKeys keys;
     private final NovelaWorld world;
-    private final com.booksmith.novela.internal.NovelaJobs jobs;
+    private final NovelaJobs jobs;
     private final CurrentUser currentUser;
 
     /** As imagens em geração (e as que terminaram há pouco) e as que estão na revisão da equipe. */
     @GetMapping(BASE + "/jobs")
-    com.booksmith.novela.internal.NovelaJobs.Status jobs(@PathVariable UUID bookId) {
+    NovelaJobs.Status jobs(@PathVariable UUID bookId) {
         return jobs.status(currentUser.id(), bookId);
     }
 

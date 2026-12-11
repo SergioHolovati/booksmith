@@ -166,7 +166,7 @@ public class ReviewService {
         boolean local = "spelling".equals(check) || "style".equals(check);
         IdeaModel.Prompt prompt = local
                 ? Prompts.review(check, label, spellingMaterial(book), SPELLING_MATERIAL, render(part))
-                : Prompts.review(check, label, storyMaterial(ownerId, request.bookId(), book, chapter, check),
+                : Prompts.review(check, label, storyMaterial(ownerId, request.bookId(), book, chapter),
                 STORY_MATERIAL, render(part));
 
         IdeaModel model = usage.model();
@@ -219,7 +219,7 @@ public class ReviewService {
      * Furos, continuidade e melhorias: a sinopse, as notas, as fichas e o livro inteiro (os outros capítulos, em
      * ordem, marcados como antes ou depois deste). As fichas vêm antes do texto: o corte do orçamento cai no livro.
      */
-    private List<Section> storyMaterial(UUID ownerId, UUID bookId, BookText book, ChapterText chapter, String check) {
+    private List<Section> storyMaterial(UUID ownerId, UUID bookId, BookText book, ChapterText chapter) {
         var content = manuscripts.bookContent(ownerId, bookId);
         List<Section> material = new ArrayList<>();
         material.add(Section.of("Sinopse do livro", content.synopsis()));

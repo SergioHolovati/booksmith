@@ -400,8 +400,8 @@ public class UniverseService implements Universes {
     }
 
     /** Os gêneros que uma série pode ter: os livros que não são ficção. */
-    public static final java.util.Set<String> SERIES_GENRES =
-            java.util.Set.of("CHRISTIAN", "SPIRITUAL", "SELF_HELP", "EDUCATIONAL", "OTHER");
+    public static final Set<String> SERIES_GENRES =
+            Set.of("CHRISTIAN", "SPIRITUAL", "SELF_HELP", "EDUCATIONAL", "OTHER");
 
     /**
      * Universo (ficção) vira série (livro que não é ficção) ou volta a ser universo. Só muda o nome e as ferramentas

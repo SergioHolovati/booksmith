@@ -374,11 +374,10 @@ public class NovelaScriptService implements NovelaScripts {
             throw ApiException.unprocessable("book_empty", "Ainda não há texto para separar os momentos.").withMessageKey("book_empty.1");
         }
         usage.requireAvailable(ownerId);
-        IdeaModel model = usage.model();
         IdeaModel.Prompt prompt = new IdeaModel.Prompt(MOMENTS_SYSTEM.formatted(MAX_MOMENTS),
                 castRequest(book.title(), cast, text), 0.3);
         List<IdeaModel.FoundMoment> found = usage.run(ownerId, "novela", "book", "moments",
-                () -> model.moments(prompt), List::size);
+                () -> usage.model().moments(prompt), List::size);
         List<Moment> result = cleanMoments(found, cast, chapters);
         if (result.isEmpty()) {
             throw new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY, "ai_bad_answer",

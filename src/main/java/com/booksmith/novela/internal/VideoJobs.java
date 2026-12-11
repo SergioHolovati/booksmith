@@ -46,7 +46,7 @@ class VideoJobs {
     /** O custo de cada vídeo no livro-caixa (null nos testes). */
     private com.booksmith.common.costs.CostLedger ledger;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @Autowired(required = false)
     void setLedger(com.booksmith.common.costs.CostLedger ledger) {
         this.ledger = ledger;
     }
@@ -57,12 +57,12 @@ class VideoJobs {
     /** Pede as cenas que esperavam a anterior (continuidade); null nos testes. */
     private SceneVideos sceneVideos;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @Autowired(required = false)
     void setSceneVideos(@org.springframework.context.annotation.Lazy SceneVideos sceneVideos) {
         this.sceneVideos = sceneVideos;
     }
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @Autowired(required = false)
     void setEpisodes(@org.springframework.context.annotation.Lazy EpisodeVideos episodes) {
         this.episodes = episodes;
     }
@@ -240,7 +240,7 @@ class VideoJobs {
     /** O saldo pré-pago (null nos testes de unidade = desligado). */
     private com.booksmith.billing.api.Wallet wallet;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @Autowired(required = false)
     void setWallet(com.booksmith.billing.api.Wallet wallet) {
         this.wallet = wallet;
     }

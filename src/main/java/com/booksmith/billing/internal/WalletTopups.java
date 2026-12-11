@@ -43,7 +43,7 @@ public class WalletTopups {
     private final Clock clock;
     private com.booksmith.notification.api.EmailSender email;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @Autowired(required = false)
     void setEmail(com.booksmith.notification.api.EmailSender email) {
         this.email = email;
     }

@@ -83,8 +83,6 @@ public class NovelaFilms {
         if (rendering(novelaId)) {
             throw ApiException.conflict("film_running", "Já tem um filme sendo montado. Espere ele ficar pronto.", Map.of());
         }
-        List<VideoStorage.FilmScene> scenes = ids.stream()
-                .map(id -> new VideoStorage.FilmScene(ready.get(id).videoUrl(), ready.get(id).caption())).toList();
         double seconds = ids.stream().mapToDouble(id -> ready.get(id).seconds()).sum();
         String name = title == null || title.isBlank() ? "Filme de " + WHEN.format(Instant.now(clock)) : title.strip();
         if (name.length() > MAX_TITLE) {
