@@ -128,6 +128,35 @@ class UniverseServiceTest {
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("universe_invalid"));
     }
 
+    @Test
+    void aUniverseBecomesAReligiousSeriesAndBackKeepingItsData() {
+        Universe universe = owned(series);
+        universe.setDetails("{\"premise\":\"Cartas a uma igreja\"}");
+
+        service.setKind(owner, series, "series", "CHRISTIAN");
+        assertThat(universe.getKind()).isEqualTo("series");
+        assertThat(universe.getSeriesGenre()).isEqualTo("CHRISTIAN");
+
+        service.setKind(owner, series, "universe", "CHRISTIAN");
+        assertThat(universe.getKind()).isEqualTo("universe");
+        assertThat(universe.getSeriesGenre()).isNull();
+        assertThat(universe.getDetails()).contains("Cartas a uma igreja");
+    }
+
+    @Test
+    void aSeriesNeedsAKnownGenreAndOnlyTheOwnerChangesIt() {
+        owned(series);
+
+        for (String genre : new String[]{null, "FICTION", "CHILDREN", "qualquer"}) {
+            assertThatThrownBy(() -> service.setKind(owner, series, "series", genre))
+                    .isInstanceOf(ApiException.class).hasMessageContaining("gênero da série");
+        }
+        assertThatThrownBy(() -> service.setKind(owner, series, "saga", null))
+                .isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> service.setKind(UUID.randomUUID(), series, "series", "CHRISTIAN"))
+                .isInstanceOf(ApiException.class).hasMessageContaining("não encontrado");
+    }
+
     private Universe owned(UUID id) {
         Universe universe = Universe.builder().id(id).ownerId(owner).name("U").build();
         when(universes.findByIdAndOwnerId(id, owner)).thenReturn(Optional.of(universe));
