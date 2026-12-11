@@ -247,6 +247,7 @@ booksmith:
     enabled: ${MAIL_ENABLED:true}
     resend-api-key: ${RESEND_API_KEY:}
     from: ${MAIL_FROM:Booksmith <no-reply@booksmith.com.br>}
+    logo-url: ${MAIL_LOGO_URL:${FRONTEND_URL:http://localhost:4200}/icons/icon-192.png}
   media:
     bucket: ${MEDIA_BUCKET:booksmith-media}
     region: ${AWS_REGION:sa-east-1}

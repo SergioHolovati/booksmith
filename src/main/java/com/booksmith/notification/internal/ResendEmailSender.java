@@ -88,13 +88,24 @@ class ResendEmailSender implements EmailSender {
                 .from(properties.from())
                 .to(to)
                 .subject(subject)
-                .html(html)
+                .html(withHeader(html))
                 .build();
         try {
             new Resend(properties.resendApiKey()).emails().send(request);
         } catch (ResendException e) {
             throw new IllegalStateException("Falha ao enviar e-mail", e);
         }
+    }
+
+    /** O logo e o nome no topo de todo e-mail (tabela e estilo em linha: é o que os leitores de e-mail aceitam). */
+    String withHeader(String html) {
+        if (properties.logoUrl() == null || properties.logoUrl().isBlank()) {
+            return html;
+        }
+        return "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 16px\"><tr>"
+                + "<td style=\"padding-right:10px\"><img src=\"" + escape(properties.logoUrl())
+                + "\" width=\"40\" height=\"40\" alt=\"\" style=\"display:block;border-radius:9px\"></td>"
+                + "<td style=\"font:bold 20px Arial,sans-serif;color:#111\">Booksmith</td></tr></table>" + html;
     }
 
     /** O modelo no idioma: {@code email-templates/en/} para inglês, {@code email-templates/} para português. */
