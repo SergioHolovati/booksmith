@@ -100,7 +100,7 @@ class PlanServiceTest {
         when(jdbc.sql(anyString()).param(anyString(), any()).query(any(RowMapper.class)).optional())
                 .thenAnswer(invocation -> subscription);
         return new PlanService(jdbc, new BillingProperties(defaultPlan, null,
-                new BillingProperties.Offers("https://asaas/escritor-mensal", null, "https://asaas/escritor-fundador", "")),
+                new BillingProperties.Offers("https://asaas/escritor-mensal", null, "https://asaas/escritor-fundador", ""), null),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 }
