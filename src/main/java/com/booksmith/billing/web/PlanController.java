@@ -70,10 +70,12 @@ class PlanController {
      * @param source    courtesy, founder, asaas; null = o plano padrão
      * @param expiresAt null = sem prazo
      * @param checkout  a assinatura pelo app está ligada: "Assinar" chama {@code POST /subscribe} (senão, o link)
+     * @param salesOpen false: os planos pagos aparecem como indisponíveis
      * @param recurring a assinatura automática (a aberta, ou a última encerrada); null = nunca assinou pelo app
      */
     record MyPlan(String plan, String label, String source, boolean founder, Instant expiresAt, LimitsView limits,
-                  List<PlanView> plans, List<Offer> offers, boolean checkout, RecurringView recurring) {
+                  List<PlanView> plans, List<Offer> offers, boolean checkout, boolean salesOpen,
+                  RecurringView recurring) {
     }
 
     record SubscribeRequest(@NotBlank @Size(max = 40) String offer) {
@@ -93,7 +95,7 @@ class PlanController {
                 subscription.map(PlanService.Subscription::founder).orElse(false),
                 subscription.map(PlanService.Subscription::expiresAt).orElse(null), LimitsView.of(plan.limits()),
                 Arrays.stream(Plan.values()).map(p -> new PlanView(p.name(), p.label(), LimitsView.of(p.limits()))).toList(),
-                plans.offers(), recurring.available(),
+                plans.offers(), recurring.available(), plans.salesOpen(),
                 recurring.current(userId).map(r -> RecurringView.of(r, plans.offers())).orElse(null));
     }
 
