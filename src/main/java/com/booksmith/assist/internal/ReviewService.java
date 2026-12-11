@@ -38,11 +38,13 @@ public class ReviewService {
     /** Tamanho de cada parte do capítulo: a ortografia olha de perto, as outras precisam de mais texto. */
     static final int SPELLING_PART = 3_500;
     static final int STYLE_PART = 6_000;
-    static final int STORY_PART = 9_000;
+    /** Furos, continuidade e melhorias: o capítulo quase sempre numa parte só, com o livro todo de contexto. */
+    static final int STORY_PART = 30_000;
     /** Material de contexto em cada pedido (cabe com o trecho no contexto do modelo local). */
     static final int SPELLING_MATERIAL = 2_000;
-    static final int STORY_MATERIAL = 9_000;
-    static final int PREVIOUS_TAIL = 2_000;
+    static final int STORY_MATERIAL = 200_000;
+    /** O resto do livro no material: inteiro quando cabe; senão, o começo de cada capítulo. */
+    static final int BOOK_CONTEXT = 160_000;
     static final int MAX_FINDINGS = 15;
     static final int MAX_QUOTE = 300;
     static final int MAX_PROBLEM = 500;
@@ -213,19 +215,15 @@ public class ReviewService {
         return List.of(Section.of("Nomes próprios do universo (não são erro)", String.join(", ", names)));
     }
 
-    /** Furos, continuidade e melhorias: o que já foi contado, os planos do autor e as fichas. */
+    /**
+     * Furos, continuidade e melhorias: a sinopse, as notas, as fichas e o livro inteiro (os outros capítulos, em
+     * ordem, marcados como antes ou depois deste). As fichas vêm antes do texto: o corte do orçamento cai no livro.
+     */
     private List<Section> storyMaterial(UUID ownerId, UUID bookId, BookText book, ChapterText chapter, String check) {
         var content = manuscripts.bookContent(ownerId, bookId);
-        List<ChapterText> before = book.chapters().stream().filter(c -> c.position() < chapter.position()).toList();
         List<Section> material = new ArrayList<>();
         material.add(Section.of("Sinopse do livro", content.synopsis()));
         material.add(Section.list("Notas do autor (planos e lembretes)", manuscripts.openNotes(ownerId, bookId)));
-        if (!before.isEmpty()) {
-            material.add(Section.of("Final do capítulo anterior", tail(before.getLast())));
-        }
-        material.add(Section.list("improvements".equals(check) ? "Todos os capítulos, com o começo de cada um"
-                : "Capítulos anteriores, com o começo de cada um", ("improvements".equals(check) ? book.chapters() : before)
-                .stream().map(AssistService::chapterLine).toList()));
         if (book.universeId() != null) {
             Universes.Brief brief = universes.brief(book.universeId(), null);
             material.add(Section.list("Personagens (fichas)", brief.characters()));
@@ -235,7 +233,40 @@ public class ReviewService {
             material.add(Section.list("Universo \"" + brief.name() + "\"", brief.lines()));
             material.add(Section.list("Fichas do mundo", brief.lore()));
         }
+        material.add(Section.of("O livro inteiro, menos o capítulo revisado (que vem depois, entre marcas)",
+                otherChapters(book.chapters(), chapter, BOOK_CONTEXT)));
         return material;
+    }
+
+    /**
+     * Os outros capítulos do livro, em ordem, cada um com o título e se vem antes ou depois do revisado. Inteiros
+     * quando cabem em {@code budget}; senão, cada um fica com a mesma parte do orçamento (o começo).
+     */
+    static String otherChapters(List<ChapterText> chapters, ChapterText reviewed, int budget) {
+        List<String> texts = new ArrayList<>();
+        for (ChapterText other : chapters) {
+            if (other.chapterId().equals(reviewed.chapterId())) {
+                texts.add("## Capítulo " + other.position() + " — o capítulo revisado (não repetido aqui)\n");
+                continue;
+            }
+            String body = render(other.blocks().stream().filter(b -> b.text() != null && !b.text().isBlank()).toList());
+            if (body.isBlank()) {
+                continue;
+            }
+            String when = other.position() < reviewed.position() ? "antes" : "depois";
+            String title = other.title() == null || other.title().isBlank() ? "" : " (" + other.title().strip() + ")";
+            texts.add("## Capítulo " + other.position() + title + ", " + when + " do revisado\n" + body + "\n");
+        }
+        int total = texts.stream().mapToInt(String::length).sum();
+        if (total <= budget) {
+            return String.join("\n", texts);
+        }
+        int share = Math.max(1_000, budget / Math.max(1, texts.size()));
+        StringBuilder out = new StringBuilder();
+        for (String text : texts) {
+            out.append(text.length() > share ? text.substring(0, share) + "…\n" : text).append('\n');
+        }
+        return out.toString();
     }
 
     private static int partSize(String check) {
@@ -284,11 +315,6 @@ public class ReviewService {
 
     private static String render(List<Block> part) {
         return String.join("\n\n", part.stream().map(Block::text).toList());
-    }
-
-    private static String tail(ChapterText chapter) {
-        String body = render(chapter.blocks().stream().filter(b -> b.text() != null && !b.text().isBlank()).toList());
-        return body.length() > PREVIOUS_TAIL ? "…" + body.substring(body.length() - PREVIOUS_TAIL) : body;
     }
 
     /**

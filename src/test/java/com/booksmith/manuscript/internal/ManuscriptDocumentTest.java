@@ -216,6 +216,30 @@ class ManuscriptDocumentTest {
     }
 
     @Test
+    void acceptsTextAlignAndTheSubchapterPointOfView() {
+        var document = ManuscriptDocument.parse(json("""
+                {"type":"doc","content":[
+                  {"type":"heading","attrs":{"id":"b_sub1","level":2,"align":"center",
+                    "pov":"0a2b3c4d-1111-4222-8333-444455556666","povName":"Ana"},"content":[{"type":"text","text":"Ana"}]},
+                  {"type":"heading","attrs":{"id":"b_sub2","level":2,"align":null,"pov":null,"povName":null}},
+                  {"type":"paragraph","attrs":{"id":"b_al1","indent":false,"align":"right"},"content":[{"type":"text","text":"Fim"}]},
+                  {"type":"paragraph","attrs":{"id":"b_al2","align":null},"content":[{"type":"text","text":"Meio"}]}]}"""),
+                mapper);
+        assertThat(document.wordCount()).isEqualTo(3);
+
+        assertInvalid("""
+                {"type":"doc","content":[{"type":"paragraph","attrs":{"id":"b_al3","align":"justify"}}]}""");
+        assertInvalid("""
+                {"type":"doc","content":[{"type":"heading","attrs":{"id":"b_al4","level":2,"pov":"ana"}}]}""");
+        assertInvalid("""
+                {"type":"doc","content":[{"type":"heading","attrs":{"id":"b_al5","level":2,"povName":7}}]}""");
+        // Ponto de vista é só de título (subcapítulo)
+        assertInvalid("""
+                {"type":"doc","content":[{"type":"paragraph","attrs":{"id":"b_al6",
+                  "pov":"0a2b3c4d-1111-4222-8333-444455556666"}}]}""");
+    }
+
+    @Test
     void validatesNestedLists() {
         var document = ManuscriptDocument.parse(json("""
                 {"type":"doc","content":[{"type":"bulletList","attrs":{"id":"b_list"},"content":[

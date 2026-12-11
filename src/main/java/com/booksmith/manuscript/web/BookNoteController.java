@@ -34,7 +34,7 @@ class BookNoteController {
     @PostMapping("/books/{bookId}/notes")
     @ResponseStatus(HttpStatus.CREATED)
     BookNoteService.Note create(@PathVariable UUID bookId, @RequestBody CreateNote request) {
-        return notes.create(currentUser.id(), bookId, request.title(), request.body());
+        return notes.create(currentUser.id(), bookId, request.title(), request.body(), request.chapterId());
     }
 
     /** Campos ausentes ficam como estão. */
@@ -49,7 +49,8 @@ class BookNoteController {
         notes.delete(currentUser.id(), noteId);
     }
 
-    record CreateNote(String title, String body) {
+    /** @param chapterId opcional: a nota foi escrita neste capítulo (a nota da barra do editor) */
+    record CreateNote(String title, String body, UUID chapterId) {
     }
 
     record UpdateNote(String title, String body, Boolean pinned) {

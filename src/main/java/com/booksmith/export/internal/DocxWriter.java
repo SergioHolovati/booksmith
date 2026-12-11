@@ -289,12 +289,17 @@ final class DocxWriter {
         for (JsonNode child : content) {
             switch (type(child)) {
                 case "paragraph" -> {
-                    String props = indent(child) ? "<w:ind w:firstLine=\"%d\"/>".formatted(FIRST_LINE_INDENT) : null;
-                    body.append(paragraph(style, props, runs(child)));
+                    String align = BookHtml.textAlign(child);
+                    // Centralizado ou à direita não tem recuo da primeira linha (como no PDF e no EPUB)
+                    boolean firstLine = indent(child) && (align == null || "left".equals(align));
+                    String props = (firstLine ? "<w:ind w:firstLine=\"%d\"/>".formatted(FIRST_LINE_INDENT) : "")
+                            + justification(align);
+                    body.append(paragraph(style, props.isEmpty() ? null : props, runs(child)));
                 }
                 case "heading" -> {
                     int level = Math.min(Math.max(intAttr(child, "level", 1), 1), 3) + 1;
-                    body.append(paragraph("Heading" + level, null, runs(child)));
+                    String props = justification(BookHtml.textAlign(child));
+                    body.append(paragraph("Heading" + level, props.isEmpty() ? null : props, runs(child)));
                 }
                 case "blockquote" -> blocks(child, "Quote", body);
                 case "callout" -> {
@@ -342,6 +347,18 @@ final class DocxWriter {
         var node = tools.jackson.databind.node.JsonNodeFactory.instance.objectNode();
         node.putArray("content").add(child);
         return node;
+    }
+
+    /** O alinhamento escolhido no Word ({@code <w:jc>}); vazio no padrão do estilo. */
+    static String justification(String align) {
+        if (align == null) {
+            return "";
+        }
+        return "<w:jc w:val=\"%s\"/>".formatted(switch (align) {
+            case "center" -> "center";
+            case "right" -> "right";
+            default -> "left";
+        });
     }
 
     private static String paragraph(String style, String props, String runs) {

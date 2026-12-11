@@ -213,6 +213,10 @@ final class BookHtml {
                         html.append(" id=\"").append(escape(sectionId(prefix, count[0]))).append('"');
                     }
                 }
+                String align = alignClass(node);
+                if (!align.isEmpty()) {
+                    html.append(" class=\"").append(align).append('"');
+                }
                 html.append('>');
                 inline(node, html);
                 html.append("</h").append(level).append(">\n");
@@ -293,10 +297,30 @@ final class BookHtml {
         String id = attrs == null || attrs.get("id") == null ? null : attrs.get("id").asString("");
         boolean block = Boolean.TRUE.equals(BLOCK_IDS.get()) && id != null && BLOCK_ID.matcher(id).matches();
         // Na leitura web, o bloco vai na classe (o sanitizador do Angular tira id e data-*, mas mantém class)
-        String classes = (indent ? "indent " : "") + (block ? "blk blk-" + id : "");
+        String align = alignClass(node);
+        String classes = (indent ? "indent " : "") + (align.isEmpty() ? "" : align + " ") + (block ? "blk blk-" + id : "");
         html.append(classes.isBlank() ? "<p>" : "<p class=\"" + classes.strip() + "\">");
         inline(node, html);
         html.append("</p>\n");
+    }
+
+    /** "align-center", "align-right" ou "align-left" quando o autor escolheu; vazio no padrão da diagramação. */
+    static String alignClass(JsonNode node) {
+        String align = textAlign(node);
+        return align == null ? "" : "align-" + align;
+    }
+
+    /** O alinhamento escolhido no bloco (left, center, right), ou null. */
+    static String textAlign(JsonNode node) {
+        JsonNode attrs = node.get("attrs");
+        JsonNode align = attrs == null ? null : attrs.get("align");
+        if (align == null || !align.isString()) {
+            return null;
+        }
+        return switch (align.stringValue()) {
+            case "left", "center", "right" -> align.stringValue();
+            default -> null;
+        };
     }
 
     private static void list(JsonNode node, String tag, StringBuilder html) {

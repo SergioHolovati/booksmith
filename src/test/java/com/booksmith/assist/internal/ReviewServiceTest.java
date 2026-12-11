@@ -94,7 +94,7 @@ class ReviewServiceTest {
     }
 
     @Test
-    void continuityComparesWithTheSheetsAndThePreviousChapter() {
+    void continuityComparesWithTheSheetsAndTheWholeBook() {
         when(model.findings(any())).thenReturn(List.of(
                 new Finding("TOMÁS TINHA OLHOS AZUIS", "Na ficha, Tomás tem olhos verdes.", "Confira a cor dos olhos."),
                 new Finding("", "O capítulo inteiro ignora o bilhete das notas.", "Veja se o bilhete aparece.")));
@@ -111,15 +111,33 @@ class ReviewServiceTest {
         assertThat(prompt.getValue().user())
                 .contains("Sinopse do livro:\nLia herda um café que guarda memórias.")
                 .contains("Notas do autor (planos e lembretes):\n- Cap. 2: Tomás esconde o bilhete")
-                .contains("Final do capítulo anterior:\nLia herdou o café da avó.\n\nTomás quer o café.")
-                .contains("Capítulos anteriores, com o começo de cada um:\n- 1. A chegada")
-                .doesNotContain("- 2. A carta")
+                .contains("## Capítulo 1 (A chegada), antes do revisado\nLia herdou o café da avó.\n\nTomás quer o café.")
+                .contains("## Capítulo 2 — o capítulo revisado (não repetido aqui)")
                 .contains("Personagens (fichas):\n- Tomás (antagonista) — aparência: Olhos verdes");
+        // As fichas vêm antes do livro: se o orçamento apertar, o corte cai no texto, não nelas
+        assertThat(prompt.getValue().user().indexOf("Personagens (fichas)"))
+                .isLessThan(prompt.getValue().user().indexOf("## Capítulo 1"));
         ArgumentCaptor<SuggestionLog> log = ArgumentCaptor.forClass(SuggestionLog.class);
         verify(repository).save(log.capture());
         assertThat(log.getValue().getKind()).isEqualTo("review");
         assertThat(log.getValue().getField()).isEqualTo("continuity");
         assertThat(log.getValue().getIdeaCount()).isEqualTo(2);
+    }
+
+    @Test
+    void theRestOfTheBookGoesWholeWhenItFitsAndEvenlyCutWhenItDoesNot() {
+        var one = new Manuscripts.ChapterText(UUID.randomUUID(), 1, "Um", List.of(new Block("x1", "a".repeat(3_000))));
+        var two = new Manuscripts.ChapterText(UUID.randomUUID(), 2, null, List.of(new Block("x2", "Revisado.")));
+        var three = new Manuscripts.ChapterText(UUID.randomUUID(), 3, "Três", List.of(new Block("x3", "b".repeat(3_000))));
+
+        String whole = ReviewService.otherChapters(List.of(one, two, three), two, 100_000);
+        assertThat(whole).contains("## Capítulo 1 (Um), antes do revisado\n" + "a".repeat(3_000))
+                .contains("## Capítulo 3 (Três), depois do revisado\n" + "b".repeat(3_000))
+                .doesNotContain("Revisado.");
+
+        String cut = ReviewService.otherChapters(List.of(one, two, three), two, 3_000);
+        assertThat(cut).contains("## Capítulo 1 (Um), antes do revisado").contains("## Capítulo 3 (Três), depois")
+                .doesNotContain("a".repeat(1_500)).contains("…");
     }
 
     @Test

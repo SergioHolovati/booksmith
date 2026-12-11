@@ -509,6 +509,9 @@ final class PdfWriter {
             h3, h4 { font-size: 11.5pt; margin: 5mm 0 2mm; }
             p { margin: 0; text-align: justify; orphans: 2; widows: 2; }
             p.indent { text-indent: 1.5em; }
+            .align-left { text-align: left !important; }
+            .align-center { text-align: center !important; text-indent: 0 !important; }
+            .align-right { text-align: right !important; text-indent: 0 !important; }
             .part-page { page-break-before: always; page-break-after: always; text-align: center; padding-top: 60mm; }
             h1.part-title { font-size: 20pt; margin: 0; }
             .half-title { page-break-after: always; padding-top: 60mm; text-align: center; font-size: 15pt; }

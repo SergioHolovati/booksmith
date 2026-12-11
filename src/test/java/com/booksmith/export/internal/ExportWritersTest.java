@@ -679,6 +679,39 @@ class ExportWritersTest {
                 Instant.parse("2026-11-17T12:00:00Z"), List.of(new ExportBook.Chapter("Dia 1", JSON.readTree(doc))));
     }
 
+    private static ExportBook withAlignment() {
+        String doc = "{\"type\":\"doc\",\"content\":["
+                + "{\"type\":\"heading\",\"attrs\":{\"id\":\"h1\",\"level\":2,\"align\":\"center\","
+                + "\"pov\":\"0a2b3c4d-1111-4222-8333-444455556666\",\"povName\":\"Ana\"},"
+                + "\"content\":[{\"type\":\"text\",\"text\":\"Pelos olhos de Ana\"}]},"
+                + "{\"type\":\"paragraph\",\"attrs\":{\"id\":\"p1\",\"indent\":true,\"align\":\"right\"},"
+                + "\"content\":[{\"type\":\"text\",\"text\":\"Assinado, Ana.\"}]},"
+                + "{\"type\":\"paragraph\",\"attrs\":{\"id\":\"p2\",\"indent\":true,\"align\":null},"
+                + "\"content\":[{\"type\":\"text\",\"text\":\"Normal.\"}]}]}";
+        return new ExportBook(UUID.randomUUID(), "Vozes", "Autora", "pt-BR", null, null, null,
+                Instant.parse("2026-12-11T12:00:00Z"), List.of(new ExportBook.Chapter("Um", JSON.readTree(doc))));
+    }
+
+    @Test
+    void alignmentGoesToEpubPdfAndWord(@TempDir Path dir) throws Exception {
+        byte[] epub = EpubWriter.write(withAlignment());
+        Path file = dir.resolve("alinhado.epub");
+        Files.write(file, epub);
+        StringWriter messages = new StringWriter();
+        assertThat(new EpubCheck(file.toFile(), new PrintWriter(messages)).doValidate())
+                .withFailMessage(messages::toString).isZero();
+        assertThat(entry(epub, "EPUB/chapter-001.xhtml"))
+                .contains("class=\"align-center\">Pelos olhos de Ana</h3>")
+                .contains("<p class=\"indent align-right\">Assinado, Ana.</p>")
+                .contains("<p class=\"indent\">Normal.</p>");
+        assertThat(PdfWriter.html(withAlignment())).contains(".align-right { text-align: right !important;");
+        String document = entry(DocxWriter.write(withAlignment()), "word/document.xml");
+        // À direita, sem recuo da primeira linha; o parágrafo normal continua com recuo e sem alinhamento próprio
+        assertThat(document).contains("<w:pStyle w:val=\"Heading3\"/><w:jc w:val=\"center\"/>")
+                .contains("<w:pPr><w:jc w:val=\"right\"/></w:pPr><w:r><w:t xml:space=\"preserve\">Assinado, Ana.")
+                .contains("<w:pPr><w:ind w:firstLine=\"709\"/></w:pPr><w:r><w:t xml:space=\"preserve\">Normal.");
+    }
+
     @Test
     void calloutsAreFramedBoxesInEpubPdfAndWord(@TempDir Path dir) throws Exception {
         byte[] epub = EpubWriter.write(withCallout());

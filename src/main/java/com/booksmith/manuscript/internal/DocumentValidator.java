@@ -40,8 +40,8 @@ final class DocumentValidator {
 
     /** Atributos permitidos por tipo de bloco. Todo bloco tem {@code id}. */
     private static final Map<String, Set<String>> BLOCK_ATTRS = Map.of(
-            "paragraph", Set.of("id", "indent"),
-            "heading", Set.of("id", "level"),
+            "paragraph", Set.of("id", "indent", "align"),
+            "heading", Set.of("id", "level", "align", "pov", "povName"),
             "blockquote", Set.of("id"),
             "callout", Set.of("id", "kind"),
             "sceneBreak", Set.of("id"),
@@ -61,6 +61,8 @@ final class DocumentValidator {
     /** Onde a ilustração fica: pequena, média, largura do texto, página só dela, até a borda, página dupla. */
     static final Set<String> ILLUSTRATION_SIZES = Set.of("small", "medium", "wide", "page", "bleed", "spread");
     static final Set<String> ILLUSTRATION_ALIGNS = Set.of("center", "left", "right");
+    /** Alinhamento do parágrafo ou do título; sem ele, o padrão da diagramação (justificado no corpo). */
+    static final Set<String> TEXT_ALIGNS = Set.of("left", "center", "right");
 
 
     private final Set<String> blockIds = new HashSet<>();
@@ -199,6 +201,22 @@ final class DocumentValidator {
             JsonNode level = attrs.get("level");
             if (level == null || !level.isInt() || level.intValue() < 1 || level.intValue() > MAX_HEADING_LEVEL) {
                 throw invalid("título com nível inválido (use 1 a 3)");
+            }
+            // Subcapítulo: o personagem do ponto de vista (id do personagem do universo)
+            JsonNode pov = attrs.get("pov");
+            if (pov != null && !pov.isNull() && (!pov.isString() || !UUID_TEXT.matcher(pov.stringValue()).matches())) {
+                throw invalid("personagem do subcapítulo inválido");
+            }
+            JsonNode povName = attrs.get("povName");
+            if (povName != null && !povName.isNull()
+                    && (!povName.isString() || povName.stringValue().length() > MAX_MENTION_LABEL)) {
+                throw invalid("nome do personagem do subcapítulo inválido");
+            }
+        }
+        if ("paragraph".equals(type) || "heading".equals(type)) {
+            JsonNode align = attrs.get("align");
+            if (align != null && !align.isNull() && (!align.isString() || !TEXT_ALIGNS.contains(align.stringValue()))) {
+                throw invalid("alinhamento inválido (use left, center ou right)");
             }
         }
     }

@@ -124,13 +124,14 @@ final class Prompts {
             "holes", """
                     Tarefa: furos de roteiro. Procure no capítulo o que não se sustenta: acontecimentos sem causa, \
                     personagem que sabe algo que não poderia saber, objetos ou pessoas que aparecem ou somem sem \
-                    explicação, motivações que não fecham, algo que contradiz o que já foi contado. Use os \
-                    capítulos anteriores, as notas e as fichas do material. problem: o furo, em 1 ou 2 frases. \
+                    explicação, motivações que não fecham, algo que contradiz o resto do livro. Use o livro \
+                    inteiro do material (o que vem antes e o que vem depois), as notas e as fichas. Não aponte \
+                    como furo o que um capítulo seguinte explica. problem: o furo, em 1 ou 2 frases. \
                     suggestion: o que o autor pode conferir ou ajustar, sem escrever o texto por ele. No máximo 8.""",
             "continuity", """
                     Tarefa: erros de continuidade. Compare o capítulo com as fichas (aparência, idade, papel, \
-                    relações, lugares e as regras deles, regras do mundo, linha do tempo) e com os capítulos \
-                    anteriores. Aponte só contradições concretas: olhos de outra cor, alguém num lugar onde não \
+                    relações, lugares e as regras deles, regras do mundo, linha do tempo) e com o resto do livro, \
+                    antes e depois deste capítulo. Aponte só contradições concretas: olhos de outra cor, alguém num lugar onde não \
                     poderia estar, uma idade ou data que não bate, uma regra do mundo quebrada. Não aponte o que se \
                     explica no próprio texto: passagem de tempo (alguém que tinha vinte anos no passado e tem \
                     sessenta hoje), lembranças, disfarces ou personagem mentindo. problem: o que contradiz o quê, \
@@ -149,7 +150,8 @@ final class Prompts {
                     Tarefa: sugestões de melhoria no enredo deste capítulo. Pense em ritmo, tensão, motivação dos \
                     personagens, ganchos, conflitos pouco aproveitados, cenas que poderiam render mais e ligações \
                     com as tramas e as notas do autor. Cada sugestão precisa citar algo concreto do capítulo ou do \
-                    material. quote: o trecho a que a sugestão se refere, ou vazio se for o capítulo todo. \
+                    material. Leve em conta o livro inteiro: o que este capítulo prepara e o que vem depois. quote: o \
+                    trecho a que a sugestão se refere, ou vazio se for o capítulo todo. \
                     problem: o que poderia funcionar melhor e por quê. suggestion: a ideia de mudança, sem \
                     escrever o texto por ele. No máximo 6.""");
 
@@ -198,7 +200,7 @@ final class Prompts {
     }
 
     /**
-     * O pedido da revisão: a tarefa, o material (fichas, capítulos anteriores, notas) e o trecho do capítulo.
+     * O pedido da revisão: a tarefa, o material (fichas, o resto do livro, notas) e o trecho do capítulo.
      * Temperatura baixa: aqui a IA confere, não cria.
      */
     static Prompt review(String check, String chapterLabel, List<Section> material, int materialBudget,

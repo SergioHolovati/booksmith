@@ -57,8 +57,20 @@ public class BookNoteService implements BookNotes {
 
     @Transactional
     public Note create(UUID ownerId, UUID bookId, String title, String body) {
+        return create(ownerId, bookId, title, body, null);
+    }
+
+    /** @param chapterId o capítulo de onde a nota saiu (a nota continua sendo do livro); precisa ser deste livro */
+    @Transactional
+    public Note create(UUID ownerId, UUID bookId, String title, String body, UUID chapterId) {
         books.require(ownerId, bookId);
-        UUID id = insert(ownerId, bookId, AUTHOR, title, body, null);
+        if (chapterId != null && !jdbc.sql("""
+                        select exists(select 1 from manuscript.chapters
+                                       where id = :chapter and book_id = :book and deleted_at is null)
+                        """).param("chapter", chapterId).param("book", bookId).query(Boolean.class).single()) {
+            throw ApiException.notFound("chapter_not_found", "Capítulo não encontrado.");
+        }
+        UUID id = insert(ownerId, bookId, AUTHOR, title, body, chapterId);
         return get(ownerId, id);
     }
 
