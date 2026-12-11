@@ -4,9 +4,15 @@ import com.booksmith.billing.api.Plan;
 import com.booksmith.billing.api.PlanLimits;
 import com.booksmith.billing.internal.Offer;
 import com.booksmith.billing.internal.PlanService;
+import com.booksmith.billing.internal.RecurringBilling;
 import com.booksmith.identity.api.CurrentUser;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -21,6 +27,7 @@ import java.util.List;
 class PlanController {
 
     private final PlanService plans;
+    private final RecurringBilling recurring;
     private final CurrentUser currentUser;
     private final java.time.Clock clock;
 
@@ -42,11 +49,38 @@ class PlanController {
     }
 
     /**
+     * A assinatura automática de quem pergunta.
+     *
+     * @param status      pending (esperando o 1º pagamento), active ou canceled
+     * @param checkoutUrl a fatura do 1º pagamento, enquanto pending
+     * @param paidUntil   fim do período pago (cancelada, o plano vale até aqui, mais a tolerância)
+     */
+    record RecurringView(String offer, String plan, String cycle, String price, String status, String checkoutUrl,
+                         Instant paidUntil, Instant canceledAt) {
+
+        static RecurringView of(RecurringBilling.Recurring r, List<Offer> offers) {
+            String price = offers.stream().filter(o -> o.key().equals(r.offerKey())).map(Offer::price).findFirst()
+                    .orElse(null);
+            return new RecurringView(r.offerKey(), r.plan().name(), r.cycle(), price, r.status(),
+                    "pending".equals(r.status()) ? r.checkoutUrl() : null, r.paidUntil(), r.canceledAt());
+        }
+    }
+
+    /**
      * @param source    courtesy, founder, asaas; null = o plano padrão
      * @param expiresAt null = sem prazo
+     * @param checkout  a assinatura pelo app está ligada: "Assinar" chama {@code POST /subscribe} (senão, o link)
+     * @param recurring a assinatura automática (a aberta, ou a última encerrada); null = nunca assinou pelo app
      */
     record MyPlan(String plan, String label, String source, boolean founder, Instant expiresAt, LimitsView limits,
-                  List<PlanView> plans, List<Offer> offers) {
+                  List<PlanView> plans, List<Offer> offers, boolean checkout, RecurringView recurring) {
+    }
+
+    record SubscribeRequest(@NotBlank @Size(max = 40) String offer) {
+    }
+
+    /** @param url a fatura do Asaas, onde a pessoa paga (Pix, cartão ou boleto) */
+    record SubscribeResponse(String url) {
     }
 
     @GetMapping
@@ -59,6 +93,20 @@ class PlanController {
                 subscription.map(PlanService.Subscription::founder).orElse(false),
                 subscription.map(PlanService.Subscription::expiresAt).orElse(null), LimitsView.of(plan.limits()),
                 Arrays.stream(Plan.values()).map(p -> new PlanView(p.name(), p.label(), LimitsView.of(p.limits()))).toList(),
-                plans.offers());
+                plans.offers(), recurring.available(),
+                recurring.current(userId).map(r -> RecurringView.of(r, plans.offers())).orElse(null));
+    }
+
+    /** Assina a oferta: devolve a fatura do 1º pagamento; o plano entra quando o Asaas avisa que foi pago. */
+    @PostMapping("/subscribe")
+    SubscribeResponse subscribe(@Valid @RequestBody SubscribeRequest request) {
+        return new SubscribeResponse(recurring.subscribe(currentUser.id(), request.offer()));
+    }
+
+    /** Cancela a assinatura: as próximas cobranças somem; o período já pago continua valendo. */
+    @PostMapping("/cancel")
+    MyPlan cancel() {
+        recurring.cancel(currentUser.id());
+        return mine();
     }
 }

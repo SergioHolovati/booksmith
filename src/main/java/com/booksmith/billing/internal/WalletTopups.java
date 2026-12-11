@@ -55,7 +55,7 @@ public class WalletTopups {
         this.users = users;
         this.clock = clock;
         this.pix = switch (properties.provider()) {
-            case "asaas" -> blank(properties.asaas().apiKey()) ? null : new AsaasPix(properties.asaas(), jdbc, clock);
+            case "asaas" -> blank(properties.asaas().apiKey()) ? null : new AsaasPix(new AsaasApi(properties.asaas(), jdbc), clock);
             case "fake" -> new FakePix(clock);
             default -> null;
         };

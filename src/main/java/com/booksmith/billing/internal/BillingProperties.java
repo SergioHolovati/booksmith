@@ -8,14 +8,35 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *                    usa); {@code GRATIS} quando o cadastro abrir ao público
  * @param plansUrl    para onde o app manda quem bate num limite ("Ver planos"): a tela Meu plano
  * @param offers      os links de pagamento do Asaas de cada oferta exibida; vazio = a oferta não aparece
+ * @param checkout    a assinatura automática (11/12/2026): ligada, "Assinar" cria a assinatura no Asaas e o
+ *                    pagamento libera o plano sozinho; desligada, valem os links acima e a concessão no backoffice
  */
 @ConfigurationProperties("booksmith.billing")
-public record BillingProperties(Plan defaultPlan, String plansUrl, Offers offers) {
+public record BillingProperties(Plan defaultPlan, String plansUrl, Offers offers, Checkout checkout) {
 
     public BillingProperties {
         defaultPlan = defaultPlan == null ? Plan.GRATIS : defaultPlan;
         plansUrl = plansUrl == null || plansUrl.isBlank() ? "/plano" : plansUrl;
         offers = offers == null ? new Offers(null, null, null, null) : offers;
+        checkout = checkout == null ? new Checkout(null, 0, 0) : checkout;
+    }
+
+    /**
+     * @param provider  {@code asaas}, {@code fake} (local: o webhook de teste confirma) ou {@code off}
+     * @param graceDays dias de tolerância depois do vencimento antes de o plano voltar ao padrão
+     * @param minAge    idade mínima, conferida pelo CPF, para assinar (contrato com menor de idade não vale sozinho)
+     */
+    public record Checkout(String provider, int graceDays, int minAge) {
+
+        public Checkout {
+            provider = provider == null || provider.isBlank() ? "off" : provider.strip();
+            graceDays = graceDays <= 0 ? 5 : graceDays;
+            minAge = minAge <= 0 ? 18 : minAge;
+        }
+
+        public boolean on() {
+            return !"off".equals(provider);
+        }
     }
 
     /** O anual normal (R$ 199 e R$ 399) fica criado no Asaas, mas não é exibido: só os mensais e os de fundador. */

@@ -123,6 +123,12 @@ booksmith:
       autor-fundador: ${OFFER_AUTOR_FUNDADOR:}
       escritor-mensal: ${OFFER_ESCRITOR_MENSAL:}
       autor-mensal: ${OFFER_AUTOR_MENSAL:}
+    # Assinatura automática (11/12/2026): asaas = "Assinar" cria a assinatura no Asaas (mesma chave e webhook do
+    # saldo, abaixo) e o pagamento libera o plano; off = valem os links acima e a concessão no backoffice.
+    checkout:
+      provider: ${BILLING_CHECKOUT:off}
+      grace-days: ${BILLING_GRACE_DAYS:5}
+      min-age: 18
   # Saldo pré-pago (05/12/2026): o vídeo da novela sai do saldo de quem não é da casa nem tem a própria chave da
   # fal.ai. Recarga por Pix no Asaas (ASAAS_BASE_URL https://api.asaas.com/v3 ou https://api-sandbox.asaas.com/v3;
   # o webhook do painel do Asaas aponta para /api/v1/webhooks/asaas com o token ASAAS_WEBHOOK_TOKEN).
@@ -308,6 +314,10 @@ booksmith:
   # Em desenvolvimento e nos testes, imagem de teste sem custo (para usar o FLUX de verdade: ILLUSTRATIONS_PROVIDER=flux)
   illustrations:
     provider: ${ILLUSTRATIONS_PROVIDER:fake}
+  # Assinatura de teste: nada é cobrado; o webhook de teste (token abaixo) confirma o pagamento
+  billing:
+    checkout:
+      provider: ${BILLING_CHECKOUT:fake}
   # Saldo ligado com o Pix de teste: o webhook com este token confirma a recarga (os testes do Robot usam)
   wallet:
     enabled: ${WALLET_ENABLED:true}

@@ -1,5 +1,6 @@
 package com.booksmith.billing.web;
 
+import com.booksmith.billing.internal.RecurringBilling;
 import com.booksmith.billing.internal.WalletTopups;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.RequiredArgsConstructor;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.Set;
 
 /**
@@ -25,14 +27,22 @@ class WalletWebhookController {
     private static final Set<String> PAID = Set.of("PAYMENT_RECEIVED", "PAYMENT_CONFIRMED");
     private static final Set<String> GONE = Set.of("PAYMENT_OVERDUE", "PAYMENT_DELETED", "PAYMENT_REFUNDED");
 
-    private final WalletTopups topups;
+    private static final Set<String> TAKEN_BACK = Set.of("PAYMENT_REFUNDED", "PAYMENT_CHARGEBACK_REQUESTED");
 
+    private final WalletTopups topups;
+    private final RecurringBilling recurring;
+
+    /** {@code subscription}: o id da assinatura, quando a cobrança é de uma (senão é recarga Pix). */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Payment(String id, Double value, String billingType) {
+    record Payment(String id, Double value, String billingType, String subscription, String dueDate, String invoiceUrl) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Event(String event, Payment payment) {
+    record Subscription(String id) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Event(String event, Payment payment, Subscription subscription) {
     }
 
     @PostMapping("/api/v1/webhooks/asaas")
@@ -42,7 +52,15 @@ class WalletWebhookController {
             log.warn("Webhook do Asaas com token errado: recusado");
             return ResponseEntity.status(401).build();
         }
+        if (event != null && "SUBSCRIPTION_DELETED".equals(event.event()) && event.subscription() != null) {
+            recurring.deletedAtProvider(event.subscription().id());
+            return ResponseEntity.ok().build();
+        }
         if (event == null || event.payment() == null || event.payment().id() == null) {
+            return ResponseEntity.ok().build();
+        }
+        if (event.payment().subscription() != null && !event.payment().subscription().isBlank()) {
+            subscription(event.event(), event.payment());
             return ResponseEntity.ok().build();
         }
         if (PAID.contains(event.event())) {
@@ -54,5 +72,29 @@ class WalletWebhookController {
             topups.expired(event.payment().id());
         }
         return ResponseEntity.ok().build();
+    }
+
+    /** Cobrança de assinatura: pago concede o plano; nova avisa a fatura; vencida avisa (ou encerra a 1ª); estorno tira. */
+    private void subscription(String type, Payment payment) {
+        String sub = payment.subscription();
+        LocalDate due = date(payment.dueDate());
+        if (PAID.contains(type)) {
+            recurring.paid(sub, due);
+        } else if ("PAYMENT_CREATED".equals(type)) {
+            recurring.invoiced(sub, due, payment.invoiceUrl());
+        } else if ("PAYMENT_OVERDUE".equals(type)) {
+            recurring.overdue(sub);
+        } else if (TAKEN_BACK.contains(type)) {
+            recurring.refunded(sub);
+        }
+        log.info("Webhook do Asaas: {} {} (assinatura {})", type, payment.id(), sub);
+    }
+
+    private static LocalDate date(String text) {
+        try {
+            return text == null || text.isBlank() ? null : LocalDate.parse(text.strip().substring(0, 10));
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 }
