@@ -6,8 +6,14 @@ defeito (o ffmpeg lê arquivos que vieram de fora: o gerador de vídeo) não alc
 GET  /health    200 com a versão do ffmpeg
 POST /frames    corpo: um MP4; devolve {"frames": [JPEG em base64, ...]}: um quadro por segundo (até 12), para a
                 moderação da API conferir como confere as imagens
-POST /episode   corpo: {"scenes": [{"video": MP4 em base64, "caption": "narração"}, ...]} (até 12 cenas); devolve o
-                episódio num MP4 só: vertical 720 x 1280, 24 quadros por segundo, a narração de cada cena em legenda
+
+A montagem do filme vai em partes, sempre em arquivo (nada de dezenas de MB na memória, nem aqui nem na API):
+POST   /films                 abre uma montagem; devolve {"id": "..."}
+PUT    /films/<id>/scenes/<n> corpo: o MP4 da cena n (0 a 11), gravado direto no disco em pedaços
+POST   /films/<id>/render     corpo: {"captions": ["narração da cena 0", ...]}; monta o filme (vertical 720 x 1280,
+                              24 quadros por segundo, a narração de cada cena em legenda) e devolve {"size": bytes}
+GET    /films/<id>            o filme pronto, em pedaços
+DELETE /films/<id>            apaga a montagem (a API sempre chama no fim; a que ficar para trás some sozinha)
 """
 import base64
 import json
@@ -17,10 +23,17 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAX_VIDEO = 60 * 1024 * 1024
-MAX_EPISODE_BODY = 400 * 1024 * 1024
+MAX_RENDER_BODY = 64 * 1024
+CHUNK = 1024 * 1024
+# Montagens abertas ao mesmo tempo (a API manda uma por vez; a segunda é folga para uma que ficou para trás)
+MAX_FILMS = 2
+# Montagem esquecida (a API caiu no meio) some depois disto
+FILM_TTL = 30 * 60
 MAX_SCENES = 12
 MAX_FRAMES = 12
 MAX_CAPTION = 200
@@ -106,25 +119,23 @@ def subtitles(captions, durations):
     return "\n".join(lines)
 
 
-def episode(scenes):
+def episode(work, captions):
     """
     Junta as cenas num vídeo só, com o som de cada uma (fala e ambiente); a cena sem som entra com silêncio do mesmo
     tamanho, senão o concat de áudio não fecha. A legenda (a narração) só entra se alguma cena tiver texto: o filtro
     de legenda recusa arquivo vazio.
     """
-    work = tempfile.mkdtemp(prefix="episode-")
     try:
-        inputs, durations, captions, sound = [], [], [], []
-        for i, scene in enumerate(scenes):
+        inputs, durations, sound = [], [], []
+        for i in range(len(captions)):
             name = f"s{i:02d}.mp4"
-            with open(f"{work}/{name}", "wb") as f:
-                f.write(scene["bytes"])
+            if not os.path.exists(f"{work}/{name}"):
+                return 400, f"missing_scene_{i + 1}", None
             length = duration(name, work)
             if length is None:
                 return 422, f"unreadable_scene_{i + 1}", None
             inputs += [*INPUT, "-i", name]
             durations.append(length)
-            captions.append(scene["caption"])
             sound.append(has_audio(name, work))
         srt = subtitles(captions, durations)
         if srt:
@@ -139,8 +150,8 @@ def episode(scenes):
             source = f"[{i}:a]" if sound[i] else f"anullsrc=r={RATE}:cl=stereo,"
             parts.append(f"{source}aresample={RATE},aformat=channel_layouts=stereo,apad,"
                          f"atrim=0:{length:.3f},asetpts=N/SR/TB[a{i}]")
-        chain = "".join(f"[v{i}][a{i}]" for i in range(len(scenes)))
-        graph = ";".join(parts) + f";{chain}concat=n={len(scenes)}:v=1:a=1[cat][aud]"
+        chain = "".join(f"[v{i}][a{i}]" for i in range(len(captions)))
+        graph = ";".join(parts) + f";{chain}concat=n={len(captions)}:v=1:a=1[cat][aud]"
         if srt:
             style = ("FontName=DejaVu Sans,FontSize=11,Bold=1,Outline=2,Shadow=0,MarginV=70,Alignment=2,"
                      "MarginL=30,MarginR=30")
@@ -154,29 +165,59 @@ def episode(scenes):
         if code != 0 or not os.path.exists(f"{work}/episodio.mp4"):
             print(f"ffmpeg falhou ao montar o episódio: {log}", flush=True)
             return 500, "ffmpeg_failed", log
-        with open(f"{work}/episodio.mp4", "rb") as f:
-            return 200, f.read(), None
+        return 200, {"size": os.path.getsize(f"{work}/episodio.mp4")}, None
     except subprocess.TimeoutExpired:
         return 504, "timeout", None
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
 
 
-def parse_scenes(body):
-    """As cenas do pedido; None se o pedido não está no formato combinado."""
+def film_dir(film_id):
+    return os.path.join(tempfile.gettempdir(), f"film-{film_id}")
+
+
+def open_film():
+    """Uma montagem nova; None se já há montagens demais abertas (as esquecidas são apagadas antes de contar)."""
+    root = tempfile.gettempdir()
+    open_now = []
+    for name in os.listdir(root):
+        path = os.path.join(root, name)
+        if name.startswith("film-") and os.path.isdir(path):
+            if time.time() - os.path.getmtime(path) > FILM_TTL:
+                shutil.rmtree(path, ignore_errors=True)
+            else:
+                open_now.append(name)
+    if len(open_now) >= MAX_FILMS:
+        return None
+    film_id = uuid.uuid4().hex
+    os.mkdir(film_dir(film_id))
+    return film_id
+
+
+def save_scene(rfile, length, path):
+    """Grava o corpo em pedaços; False se não é MP4 (os 8 primeiros bytes) ou o corpo veio menor que o anunciado."""
+    first = rfile.read(min(length, CHUNK))
+    if not is_mp4(first):
+        return False
+    left = length - len(first)
+    with open(path, "wb") as f:
+        f.write(first)
+        while left > 0:
+            part = rfile.read(min(left, CHUNK))
+            if not part:
+                return False
+            f.write(part)
+            left -= len(part)
+    return True
+
+
+def parse_captions(body):
+    """As narrações do pedido de montagem; None se o pedido não está no formato combinado."""
     try:
-        payload = json.loads(body)
-        raw = payload["scenes"]
-        if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_SCENES:
+        captions = json.loads(body)["captions"]
+        if not isinstance(captions, list) or not 1 <= len(captions) <= MAX_SCENES:
             return None
-        scenes = []
-        for item in raw:
-            video = base64.b64decode(item["video"], validate=True)
-            caption = item.get("caption") or ""
-            if not is_mp4(video) or len(video) > MAX_VIDEO or not isinstance(caption, str):
-                return None
-            scenes.append({"bytes": video, "caption": caption})
-        return scenes
+        if not all(isinstance(c, str) for c in captions):
+            return None
+        return captions
     except (ValueError, KeyError, TypeError):
         return None
 
@@ -185,9 +226,19 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "booksmith-videotools"
 
     def do_GET(self):
-        if self.path != "/health":
+        if self.path == "/health":
+            return self.send_json(200, {"status": "UP", "ffmpeg": ffmpeg_version()})
+        film_id, rest = self.film_path()
+        result = film_id and not rest and os.path.join(film_dir(film_id), "episodio.mp4")
+        if not result or not os.path.exists(result):
             return self.reply(404, "not_found")
-        self.send_json(200, {"status": "UP", "ffmpeg": ffmpeg_version()})
+        self.send_response(200)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Content-Length", str(os.path.getsize(result)))
+        self.end_headers()
+        with open(result, "rb") as f:
+            shutil.copyfileobj(f, self.wfile, CHUNK)
+        return None
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length") or 0)
@@ -203,24 +254,54 @@ class Handler(BaseHTTPRequestHandler):
                 self.log_message("quadros falharam (%s): %s", payload, log or "")
                 return self.reply(status, payload)
             return self.send_json(200, payload)
-        if self.path == "/episode":
-            if length <= 0 or length > MAX_EPISODE_BODY:
+        if self.path == "/films":
+            film_id = open_film()
+            if film_id is None:
+                return self.reply(429, "busy")
+            return self.send_json(200, {"id": film_id})
+        film_id, rest = self.film_path()
+        if film_id and rest == "render":
+            if length <= 0 or length > MAX_RENDER_BODY:
                 return self.reply(413, "too_large")
-            scenes = parse_scenes(self.rfile.read(length))
-            if scenes is None:
+            captions = parse_captions(self.rfile.read(length))
+            if captions is None:
                 return self.reply(400, "bad_request")
             with EPISODE_SLOT:
-                status, payload, log = episode(scenes)
+                status, payload, log = episode(film_dir(film_id), captions)
             if status != 200:
                 self.log_message("montagem falhou (%s): %s", payload, log or "")
                 return self.reply(status, payload)
-            self.send_response(200)
-            self.send_header("Content-Type", "video/mp4")
-            self.send_header("Content-Length", str(len(payload)))
-            self.end_headers()
-            self.wfile.write(payload)
-            return None
+            return self.send_json(200, payload)
         return self.reply(404, "not_found")
+
+    def do_PUT(self):
+        film_id, rest = self.film_path()
+        match = re.fullmatch(r"scenes/(\d{1,2})", rest or "")
+        if not film_id or not match or int(match.group(1)) >= MAX_SCENES:
+            return self.reply(404, "not_found")
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0 or length > MAX_VIDEO:
+            return self.reply(413, "too_large")
+        path = os.path.join(film_dir(film_id), f"s{int(match.group(1)):02d}.mp4")
+        if not save_scene(self.rfile, length, path):
+            if os.path.exists(path):
+                os.remove(path)
+            return self.reply(400, "not_mp4")
+        return self.send_json(200, {"ok": True})
+
+    def do_DELETE(self):
+        film_id, rest = self.film_path()
+        if not film_id or rest:
+            return self.reply(404, "not_found")
+        shutil.rmtree(film_dir(film_id), ignore_errors=True)
+        return self.send_json(200, {"ok": True})
+
+    def film_path(self):
+        """(id, resto) de /films/<id>[/resto], só se a montagem existe; (None, None) senão."""
+        match = re.fullmatch(r"/films/([0-9a-f]{32})(?:/(.+))?", self.path)
+        if not match or not os.path.isdir(film_dir(match.group(1))):
+            return None, None
+        return match.group(1), match.group(2) or ""
 
     def send_json(self, status, payload):
         body = json.dumps(payload).encode()

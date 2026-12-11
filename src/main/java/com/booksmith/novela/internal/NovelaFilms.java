@@ -35,7 +35,15 @@ public class NovelaFilms {
     private final NovelaReads reads;
     private final VideoModel video;
     private final VideoStorage videos;
+    private final FilmQueue queue;
+    private final FilmNotices notices;
     private final Clock clock;
+
+    /** Como terminou a vez do filme na fila: pronto, falhou de vez, ou falhou e vale tentar de novo. */
+    enum Outcome { READY, FAILED, RETRY }
+
+    /** Tentativas de montar o mesmo filme (o montador ocupado ou fora do ar conta como uma). */
+    static final int MAX_ATTEMPTS = 3;
 
     /** Uma cena pronta para o filme. */
     private record ReadyScene(UUID id, String videoUrl, String caption, double seconds) {
@@ -78,8 +86,8 @@ public class NovelaFilms {
                         """)
                 .param("id", filmId).param("novela", novelaId).param("title", name)
                 .param("scenes", ids.toArray(new UUID[0])).param("seconds", seconds).param("now", now()).update();
-        Thread.ofVirtual().name("film-" + filmId).start(() -> render(ownerId, filmId, scenes));
-        log.info("Filme {} pedido: {} cenas, {} s", filmId, ids.size(), seconds);
+        queue.add(filmId, 1);
+        log.info("Filme {} na fila: {} cenas, {} s", filmId, ids.size(), seconds);
         return reads.film(novelaId, filmId);
     }
 
@@ -124,17 +132,49 @@ public class NovelaFilms {
                 .query(Boolean.class).single());
     }
 
-    private void render(UUID ownerId, UUID filmId, List<VideoStorage.FilmScene> scenes) {
-        String url = null;
-        String error = null;
-        try {
-            url = videos.film(ownerId, scenes);
-        } catch (ApiException e) {
-            error = e.getMessage();
-        } catch (RuntimeException e) {
-            log.error("Filme {}: a montagem falhou", filmId, e);
-            error = "Não deu para montar o filme agora. Tente de novo.";
+    /** O filme como está no banco, com o dono e o livro (para o aviso). */
+    private record Queued(UUID novelaId, UUID ownerId, UUID bookId, String title, List<UUID> sceneIds,
+                          String status) {
+    }
+
+    /**
+     * A vez do filme na fila ({@link FilmWorker}): baixa as cenas, monta no ffmpeg isolado e guarda. Filme apagado ou
+     * que já terminou sai da fila sem fazer nada. No fim (pronto ou falha de vez), o autor recebe o aviso por e-mail.
+     */
+    Outcome render(UUID filmId, int attempt) {
+        Queued film = queued(filmId);
+        if (film == null || !"rendering".equals(film.status())) {
+            return Outcome.FAILED;
         }
+        // Começou agora: o prazo de "montagem perdida" conta daqui, não de quando entrou na fila
+        jdbc.sql("update novela.films set updated_at = :now where id = :id").param("now", now()).param("id", filmId)
+                .update();
+        Map<UUID, ReadyScene> ready = readyScenes(film.novelaId(), film.sceneIds());
+        if (ready.size() != film.sceneIds().size()) {
+            return finish(film, filmId, null,
+                    "Uma das cenas escolhidas não tem mais o vídeo pronto. Escolha as cenas de novo.");
+        }
+        List<VideoStorage.FilmScene> scenes = film.sceneIds().stream()
+                .map(id -> new VideoStorage.FilmScene(ready.get(id).videoUrl(), ready.get(id).caption())).toList();
+        try {
+            return finish(film, filmId, videos.film(film.ownerId(), scenes), null);
+        } catch (ApiException e) {
+            boolean temporary = e.getStatus().is5xxServerError();
+            if (temporary && attempt < MAX_ATTEMPTS) {
+                log.warn("Filme {}: tentativa {} falhou ({}), volta para a fila", filmId, attempt, e.getCode());
+                return Outcome.RETRY;
+            }
+            return finish(film, filmId, null, e.getMessage());
+        } catch (RuntimeException e) {
+            log.error("Filme {}: a montagem falhou (tentativa {})", filmId, attempt, e);
+            if (attempt < MAX_ATTEMPTS) {
+                return Outcome.RETRY;
+            }
+            return finish(film, filmId, null, "Não deu para montar o filme agora. Tente de novo.");
+        }
+    }
+
+    private Outcome finish(Queued film, UUID filmId, String url, String error) {
         jdbc.sql("""
                         update novela.films set status = :status, url = :url, error = :error, updated_at = :now
                          where id = :id
@@ -142,6 +182,21 @@ public class NovelaFilms {
                 .param("status", url == null ? "failed" : "ready").param("url", url).param("error", error)
                 .param("now", now()).param("id", filmId).update();
         log.info("Filme {}: {}", filmId, url == null ? "falhou" : "pronto");
+        notices.finished(film.ownerId(), film.bookId(), film.title(), url != null);
+        return url == null ? Outcome.FAILED : Outcome.READY;
+    }
+
+    private Queued queued(UUID filmId) {
+        return jdbc.sql("""
+                        select f.novela_id, n.owner_id, n.book_id, f.title, f.scene_ids, f.status
+                          from novela.films f join novela.novelas n on n.id = f.novela_id
+                         where f.id = :id
+                        """)
+                .param("id", filmId)
+                .query((rs, i) -> new Queued(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        rs.getObject(3, UUID.class), rs.getString(4),
+                        List.of((UUID[]) rs.getArray(5).getArray()), rs.getString(6)))
+                .optional().orElse(null);
     }
 
     private Timestamp now() {

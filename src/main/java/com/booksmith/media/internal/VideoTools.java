@@ -14,10 +14,11 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -45,8 +46,8 @@ class VideoTools {
         return url != null;
     }
 
-    /** Uma cena para o filme: o MP4 e a narração (vira legenda; pode ser vazia). */
-    record Clip(byte[] mp4, String caption) {
+    /** Uma cena para o filme: o MP4 (já num arquivo) e a narração (vira legenda; pode ser vazia). */
+    record Clip(Path mp4, String caption) {
     }
 
     /**
@@ -76,33 +77,88 @@ class VideoTools {
     }
 
     /**
-     * As cenas num MP4 só (vertical 720 × 1280, a narração de cada uma em legenda).
+     * As cenas num MP4 só (vertical 720 × 1280, a narração de cada uma em legenda), gravado em {@code out}. Tudo vai e
+     * volta em arquivo, em pedaços: a API não segura o vídeo na memória (um filme de 12 cenas passa de 100 MB).
      *
-     * @throws ApiException 503 {@code video_tools_unavailable}; 502 {@code film_failed}
+     * @return o tamanho do filme, em bytes
+     * @throws ApiException 503 {@code video_tools_unavailable} (também quando o montador está ocupado); 502
+     *                      {@code film_failed}
      */
-    byte[] film(List<Clip> clips) {
+    long film(List<Clip> clips, Path out) {
         requireConfigured();
-        List<Map<String, String>> scenes = new ArrayList<>();
-        for (Clip clip : clips) {
-            Map<String, String> scene = new LinkedHashMap<>();
-            scene.put("video", Base64.getEncoder().encodeToString(clip.mp4()));
-            scene.put("caption", clip.caption() == null ? "" : clip.caption());
-            scenes.add(scene);
+        HttpResponse<byte[]> opened = send(HttpRequest.newBuilder(URI.create(url + "/films"))
+                .timeout(Duration.ofSeconds(20)).POST(HttpRequest.BodyPublishers.noBody()).build());
+        if (opened.statusCode() != 200) {
+            log.warn("videotools: abrir a montagem respondeu {}", opened.statusCode());
+            throw unavailable();
         }
-        byte[] body = json.writeValueAsBytes(Map.of("scenes", scenes));
+        String film = url + "/films/" + json.readTree(opened.body()).path("id").stringValue("");
         long start = System.nanoTime();
-        HttpResponse<byte[]> response = send(HttpRequest.newBuilder(URI.create(url + "/episode"))
-                .timeout(FILM_TIMEOUT).header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build());
-        if (response.statusCode() != 200) {
-            log.warn("videotools: montagem respondeu {}: {}", response.statusCode(),
-                    new String(response.body(), StandardCharsets.UTF_8));
-            throw new ApiException(HttpStatus.BAD_GATEWAY, "film_failed",
-                    "Não deu para montar o filme agora. Tente de novo; se continuar, fale com o suporte.");
+        try {
+            for (int i = 0; i < clips.size(); i++) {
+                HttpResponse<byte[]> put = send(HttpRequest.newBuilder(URI.create(film + "/scenes/" + i))
+                        .timeout(Duration.ofMinutes(1)).header("Content-Type", "video/mp4")
+                        .PUT(file(clips.get(i).mp4())).build());
+                if (put.statusCode() != 200) {
+                    log.warn("videotools: a cena {} respondeu {}", i + 1, put.statusCode());
+                    throw filmFailed();
+                }
+            }
+            List<String> captions = clips.stream().map(c -> c.caption() == null ? "" : c.caption()).toList();
+            HttpResponse<byte[]> rendered = send(HttpRequest.newBuilder(URI.create(film + "/render"))
+                    .timeout(FILM_TIMEOUT).header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(Map.of("captions", captions))))
+                    .build());
+            if (rendered.statusCode() != 200) {
+                log.warn("videotools: montagem respondeu {}: {}", rendered.statusCode(),
+                        new String(rendered.body(), StandardCharsets.UTF_8));
+                throw filmFailed();
+            }
+            HttpResponse<Path> result = sendTo(HttpRequest.newBuilder(URI.create(film))
+                    .timeout(Duration.ofMinutes(2)).GET().build(), out);
+            if (result.statusCode() != 200) {
+                throw filmFailed();
+            }
+            long size = size(out);
+            log.info("Filme montado com {} cenas em {} ms ({} KB)", clips.size(),
+                    (System.nanoTime() - start) / 1_000_000, size / 1024);
+            return size;
+        } finally {
+            close(film);
         }
-        log.info("Filme montado com {} cenas em {} ms ({} KB)", clips.size(), (System.nanoTime() - start) / 1_000_000,
-                response.body().length / 1024);
-        return response.body();
+    }
+
+    /** A montagem some do montador (falha aqui só fica no log: ele apaga sozinho as esquecidas). */
+    private void close(String film) {
+        try {
+            http.send(HttpRequest.newBuilder(URI.create(film)).timeout(Duration.ofSeconds(10)).DELETE().build(),
+                    HttpResponse.BodyHandlers.discarding());
+        } catch (IOException e) {
+            log.warn("videotools: não deu para apagar a montagem: {}", e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static HttpRequest.BodyPublisher file(Path path) {
+        try {
+            return HttpRequest.BodyPublishers.ofFile(path);
+        } catch (java.io.FileNotFoundException e) {
+            throw filmFailed().causedBy(e);
+        }
+    }
+
+    private static long size(Path path) {
+        try {
+            return Files.size(path);
+        } catch (IOException e) {
+            throw filmFailed().causedBy(e);
+        }
+    }
+
+    static ApiException filmFailed() {
+        return new ApiException(HttpStatus.BAD_GATEWAY, "film_failed",
+                "Não deu para montar o filme agora. Tente de novo; se continuar, fale com o suporte.");
     }
 
     private void requireConfigured() {
@@ -112,8 +168,16 @@ class VideoTools {
     }
 
     private HttpResponse<byte[]> send(HttpRequest request) {
+        return send(request, HttpResponse.BodyHandlers.ofByteArray());
+    }
+
+    private HttpResponse<Path> sendTo(HttpRequest request, Path out) {
+        return send(request, HttpResponse.BodyHandlers.ofFile(out));
+    }
+
+    private <T> HttpResponse<T> send(HttpRequest request, HttpResponse.BodyHandler<T> handler) {
         try {
-            return http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            return http.send(request, handler);
         } catch (IOException e) {
             log.warn("videotools ({}) não respondeu: {}", url, e.getMessage());
             throw unavailable().causedBy(e);
