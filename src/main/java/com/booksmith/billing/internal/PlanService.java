@@ -107,9 +107,14 @@ public class PlanService implements Entitlements {
         return properties.plansUrl();
     }
 
-    /** As ofertas exibidas em Meu plano (fundador anual e mensal), com o link de pagamento de cada uma. */
+    /** As ofertas exibidas em Meu plano (fundador anual e mensal), com o link de pagamento de cada uma (sem link com a venda fechada). */
     public java.util.List<Offer> offers() {
-        return Offer.all(properties.offers());
+        return Offer.all(properties.salesOpen() ? properties.offers() : new BillingProperties.Offers(null, null, null, null));
+    }
+
+    /** A venda dos planos pagos está aberta (false: aparecem como indisponíveis). */
+    public boolean salesOpen() {
+        return properties.salesOpen();
     }
 
     private Optional<Subscription> active(UUID userId) {

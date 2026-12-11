@@ -90,17 +90,29 @@ class PlanServiceTest {
         assertThat(service(Plan.GRATIS, Optional.empty()).plansUrl()).isEqualTo("/plano");
     }
 
+    @Test
+    void withSalesClosedThePaidPlansShowWithoutALink() {
+        var closed = service(Plan.GRATIS, Optional.empty(), false);
+        assertThat(closed.salesOpen()).isFalse();
+        assertThat(closed.offers()).hasSize(4).allSatisfy(o -> assertThat(o.url()).isNull());
+        assertThat(service(Plan.GRATIS, Optional.empty()).salesOpen()).isTrue();
+    }
+
     private PlanService.Subscription granted(Plan plan, Instant expiresAt) {
         return new PlanService.Subscription(lia, plan, "founder", true, expiresAt, null, null, NOW.minusSeconds(60));
     }
 
-    @SuppressWarnings("unchecked")
     private PlanService service(Plan defaultPlan, Optional<PlanService.Subscription> subscription) {
+        return service(defaultPlan, subscription, true);
+    }
+
+    @SuppressWarnings("unchecked")
+    private PlanService service(Plan defaultPlan, Optional<PlanService.Subscription> subscription, boolean salesOpen) {
         JdbcClient jdbc = mock(JdbcClient.class, RETURNS_DEEP_STUBS);
         when(jdbc.sql(anyString()).param(anyString(), any()).query(any(RowMapper.class)).optional())
                 .thenAnswer(invocation -> subscription);
         return new PlanService(jdbc, new BillingProperties(defaultPlan, null,
-                new BillingProperties.Offers("https://asaas/escritor-mensal", null, "https://asaas/escritor-fundador", ""), null),
+                new BillingProperties.Offers("https://asaas/escritor-mensal", null, "https://asaas/escritor-fundador", ""), null, salesOpen),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 }

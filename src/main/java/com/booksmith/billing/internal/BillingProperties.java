@@ -10,9 +10,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param offers      os links de pagamento do Asaas de cada oferta exibida; vazio = a oferta não aparece
  * @param checkout    a assinatura automática (11/12/2026): ligada, "Assinar" cria a assinatura no Asaas e o
  *                    pagamento libera o plano sozinho; desligada, valem os links acima e a concessão no backoffice
+ * @param salesOpen   false (lançamento, 11/12/2026): os planos pagos aparecem como indisponíveis, sem link nem
+ *                    "Assinar"; true abre a venda
  */
 @ConfigurationProperties("booksmith.billing")
-public record BillingProperties(Plan defaultPlan, String plansUrl, Offers offers, Checkout checkout) {
+public record BillingProperties(Plan defaultPlan, String plansUrl, Offers offers, Checkout checkout, boolean salesOpen) {
 
     public BillingProperties {
         defaultPlan = defaultPlan == null ? Plan.GRATIS : defaultPlan;

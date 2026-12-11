@@ -87,7 +87,7 @@ public class RecurringBilling {
 
     /** A assinatura automática está ligada (com fornecedor configurado). */
     public boolean available() {
-        return properties.checkout().on() && gateway != null;
+        return properties.checkout().on() && properties.salesOpen() && gateway != null;
     }
 
     /** Assina a oferta e devolve a fatura do primeiro pagamento (a mesma, se já havia uma esperando pagamento). */

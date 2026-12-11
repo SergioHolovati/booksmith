@@ -95,9 +95,9 @@ booksmith:
     # Desafio anti-robô da Cloudflare depois de 3 senhas erradas na mesma conta; sem as chaves, desligado
     turnstile-site-key: ${TURNSTILE_SITE_KEY:}
     turnstile-secret-key: ${TURNSTILE_SECRET_KEY:}
-  # Beta fechado: criar conta exige código de convite. Desligue (false) quando o Booksmith abrir para todos.
+  # Cadastro aberto desde o lançamento (11/12/2026). true volta a exigir código de convite (beta fechado).
   invites:
-    required: ${INVITE_REQUIRED:true}
+    required: ${INVITE_REQUIRED:false}
   # Limites diários de PDF por pessoa (a operação mais cara da API): o PDF do livro e o PDF da capa aberta.
   export:
     pdf-per-day: ${PDF_PER_DAY:2}
@@ -113,11 +113,12 @@ booksmith:
     team-email: ${SUPPORT_TEAM_EMAIL:${ALERT_EMAIL:}}
     app-url: ${FRONTEND_URL:http://localhost:4200}
     admin-url: ${ADMIN_URL:http://localhost:4300}
-  # Planos: o de quem não tem um concedido. AUTOR durante o beta (ninguém perde o que já usa); GRATIS quando o
-  # cadastro abrir ao público. OFFER_*: os links de pagamento do Asaas de cada oferta exibida em Meu plano (vazio =
+  # Planos: o de quem não tem um concedido. GRATIS desde o lançamento (11/12/2026; no beta era AUTOR). OFFER_*: os links de pagamento do Asaas de cada oferta exibida em Meu plano (vazio =
   # o botão não aparece). O anual normal fica criado no Asaas, mas não é exibido.
   billing:
-    default-plan: ${BILLING_DEFAULT_PLAN:AUTOR}
+    default-plan: ${BILLING_DEFAULT_PLAN:GRATIS}
+    # Venda dos planos pagos: false no lançamento (aparecem como "Indisponível no momento"); true abre a venda
+    sales-open: ${BILLING_SALES_OPEN:false}
     offers:
       escritor-fundador: ${OFFER_ESCRITOR_FUNDADOR:}
       autor-fundador: ${OFFER_AUTOR_FUNDADOR:}
@@ -175,7 +176,7 @@ booksmith:
   # Versão em vigor dos termos de uso, termo de responsabilidade e política de privacidade (data da versão). Mudou o
   # texto? Troque a versão: quem já tem conta precisa aceitar de novo antes de seguir usando o app.
   terms:
-    version: ${TERMS_VERSION:2026-11-13}
+    version: ${TERMS_VERSION:2026-12-11}
   # Verificação em duas etapas obrigatória: sem um método ativo, a conta só consegue configurar o MFA (e ninguém desliga).
   mfa:
     required: ${MFA_REQUIRED:true}
@@ -299,6 +300,9 @@ booksmith:
     # Segredo só para desenvolvimento local; staging e produção exigem JWT_SECRET
     jwt-secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
     cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200,http://127.0.0.1:4200}
+  # Os testes (Robot e de integração) foram escritos para o beta: convite obrigatório e todo mundo no Autor
+  invites:
+    required: ${INVITE_REQUIRED:true}
     # Folgado em dev: os testes de integração (booksmith-tests) cadastram muitos usuários do mesmo IP
     rate-limit:
       general-per-minute: ${RATE_LIMIT_GENERAL_PER_MINUTE:3000}
@@ -316,7 +320,10 @@ booksmith:
   illustrations:
     provider: ${ILLUSTRATIONS_PROVIDER:fake}
   # Assinatura de teste: nada é cobrado; o webhook de teste (token abaixo) confirma o pagamento
+  # Em desenvolvimento, quem não tem plano concedido fica no Autor (como no beta): os testes contam com isso
   billing:
+    default-plan: ${BILLING_DEFAULT_PLAN:AUTOR}
+    sales-open: ${BILLING_SALES_OPEN:true}
     checkout:
       provider: ${BILLING_CHECKOUT:fake}
   # Saldo ligado com o Pix de teste: o webhook com este token confirma a recarga (os testes do Robot usam)
