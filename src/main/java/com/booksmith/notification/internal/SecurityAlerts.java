@@ -1,8 +1,10 @@
 package com.booksmith.notification.internal;
 
 import com.booksmith.common.alerts.SecurityIncident;
+import com.booksmith.common.time.RunAlone;
 import com.booksmith.notification.api.EmailSender;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -22,6 +24,14 @@ import java.time.format.DateTimeFormatter;
 @Slf4j
 @Component
 public class SecurityAlerts {
+
+    /** Com mais de um servidor, a tarefa agendada roda em um só (null nos testes de unidade: só roda). */
+    private RunAlone runAlone;
+
+    @Autowired(required = false)
+    void setRunAlone(RunAlone runAlone) {
+        this.runAlone = runAlone;
+    }
 
     static final Duration KEEP = Duration.ofHours(2);
     static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
@@ -50,6 +60,10 @@ public class SecurityAlerts {
     /** A cada 5 minutos: cada tipo que passou do limite nesta hora gera um alerta (uma vez por hora). */
     @Scheduled(fixedDelayString = "${booksmith.alerts.check-interval:PT5M}")
     public void check() {
+        RunAlone.run(runAlone, "alertas-seguranca", Duration.ofMinutes(4), this::checkHere);
+    }
+
+    private void checkHere() {
         ZonedDateTime hour = now();
         for (SecurityIncident.Kind kind : SecurityIncident.Kind.values()) {
             long count = count(kind, hour);

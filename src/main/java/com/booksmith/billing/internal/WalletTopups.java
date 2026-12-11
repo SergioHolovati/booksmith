@@ -1,8 +1,10 @@
 package com.booksmith.billing.internal;
 
 import com.booksmith.common.error.ApiException;
+import com.booksmith.common.time.RunAlone;
 import com.booksmith.identity.api.UserDirectory;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -11,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.security.MessageDigest;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -23,6 +26,14 @@ import java.util.UUID;
 @Slf4j
 @Service
 public class WalletTopups {
+
+    /** Com mais de um servidor, a tarefa agendada roda em um só (null nos testes de unidade: só roda). */
+    private RunAlone runAlone;
+
+    @Autowired(required = false)
+    void setRunAlone(RunAlone runAlone) {
+        this.runAlone = runAlone;
+    }
 
     private final JdbcClient jdbc;
     private final WalletService wallet;
@@ -186,6 +197,10 @@ public class WalletTopups {
     /** Pix que venceu sem pagamento sai da lista de recargas esperando. */
     @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 600_000, initialDelay = 300_000)
     void expireOld() {
+        RunAlone.run(runAlone, "creditos-pix-vencido", Duration.ofMinutes(5), this::expireOldHere);
+    }
+
+    private void expireOldHere() {
         int expired = jdbc.sql("""
                         update billing.wallet_topups set status = 'expired'
                          where status = 'pending' and expires_at is not null and expires_at < :now
