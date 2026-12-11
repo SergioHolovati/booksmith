@@ -439,9 +439,6 @@ public class NovelaScriptService implements NovelaScripts {
         StringBuilder out = new StringBuilder();
         out.append("Livro: ").append(title).append('\n');
         castLines(out, cast);
-        if (context != null && !context.isBlank()) {
-            out.append("\n<contexto>\n").append(fence(context)).append("</contexto>\n");
-        }
         out.append("\n<material>\n");
         for (String line : text.split("\n", -1)) {
             out.append(line).append('\n');

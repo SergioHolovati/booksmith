@@ -211,7 +211,11 @@ class S3VideoStorage implements VideoStorage {
             return;
         }
         try (var files = Files.walk(dir)) {
-            files.sorted(java.util.Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+            files.sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
+                if (!path.toFile().delete()) {
+                    log.debug("Filme: não apagou {}", path);
+                }
+            });
         } catch (IOException e) {
             log.warn("Filme: sobrou a pasta temporária {}: {}", dir, e.getMessage());
         }
