@@ -78,6 +78,24 @@ class PlanServiceTest {
     }
 
     @Test
+    void theTechnicalCapHoldsEvenWithoutAPlanLimitAndPointsToSupport() {
+        var autor = service(Plan.AUTOR, Optional.empty());
+        assertThatCode(() -> autor.requireRoom(lia, 99, PlanLimits.UNLIMITED, PlanLimits.MAX_BOOKS, "livros"))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> autor.requireRoom(lia, 100, PlanLimits.UNLIMITED, PlanLimits.MAX_BOOKS, "livros"))
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.getStatus().value()).isEqualTo(422);
+                    assertThat(e.getCode()).isEqualTo("account_limit");
+                    assertThat(e.getMessage()).contains("100 livros").contains("suporte");
+                    assertThat(e.getArgs()).containsExactly("100 books");
+                });
+        // Abaixo do teto, o limite do plano continua mandando para Ver planos
+        var free = service(Plan.GRATIS, Optional.empty());
+        assertThatThrownBy(() -> free.requireRoom(lia, 1, 1, PlanLimits.MAX_BOOKS, "livros"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("plan_limit"));
+    }
+
+    @Test
     void onlyOffersWithAPaymentLinkHaveAButton() {
         var offers = service(Plan.AUTOR, Optional.empty()).offers();
         assertThat(offers).extracting(Offer::key)

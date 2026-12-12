@@ -13,9 +13,15 @@ import java.time.Duration;
  * @param illustrationsPerWeek ilustrações com IA nos últimos 7 dias (~4/semana = ~15/mês no Escritor)
  * @param epub               exportar em ePub
  * @param print              PDF para gráfica (PDF/X, CMYK) e capa completa para impressão
+ * @param storageMb          espaço para imagens e PDFs enviados (os vídeos da novela ficam de fora: têm saldo próprio)
  */
 public record PlanLimits(int books, int universes, int charactersPerUniverse, int aiUses, Duration aiWindow,
-                         int illustrationsPerWeek, boolean epub, boolean print) {
+                         int illustrationsPerWeek, boolean epub, boolean print, int storageMb) {
 
     public static final int UNLIMITED = Integer.MAX_VALUE;
+
+    /** Tetos técnicos de cada conta, valem mesmo onde o plano não tem limite (protegem o servidor de abuso). */
+    public static final int MAX_BOOKS = 100;
+    public static final int MAX_UNIVERSES = 30;
+    public static final int MAX_CHARACTERS_PER_UNIVERSE = 500;
 }

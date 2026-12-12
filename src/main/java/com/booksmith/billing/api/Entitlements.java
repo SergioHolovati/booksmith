@@ -20,7 +20,15 @@ public interface Entitlements {
      * @param limit   o limite do plano (ex.: {@code limits(userId).books()})
      * @param what    o que é, no plural, para a mensagem ("livros", "universos", "personagens neste universo")
      */
-    void requireRoom(UUID userId, long current, int limit, String what);
+    default void requireRoom(UUID userId, long current, int limit, String what) {
+        requireRoom(userId, current, limit, PlanLimits.UNLIMITED, what);
+    }
+
+    /**
+     * Como o de cima, com o teto técnico da conta ({@link PlanLimits#MAX_BOOKS} etc.), que vale mesmo onde o plano
+     * não tem limite. Passar do teto: 422 {@code account_limit}, com a orientação de falar com o suporte.
+     */
+    void requireRoom(UUID userId, long current, int limit, int technicalCap, String what);
 
     /** @param feature o nome para a mensagem ("o ePub", "o PDF para gráfica") */
     void requireFeature(UUID userId, boolean allowed, String feature);

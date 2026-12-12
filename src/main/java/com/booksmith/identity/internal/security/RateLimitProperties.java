@@ -7,5 +7,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * maior, porque os testes de integração cadastram muitos usuários a partir do mesmo IP.
  */
 @ConfigurationProperties("booksmith.security.rate-limit")
-record RateLimitProperties(long generalPerMinute, long authPerMinute) {
+record RateLimitProperties(long generalPerMinute, long authPerMinute, long accountPerMinute) {
+
+    /** Sem o limite por conta (0 = desligado). */
+    RateLimitProperties(long generalPerMinute, long authPerMinute) {
+        this(generalPerMinute, authPerMinute, 0);
+    }
 }

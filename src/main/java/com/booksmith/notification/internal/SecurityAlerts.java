@@ -100,13 +100,14 @@ public class SecurityAlerts {
             case IMAGE_FLAGGED, IMAGE_BLOCKED, FILE_INFECTED -> properties.imagesFlaggedPerHour();
             case STAFF_DOMAIN_REJECTED -> properties.staffDomainRejectedPerHour();
             case PROVIDER_NO_CREDIT -> properties.providerNoCreditPerHour();
+            case STORAGE_FULL -> properties.storageFullPerHour();
         };
     }
 
     static String describe(SecurityIncident.Kind kind) {
         return switch (kind) {
             case LOGIN_LOCKED -> "contas bloqueadas por senha errada";
-            case RATE_LIMITED -> "requisições barradas pelo limite por IP";
+            case RATE_LIMITED -> "requisições barradas pelo limite por IP ou por conta";
             case MFA_FAILED -> "desafios de MFA encerrados por códigos errados";
             case SERVER_ERROR -> "erros 500 na API";
             case QUOTA_HIT -> "limites diários de PDF atingidos";
@@ -116,6 +117,8 @@ public class SecurityAlerts {
             case STAFF_DOMAIN_REJECTED -> "e-mails de fora do domínio da empresa tentando entrar na equipe (veja o backoffice)";
             case PROVIDER_NO_CREDIT -> "fornecedor pago sem crédito: ilustrações ou vídeo parados (veja Monitoramento no "
                     + "backoffice e recarregue no painel do fornecedor)";
+            case STORAGE_FULL -> "contas que chegaram ao limite de armazenamento do plano (o id está no log da API; "
+                    + "a pessoa foi orientada a apagar imagens ou falar com o suporte)";
         };
     }
 
