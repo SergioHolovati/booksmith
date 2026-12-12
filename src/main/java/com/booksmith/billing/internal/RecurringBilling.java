@@ -122,7 +122,7 @@ public class RecurringBilling {
                         insert into billing.recurring (id, user_id, provider, offer_key, plan, founder, cycle, cents, status, created_at)
                         values (:id, :user, :provider, :offer, :plan, :founder, :cycle, :cents, 'pending', :at)""")
                 .param("id", id).param("user", userId).param("provider", gateway.name()).param("offer", offer.key())
-                .param("plan", offer.plan().name()).param("founder", offer.founder()).param("cycle", offer.cycle())
+                .param("plan", offer.plan().name()).param("founder", false).param("cycle", offer.cycle())
                 .param("cents", offer.cents()).param("at", Timestamp.from(Instant.now(clock)))
                 .update();
         RecurringGateway.Checkout checkout = gateway.create(userId, payer, offer, id, LocalDate.now(clock.withZone(BRASILIA)));

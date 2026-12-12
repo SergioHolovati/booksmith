@@ -32,7 +32,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 class PlanAdminController {
 
-    private static final Set<String> SOURCES = Set.of("courtesy", "founder");
+    private static final Set<String> SOURCES = Set.of("courtesy", "link");
 
     private final PlanService plans;
     private final UserDirectory users;
@@ -46,7 +46,7 @@ class PlanAdminController {
 
     /**
      * @param months  quantos meses vale (null ou 0 = sem prazo)
-     * @param source  courtesy (cortesia) ou founder (fundador, pago por link)
+     * @param source  courtesy (cortesia) ou link (pagou pelo link do Asaas); a oferta de fundador saiu em 12/12/2026
      */
     record GrantRequest(String email, Plan plan, Integer months, String source, String note) {
     }
@@ -69,7 +69,7 @@ class PlanAdminController {
         }
         String source = request.source() == null ? "courtesy" : request.source();
         if (!SOURCES.contains(source)) {
-            throw ApiException.unprocessable("plan_invalid", "Origem inválida (cortesia ou fundador).").withMessageKey("plan_invalid.4");
+            throw ApiException.unprocessable("plan_invalid", "Origem inválida (cortesia ou pagou pelo link).").withMessageKey("plan_invalid.4");
         }
         int months = request.months() == null ? 0 : request.months();
         if (months < 0 || months > 120) {
@@ -81,7 +81,7 @@ class PlanAdminController {
         if (note != null && note.length() > 200) {
             throw ApiException.unprocessable("plan_invalid", "A anotação passou de 200 caracteres.").withMessageKey("plan_invalid.1");
         }
-        plans.grant(userId, request.plan(), source, "founder".equals(source), expiresAt, note, staff.id());
+        plans.grant(userId, request.plan(), source, false, expiresAt, note, staff.id());
         audit.record("plan.grant", userId.toString(),
                 request.plan().name() + " " + source + (months == 0 ? " sem prazo" : " " + months + " meses"));
         return view(userId, request.email());

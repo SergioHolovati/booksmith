@@ -41,7 +41,7 @@ public record BillingProperties(Plan defaultPlan, String plansUrl, Offers offers
         }
     }
 
-    /** O anual normal (R$ 199 e R$ 399) fica criado no Asaas, mas não é exibido: só os mensais e os de fundador. */
-    public record Offers(String escritorMensal, String autorMensal, String escritorFundador, String autorFundador) {
+    /** Os links de pagamento de cada oferta (mensal e anual). A oferta de fundador saiu em 12/12/2026. */
+    public record Offers(String escritorMensal, String autorMensal, String escritorAnual, String autorAnual) {
     }
 }

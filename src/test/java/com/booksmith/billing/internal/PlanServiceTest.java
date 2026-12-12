@@ -98,12 +98,13 @@ class PlanServiceTest {
     @Test
     void onlyOffersWithAPaymentLinkHaveAButton() {
         var offers = service(Plan.AUTOR, Optional.empty()).offers();
+        // Sem oferta de fundador desde 12/12/2026: mensais e anuais
         assertThat(offers).extracting(Offer::key)
-                .containsExactly("escritor-fundador", "autor-fundador", "escritor-mensal", "autor-mensal");
+                .containsExactly("escritor-mensal", "autor-mensal", "escritor-anual", "autor-anual");
         assertThat(offers).filteredOn(o -> o.url() != null).extracting(Offer::key)
-                .containsExactly("escritor-fundador", "escritor-mensal");
-        assertThat(offers.getFirst().founder()).isTrue();
-        assertThat(offers.getFirst().price()).isEqualTo("R$ 179");
+                .containsExactly("escritor-mensal", "escritor-anual");
+        assertThat(offers.getFirst().price()).isEqualTo("R$ 29,90");
+        assertThat(offers.get(2).price()).isEqualTo("R$ 239");
         // Quem bate num limite vai para Meu plano
         assertThat(service(Plan.GRATIS, Optional.empty()).plansUrl()).isEqualTo("/plano");
     }
@@ -130,7 +131,7 @@ class PlanServiceTest {
         when(jdbc.sql(anyString()).param(anyString(), any()).query(any(RowMapper.class)).optional())
                 .thenAnswer(invocation -> subscription);
         return new PlanService(jdbc, new BillingProperties(defaultPlan, null,
-                new BillingProperties.Offers("https://asaas/escritor-mensal", null, "https://asaas/escritor-fundador", ""), null, salesOpen),
+                new BillingProperties.Offers("https://asaas/escritor-mensal", null, "https://asaas/escritor-anual", ""), null, salesOpen),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 }

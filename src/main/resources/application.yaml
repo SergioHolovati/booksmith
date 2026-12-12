@@ -116,14 +116,15 @@ booksmith:
     app-url: ${FRONTEND_URL:http://localhost:4200}
     admin-url: ${ADMIN_URL:http://localhost:4300}
   # Planos: o de quem não tem um concedido. GRATIS desde o lançamento (11/12/2026; no beta era AUTOR). OFFER_*: os links de pagamento do Asaas de cada oferta exibida em Meu plano (vazio =
-  # o botão não aparece). O anual normal fica criado no Asaas, mas não é exibido.
+  # o botão não aparece). Mensal e anual; a oferta de fundador saiu em 12/12/2026.
   billing:
     default-plan: ${BILLING_DEFAULT_PLAN:GRATIS}
     # Venda dos planos pagos: false no lançamento (aparecem como "Indisponível no momento"); true abre a venda
     sales-open: ${BILLING_SALES_OPEN:false}
     offers:
-      escritor-fundador: ${OFFER_ESCRITOR_FUNDADOR:}
-      autor-fundador: ${OFFER_AUTOR_FUNDADOR:}
+      # Os anuais usam os mesmos links que eram do fundador (12/12/2026: só o valor mudou no Asaas)
+      escritor-anual: ${OFFER_ESCRITOR_ANUAL:${OFFER_ESCRITOR_FUNDADOR:}}
+      autor-anual: ${OFFER_AUTOR_ANUAL:${OFFER_AUTOR_FUNDADOR:}}
       escritor-mensal: ${OFFER_ESCRITOR_MENSAL:}
       autor-mensal: ${OFFER_AUTOR_MENSAL:}
     # Assinatura automática (11/12/2026): asaas = "Assinar" cria a assinatura no Asaas (mesma chave e webhook do
