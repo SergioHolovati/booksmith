@@ -180,6 +180,8 @@ booksmith:
     provider-no-credit-per-hour: ${ALERT_PROVIDER_NO_CREDIT_PER_HOUR:1}
     # Conta que chegou ao limite de armazenamento do plano: avisa na primeira da hora
     storage-full-per-hour: ${ALERT_STORAGE_FULL_PER_HOUR:1}
+    # Memória da API alta por 10 minutos (MemoryWatch): avisa na primeira medição alta da hora
+    memory-high-per-hour: ${ALERT_MEMORY_HIGH_PER_HOUR:1}
   # Versão em vigor dos termos de uso, termo de responsabilidade e política de privacidade (data da versão). Mudou o
   # texto? Troque a versão: quem já tem conta precisa aceitar de novo antes de seguir usando o app.
   terms:

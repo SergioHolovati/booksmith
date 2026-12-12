@@ -3,6 +3,7 @@ package com.booksmith.monitoring.web;
 import com.booksmith.identity.api.CurrentStaff;
 import com.booksmith.identity.api.StaffRole;
 import com.booksmith.identity.api.UserDirectory;
+import com.booksmith.monitoring.internal.MemoryWatch;
 import com.booksmith.monitoring.internal.TrafficReport;
 import com.booksmith.monitoring.internal.TrafficStore;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,7 @@ class MonitoringAdminController {
 
     private final TrafficStore store;
     private final com.booksmith.monitoring.internal.ProviderCreditWatch providerCredit;
+    private final MemoryWatch memory;
     private final UserDirectory users;
     private final CurrentStaff currentStaff;
 
@@ -33,7 +35,8 @@ class MonitoringAdminController {
     record ReportView(int hours, TrafficReport.Totals totals, List<TrafficReport.HourPoint> series,
                       List<TrafficReport.RouteStat> routes, List<TrafficReport.IpStat> addresses, List<UserView> users,
                       List<TrafficReport.Ranked> probes, Map<String, Long> incidents,
-                      List<com.booksmith.monitoring.internal.ProviderCreditWatch.ProviderAlert> providers) {
+                      List<com.booksmith.monitoring.internal.ProviderCreditWatch.ProviderAlert> providers,
+                      MemoryWatch.Report memory) {
     }
 
     @GetMapping
@@ -47,7 +50,7 @@ class MonitoringAdminController {
                 })
                 .toList();
         return new ReportView(report.hours(), report.totals(), report.series(), report.routes(), report.addresses(),
-                active, report.probes(), report.incidents(), providerCredit.recent());
+                active, report.probes(), report.incidents(), providerCredit.recent(), memory.report());
     }
 
     private static UUID parse(String id) {

@@ -32,6 +32,11 @@ public record SecurityIncident(Kind kind, String detail) {
          */
         PROVIDER_NO_CREDIT,
         /** Uma conta chegou ao limite de armazenamento do plano ({@code detail}: o tipo do arquivo recusado). */
-        STORAGE_FULL
+        STORAGE_FULL,
+        /**
+         * Memória da API alta por 10 minutos seguidos, mesmo depois da coleta de lixo: possível vazamento
+         * ({@code detail}: o percentual do heap ocupado).
+         */
+        MEMORY_HIGH
     }
 }

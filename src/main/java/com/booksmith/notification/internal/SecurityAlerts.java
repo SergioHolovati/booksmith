@@ -101,6 +101,7 @@ public class SecurityAlerts {
             case STAFF_DOMAIN_REJECTED -> properties.staffDomainRejectedPerHour();
             case PROVIDER_NO_CREDIT -> properties.providerNoCreditPerHour();
             case STORAGE_FULL -> properties.storageFullPerHour();
+            case MEMORY_HIGH -> properties.memoryHighPerHour();
         };
     }
 
@@ -119,6 +120,8 @@ public class SecurityAlerts {
                     + "backoffice e recarregue no painel do fornecedor)";
             case STORAGE_FULL -> "contas que chegaram ao limite de armazenamento do plano (o id está no log da API; "
                     + "a pessoa foi orientada a apagar imagens ou falar com o suporte)";
+            case MEMORY_HIGH -> "memória da API acima de 85% por 10 minutos, mesmo depois da coleta de lixo: possível "
+                    + "vazamento (veja Monitoramento no backoffice; reiniciar a API alivia até achar a causa)";
         };
     }
 

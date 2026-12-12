@@ -14,6 +14,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param imagesFlaggedPerHour imagens que a moderação mandou para revisão ou recusou (1: avisa a cada hora com alguma)
  * @param storageFullPerHour contas que chegaram ao limite de armazenamento (1: avisa a cada hora com alguma)
  * @param staffDomainRejectedPerHour e-mails de fora do domínio tentando entrar na equipe (1: avisa a cada hora com algum)
+ * @param memoryHighPerHour  medições de memória alta da API (1: avisa na primeira da hora)
  */
 @ConfigurationProperties("booksmith.alerts")
 public record AlertProperties(
@@ -26,6 +27,7 @@ public record AlertProperties(
         int imagesFlaggedPerHour,
         int staffDomainRejectedPerHour,
         int providerNoCreditPerHour,
-        int storageFullPerHour
+        int storageFullPerHour,
+        int memoryHighPerHour
 ) {
 }
