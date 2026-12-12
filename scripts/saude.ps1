@@ -6,6 +6,8 @@
   Roda, nesta ordem:
     1. Backend  - mvnw verify: testes, ArchUnit (camadas), Spring Modulith (módulos), PMD (código limpo, bloqueia
                   prioridade 1-2), CPD (duplicação), SpotBugs + Find Security Bugs, JaCoCo (cobertura)
+       Na varredura completa: carga de memória (scripts/carga-memoria.ps1): a API sobe na 8099 e a memória
+       que sobra depois da coleta de lixo não pode crescer entre as rodadas (vazamento).
     2. Frontend - ng lint (ESLint: código limpo, segurança, arquitetura) e testes (Vitest) do app e do backoffice
     3. Origem das dependências - contra pacote falso (slopsquatting/typosquatting)
     4. OSV       - dependências com falha de segurança conhecida (riscos aceitos em config/osv-aceitos.txt)
@@ -25,7 +27,7 @@
 .EXAMPLE
   .\scripts\saude.ps1
   .\scripts\saude.ps1 -Rapido     # pula os testes (só análise)
-  .\scripts\saude.ps1 -Completo   # Semgrep, Gitleaks e dependências por inteiro
+  .\scripts\saude.ps1 -Completo   # Semgrep, Gitleaks e dependências por inteiro, e a carga de memória
 #>
 param([switch]$Rapido, [switch]$Completo)
 
@@ -130,6 +132,11 @@ Step "Backend (testes, arquitetura, PMD, duplicação, SpotBugs)" {
     $pmd = Join-Path $root "target\pmd.xml"
     if (Test-Path $pmd) { $avisos = ([xml](Get-Content $pmd -Raw)).pmd.file.violation.Count }
     if ($ok) { "ok ($avisos avisos de complexidade para refatorar aos poucos: target/pmd.xml)" } else { "FALHOU (ver booksmith-data/saude/backend.log)" }
+}
+
+# Vazamento de memória: só na varredura completa (sobe a API do jar na 8099 e mede o heap depois de cada rodada)
+if ($full -and -not $Rapido) {
+    Step "Memória sob carga (vazamento)" { & (Join-Path $PSScriptRoot "carga-memoria.ps1") -Out $out }
 }
 
 Step "Frontend (ESLint e testes do app e do backoffice)" {
