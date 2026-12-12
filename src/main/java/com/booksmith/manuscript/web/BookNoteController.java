@@ -49,6 +49,15 @@ class BookNoteController {
         notes.delete(currentUser.id(), noteId);
     }
 
+    /** Limpa as notas da IA do livro (as do autor ficam). */
+    @DeleteMapping("/books/{bookId}/notes/ai")
+    Deleted deleteAi(@PathVariable UUID bookId) {
+        return new Deleted(notes.deleteAi(currentUser.id(), bookId));
+    }
+
+    record Deleted(int deleted) {
+    }
+
     /** @param chapterId opcional: a nota foi escrita neste capítulo (a nota da barra do editor) */
     record CreateNote(String title, String body, UUID chapterId) {
     }
