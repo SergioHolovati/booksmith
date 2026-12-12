@@ -554,6 +554,40 @@ class ExportWritersTest {
     }
 
     @Test
+    void cornerOrnamentsGoOnlyOnChapterPages() throws Exception {
+        var layout = new com.booksmith.manuscript.api.BookLayout("a5", null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, "floral");
+        byte[] pdf = PdfWriter.write(withFootnotes().withLayout(layout));
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            int last = document.getNumberOfPages() - 1;
+            // A folha de rosto (página 1) fica limpa; a do capítulo leva os quatro cantos
+            assertThat(images(document.getPage(0))).isZero();
+            assertThat(images(document.getPage(last))).isEqualTo(4);
+        }
+        // Margens normais (20, 17 e 22 mm): o desenho tem 17 − 7 = 10 mm
+        assertThat(PdfWriter.ornamentHtml(layout)).contains("booksmith-ornament:floral-tl").contains("width: 10mm; height: 10mm");
+        assertThat(PdfWriter.ornamentCss(com.booksmith.manuscript.api.BookLayout.DEFAULT)).isEmpty();
+        assertThat(PdfWriter.ornamentHtml(com.booksmith.manuscript.api.BookLayout.DEFAULT)).isEmpty();
+    }
+
+    private static int images(org.apache.pdfbox.pdmodel.PDPage page) throws java.io.IOException {
+        int count = 0;
+        for (var name : page.getResources().getXObjectNames()) {
+            if (page.getResources().getXObject(name) instanceof org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    @Test
+    void unknownOrnamentIsRefused() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new com.booksmith.manuscript.api.BookLayout("a5", null,
+                        null, null, null, null, null, null, null, null, null, null, null, null, null, null, "skulls"))
+                .hasMessageContaining("Ornamento");
+    }
+
+    @Test
     void printCheckSaysWhenEdgeIllustrationsNeedBleed() throws Exception {
         assertThat(PrintCheck.check(placed(twoColors(2000, 1500), "spread")).needsBleed()).isTrue();
         assertThat(PrintCheck.check(placed(twoColors(2000, 1500), "wide")).needsBleed()).isFalse();

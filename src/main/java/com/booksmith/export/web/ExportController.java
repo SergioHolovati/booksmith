@@ -71,13 +71,13 @@ class ExportController {
     record PreviewRequest(String trim, Double fontSize, String leading, String margins, String chapterStyle,
                           String sceneBreak, Double customWidthMm, Double customHeightMm, Boolean bleed,
                           Boolean autoPages, Boolean pageNumbers, Boolean fixedLayout, String font, String pagesImageId,
-                          String pagesColor, Boolean spreadSheets, String target, Integer from,
+                          String pagesColor, Boolean spreadSheets, String ornament, String target, Integer from,
                           Integer count, Boolean thumbs) {
 
         BookLayout layout() {
             return new BookLayout(trim, fontSize, leading, margins, chapterStyle, sceneBreak, customWidthMm,
                     customHeightMm, bleed, autoPages, pageNumbers, fixedLayout, font, pagesImageId, pagesColor,
-                    spreadSheets);
+                    spreadSheets, ornament);
         }
     }
 

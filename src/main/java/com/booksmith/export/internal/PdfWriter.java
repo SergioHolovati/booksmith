@@ -35,7 +35,7 @@ final class PdfWriter {
         BookLayout l = book.layout();
         BookLayout ebook = new BookLayout(l.trim(), l.fontSize(), l.leading(), l.margins(), l.chapterStyle(),
                 l.sceneBreak(), l.customWidthMm(), l.customHeightMm(), false, l.autoPages(), false, l.fixedLayout(),
-                l.font(), l.pagesImageId(), l.pagesColor(), false);
+                l.font(), l.pagesImageId(), l.pagesColor(), false, l.ornament());
         return render(book.withLayout(ebook), PictureBookHtml.html(book.withLayout(ebook), false));
     }
 
@@ -64,6 +64,7 @@ final class PdfWriter {
             // As imagens vêm da memória pelo id (booksmith-img:<id>), não em base64 dentro do HTML: o HTML de um livro
             // ilustrado com as artes em resolução de impressão passava de 1 GB de memória
             builder.useProtocolsStreamImplementation(url -> imageStream(book, url), IMAGE_SCHEME);
+            builder.useProtocolsStreamImplementation(PdfWriter::ornamentStream, ORNAMENT_SCHEME);
             builder.withHtmlContent(html, null);
             builder.toStream(bytes);
             builder.run();
@@ -210,7 +211,7 @@ final class PdfWriter {
                 %5$s</bookmarks>
                 </head>
                 <body>
-                %6$s%11$s<div class="title-page" id="title-page">
+                %13$s%6$s%11$s<div class="title-page" id="title-page">
                 <p class="book-title">%2$s</p>
                 <p class="book-author">%3$s</p>
                 </div>
@@ -222,7 +223,8 @@ final class PdfWriter {
                 %9$s</body>
                 </html>
                 """.formatted(book.language(), escape(book.title()), escape(book.author()), CSS, bookmarks, cover,
-                notice, toc, chapters, layoutCss(book.layout()), start, escape(BookWords.t("contents")));
+                notice, toc, chapters, layoutCss(book.layout()), start, escape(BookWords.t("contents")),
+                ornamentHtml(book.layout()));
     }
 
     /** As páginas de ilustração do livro de texto, na ordem e no lugar escolhidos. */
@@ -300,9 +302,84 @@ final class PdfWriter {
                 .cover { page: cover; }
                 .cover img { width: %1$smm; height: %8$smm; }
                 .chapter > h1 + p.indent { text-indent: 0; }
-                %9$s""".formatted(width, number(page[1]), number(margins[0] + bleed), number(margins[1]),
+                %9$s%12$s""".formatted(width, number(page[1]), number(margins[0] + bleed), number(margins[1]),
                 number(margins[2] + bleed), number(layout.fontSize()), number(leading), number(page[1] - 1), chapter, sides,
-                layout.bookFont().family());
+                layout.bookFont().family(), ornamentCss(layout));
+    }
+
+    /**
+     * O ornamento nos quatro cantos das páginas dos capítulos (as da página "main"; folha de rosto, sumário e capa
+     * ficam limpas). Cada canto é uma caixa da margem da página, alinhada do lado do texto (longe do corte).
+     */
+    static String ornamentCss(BookLayout layout) {
+        if (!layout.hasOrnament()) {
+            return "";
+        }
+        StringBuilder css = new StringBuilder("@page main {");
+        for (String[] corner : CORNERS) {
+            css.append(" @%s { content: element(ornament-%s); text-align: %s; vertical-align: %s; }"
+                    .formatted(corner[0], corner[1], corner[2], corner[3]));
+        }
+        css.append(" }\n");
+        for (String[] corner : CORNERS) {
+            css.append(".ornament-%1$s { position: running(ornament-%1$s); text-align: %2$s; }\n".formatted(corner[1], corner[2]))
+                    .append(".ornament-%1$s img { margin-%2$s: 1.5mm; margin-%3$s: 1.5mm; }\n".formatted(corner[1], corner[2],
+                            corner[3]));
+        }
+        return css.toString();
+    }
+
+    /** Caixa da margem, canto do desenho, alinhamento (encostado no lado do texto). */
+    private static final String[][] CORNERS = {{"top-left-corner", "tl", "right", "bottom"},
+            {"top-right-corner", "tr", "left", "bottom"}, {"bottom-left-corner", "bl", "right", "top"},
+            {"bottom-right-corner", "br", "left", "top"}};
+
+    /**
+     * Os desenhos dos cantos, no começo do corpo: saem do fluxo (elementos de margem) e só aparecem nas páginas
+     * "main". O tamanho é a menor margem menos 7 mm (até 14 mm) e o desenho fica a 1,5 mm do texto: sobram uns 5 mm
+     * até o corte da gráfica.
+     */
+    static String ornamentHtml(BookLayout layout) {
+        if (!layout.hasOrnament()) {
+            return "";
+        }
+        int[] margins = marginsMm(layout);
+        String size = number(Math.min(14, Math.min(margins[1], Math.min(margins[0], margins[2])) - 7));
+        StringBuilder html = new StringBuilder();
+        for (String[] corner : CORNERS) {
+            html.append("<div class=\"ornament-%1$s\"><img src=\"%2$s:%3$s-%1$s\" alt=\"\" style=\"width: %4$smm; height: %4$smm\"/></div>\n"
+                    .formatted(corner[1], ORNAMENT_SCHEME, layout.ornament(), size));
+        }
+        return html.toString();
+    }
+
+    /** Endereço dos ornamentos de canto no HTML do PDF (lidos de {@code export/ornaments}). */
+    static final String ORNAMENT_SCHEME = "booksmith-ornament";
+
+    private static com.openhtmltopdf.extend.FSStream ornamentStream(String url) {
+        String name = url.substring(ORNAMENT_SCHEME.length() + 1);
+        byte[] bytes;
+        if (!name.matches("[a-z]+-(tl|tr|bl|br)")) {
+            bytes = new byte[0];
+        } else {
+            try (var in = new ClassPathResource("export/ornaments/" + name + ".png").getInputStream()) {
+                bytes = in.readAllBytes();
+            } catch (IOException e) {
+                bytes = new byte[0];
+            }
+        }
+        byte[] data = bytes;
+        return new com.openhtmltopdf.extend.FSStream() {
+            @Override
+            public java.io.InputStream getStream() {
+                return new java.io.ByteArrayInputStream(data);
+            }
+
+            @Override
+            public java.io.Reader getReader() {
+                return new java.io.InputStreamReader(getStream(), java.nio.charset.StandardCharsets.ISO_8859_1);
+            }
+        };
     }
 
     /** Margens da página em mm: em cima, dos lados, embaixo. */

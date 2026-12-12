@@ -81,8 +81,11 @@ public class ShelfReading {
     public record ChapterRef(int number, String title, int words, Instant updatedAt) {
     }
 
-    /** A ficha da obra; {@code reader} vem preenchido só para quem está logado. */
-    public record WorkDetail(WorkCard work, List<ChapterRef> chapters, ReaderState reader) {
+    /**
+     * A ficha da obra; {@code reader} vem preenchido só para quem está logado. {@code ornament}: o ornamento de canto
+     * da diagramação do livro ({@code none}, {@code classic}…); nulo na obra publicada antes dele.
+     */
+    public record WorkDetail(WorkCard work, List<ChapterRef> chapters, ReaderState reader, String ornament) {
     }
 
     /** O que é da pessoa logada nesta obra. {@code lastChapter}: o número do capítulo onde parou (0 = não leu). */
@@ -92,7 +95,14 @@ public class ShelfReading {
 
     public record ChapterView(String workSlug, String workTitle, UUID authorId, String authorName, String rating,
                               List<String> warnings, int number, int total, String title, String html, int words,
-                              Instant updatedAt, long likes, boolean liked, long comments) {
+                              Instant updatedAt, long likes, boolean liked, long comments, String ornament) {
+
+        public ChapterView(String workSlug, String workTitle, UUID authorId, String authorName, String rating,
+                           List<String> warnings, int number, int total, String title, String html, int words,
+                           Instant updatedAt, long likes, boolean liked, long comments) {
+            this(workSlug, workTitle, authorId, authorName, rating, warnings, number, total, title, html, words, updatedAt,
+                    likes, liked, comments, null);
+        }
     }
 
     public record AuthorPage(UUID id, String name, long followers, boolean following, List<WorkCard> works) {
@@ -203,7 +213,7 @@ public class ShelfReading {
                     }
                 })
                 .list();
-        return new WorkDetail(card, chapters, readerId == null ? null : readerState(card, readerId));
+        return new WorkDetail(card, chapters, readerId == null ? null : readerState(card, readerId), ornament(card.id()));
     }
 
     @Transactional(readOnly = true)
@@ -216,6 +226,7 @@ public class ShelfReading {
         UUID chapterId = ids.get(number - 1);
         return jdbc.sql("""
                         select c.title, c.html, c.word_count, c.updated_at,
+                               (select w.ornament from shelf.works w where w.id = c.work_id) as ornament,
                                (select count(*) from shelf.likes l where l.chapter_id = c.id) as likes,
                                exists (select 1 from shelf.likes l where l.chapter_id = c.id and l.user_id = :reader) as liked,
                                (select count(*) from shelf.comments m
@@ -226,8 +237,14 @@ public class ShelfReading {
                 .query((rs, n) -> new ChapterView(card.slug(), card.title(), card.authorId(), card.authorName(),
                         card.rating(), card.warnings(), number, ids.size(), rs.getString("title"), rs.getString("html"),
                         rs.getInt("word_count"), instant(rs, "updated_at"), rs.getLong("likes"), rs.getBoolean("liked"),
-                        rs.getLong("comments")))
+                        rs.getLong("comments"), rs.getString("ornament")))
                 .single();
+    }
+
+    /** O ornamento de canto da obra (nulo na publicada antes dele). */
+    private String ornament(UUID workId) {
+        return jdbc.sql("select ornament from shelf.works where id = :id").param("id", workId)
+                .query(String.class).optional().orElse(null);
     }
 
     /**
