@@ -96,6 +96,14 @@ public class BookNoteService implements BookNotes {
         jdbc.sql("delete from manuscript.book_notes where id = :id").param("id", noteId).update();
     }
 
+    /** Apaga de uma vez todas as notas da IA do livro (fixadas também); as do autor ficam. Devolve quantas saíram. */
+    @Transactional
+    public int deleteAi(UUID ownerId, UUID bookId) {
+        books.require(ownerId, bookId);
+        return jdbc.sql("delete from manuscript.book_notes where book_id = :book and source <> :author")
+                .param("book", bookId).param("author", AUTHOR).update();
+    }
+
     @Override
     @Transactional
     public void saveAi(UUID ownerId, UUID bookId, String source, String title, String body, UUID chapterId) {
