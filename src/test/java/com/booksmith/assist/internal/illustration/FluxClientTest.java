@@ -67,6 +67,24 @@ class FluxClientTest {
     }
 
     @Test
+    void outOfCreditsTellsTheTeamAndSaysTheFeatureIsUnavailable() {
+        List<Object> events = new java.util.ArrayList<>();
+        client.publishingTo(events::add);
+        server.expect(requestTo("https://api.bfl.ai/v1/flux-2-pro"))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators
+                        .withStatus(org.springframework.http.HttpStatus.PAYMENT_REQUIRED)
+                        .body("{\"detail\":\"Insufficient credits\"}").contentType(MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> client.generate("um farol", 1024, 1024, List.of(), true))
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.getCode()).isEqualTo("illustration_unavailable");
+                    assertThat(e.getStatus().value()).isEqualTo(503);
+                });
+        assertThat(events).containsExactly(new com.booksmith.common.alerts.SecurityIncident(
+                com.booksmith.common.alerts.SecurityIncident.Kind.PROVIDER_NO_CREDIT, "flux"));
+    }
+
+    @Test
     void aModeratedRequestBecomesAClearError() {
         started();
         server.expect(requestTo(POLL)).andRespond(withSuccess("{\"id\":\"abc\",\"status\":\"Content Moderated\"}",

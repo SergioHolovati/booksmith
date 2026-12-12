@@ -22,6 +22,7 @@ import java.util.UUID;
 class MonitoringAdminController {
 
     private final TrafficStore store;
+    private final com.booksmith.monitoring.internal.ProviderCreditWatch providerCredit;
     private final UserDirectory users;
     private final CurrentStaff currentStaff;
 
@@ -31,7 +32,8 @@ class MonitoringAdminController {
 
     record ReportView(int hours, TrafficReport.Totals totals, List<TrafficReport.HourPoint> series,
                       List<TrafficReport.RouteStat> routes, List<TrafficReport.IpStat> addresses, List<UserView> users,
-                      List<TrafficReport.Ranked> probes, Map<String, Long> incidents) {
+                      List<TrafficReport.Ranked> probes, Map<String, Long> incidents,
+                      List<com.booksmith.monitoring.internal.ProviderCreditWatch.ProviderAlert> providers) {
     }
 
     @GetMapping
@@ -45,7 +47,7 @@ class MonitoringAdminController {
                 })
                 .toList();
         return new ReportView(report.hours(), report.totals(), report.series(), report.routes(), report.addresses(),
-                active, report.probes(), report.incidents());
+                active, report.probes(), report.incidents(), providerCredit.recent());
     }
 
     private static UUID parse(String id) {

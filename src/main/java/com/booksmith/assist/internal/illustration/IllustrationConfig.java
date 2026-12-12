@@ -10,10 +10,12 @@ import org.springframework.context.annotation.Configuration;
 class IllustrationConfig {
 
     @Bean
-    ImageModel imageModel(IllustrationProperties properties) {
+    ImageModel imageModel(IllustrationProperties properties,
+                          org.springframework.context.ApplicationEventPublisher publisher) {
         String provider = properties.effectiveProvider();
         log.info("Ilustrações com IA: {} ({}; {} por semana)", provider,
                 "flux".equals(provider) ? properties.flux().model() : "-", properties.weeklyLimit());
-        return "flux".equals(provider) ? new FluxClient(properties) : new FakeImageModel();
+        return "flux".equals(provider) ? new FluxClient(properties).publishingTo(publisher::publishEvent)
+                : new FakeImageModel();
     }
 }

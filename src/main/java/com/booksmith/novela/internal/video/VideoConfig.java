@@ -9,11 +9,12 @@ import org.springframework.context.annotation.Configuration;
 class VideoConfig {
 
     @Bean
-    VideoModel videoModel(VideoProperties properties) {
+    VideoModel videoModel(VideoProperties properties,
+                          org.springframework.context.ApplicationEventPublisher publisher) {
         String provider = properties.effectiveProvider();
         log.info("Vídeo da novela: {} ({})", provider, "fal".equals(provider) ? properties.model() : "-");
         return switch (provider) {
-            case "fal" -> new FalVideoClient(properties);
+            case "fal" -> new FalVideoClient(properties).publishingTo(publisher::publishEvent);
             case "fake" -> new FakeVideoModel();
             default -> new OffVideoModel();
         };

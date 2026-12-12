@@ -173,6 +173,8 @@ booksmith:
     quota-hits-per-hour: ${ALERT_QUOTA_HITS_PER_HOUR:20}
     images-flagged-per-hour: ${ALERT_IMAGES_FLAGGED_PER_HOUR:1}
     staff-domain-rejected-per-hour: ${ALERT_STAFF_DOMAIN_PER_HOUR:1}
+    # Imagens ou vídeo recusados por falta de crédito na conta do Booksmith: avisa na primeira recusa da hora
+    provider-no-credit-per-hour: ${ALERT_PROVIDER_NO_CREDIT_PER_HOUR:1}
   # Versão em vigor dos termos de uso, termo de responsabilidade e política de privacidade (data da versão). Mudou o
   # texto? Troque a versão: quem já tem conta precisa aceitar de novo antes de seguir usando o app.
   terms:
