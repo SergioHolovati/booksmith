@@ -21,14 +21,14 @@ public record Offer(String key, Plan plan, String price, String period, boolean 
     /** As quatro ofertas exibidas, na ordem da tela (fundador primeiro, que é a que queremos vender agora). */
     public static List<Offer> all(BillingProperties.Offers links) {
         return List.of(
-                new Offer("escritor-fundador", Plan.ESCRITOR, "R$ 149", "por ano", true, blank(links.escritorFundador()),
-                        14_900, YEARLY),
-                new Offer("autor-fundador", Plan.AUTOR, "R$ 299", "por ano", true, blank(links.autorFundador()),
-                        29_900, YEARLY),
-                new Offer("escritor-mensal", Plan.ESCRITOR, "R$ 24,90", "por mês", false, blank(links.escritorMensal()),
-                        2_490, MONTHLY),
-                new Offer("autor-mensal", Plan.AUTOR, "R$ 49,90", "por mês", false, blank(links.autorMensal()),
-                        4_990, MONTHLY));
+                new Offer("escritor-fundador", Plan.ESCRITOR, "R$ 179", "por ano", true, blank(links.escritorFundador()),
+                        17_900, YEARLY),
+                new Offer("autor-fundador", Plan.AUTOR, "R$ 359", "por ano", true, blank(links.autorFundador()),
+                        35_900, YEARLY),
+                new Offer("escritor-mensal", Plan.ESCRITOR, "R$ 29,90", "por mês", false, blank(links.escritorMensal()),
+                        2_990, MONTHLY),
+                new Offer("autor-mensal", Plan.AUTOR, "R$ 59,90", "por mês", false, blank(links.autorMensal()),
+                        5_990, MONTHLY));
     }
 
     private static String blank(String url) {

@@ -103,7 +103,7 @@ class PlanServiceTest {
         assertThat(offers).filteredOn(o -> o.url() != null).extracting(Offer::key)
                 .containsExactly("escritor-fundador", "escritor-mensal");
         assertThat(offers.getFirst().founder()).isTrue();
-        assertThat(offers.getFirst().price()).isEqualTo("R$ 149");
+        assertThat(offers.getFirst().price()).isEqualTo("R$ 179");
         // Quem bate num limite vai para Meu plano
         assertThat(service(Plan.GRATIS, Optional.empty()).plansUrl()).isEqualTo("/plano");
     }
