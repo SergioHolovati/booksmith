@@ -230,6 +230,16 @@ booksmith:
       safety-tolerance: ${FLUX_SAFETY_TOLERANCE:2}
       # Sem criança nem adolescente na imagem: mais permissivo com violência (livro de terror); nudez continua barrada
       mature-safety-tolerance: ${FLUX_SAFETY_TOLERANCE_MATURE:4}
+  # Venda de livros na Estante (12/12/2026): o autor recebe na carteira Asaas dele (split), o leitor paga o preço do
+  # autor + a comissão do plano do autor + a taxa. Desligada até o aval do advogado e do contador. O Asaas é o mesmo da
+  # recarga (ASAAS_API_KEY, ASAAS_BASE_URL e o webhook com ASAAS_WEBHOOK_TOKEN).
+  sales:
+    enabled: ${SHELF_SALES_ENABLED:false}
+    provider: ${SALES_PROVIDER:asaas}
+    fee-cents: ${SALES_FEE_CENTS:199}
+    min-age: 18
+    refund-days: 7
+    refund-read-percent: 20
   # Estante fechada ao público: ids de conta separados por vírgula (vazio = aberta para todos)
   shelf:
     only-users: ${SHELF_ONLY_USERS:}
@@ -311,14 +321,14 @@ booksmith:
     # Segredo só para desenvolvimento local; staging e produção exigem JWT_SECRET
     jwt-secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
     cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200,http://127.0.0.1:4200}
-  # Os testes (Robot e de integração) foram escritos para o beta: convite obrigatório e todo mundo no Autor
-  invites:
-    required: ${INVITE_REQUIRED:true}
     # Folgado em dev: os testes de integração (booksmith-tests) cadastram muitos usuários do mesmo IP
     rate-limit:
       general-per-minute: ${RATE_LIMIT_GENERAL_PER_MINUTE:3000}
       auth-per-minute: ${RATE_LIMIT_AUTH_PER_MINUTE:600}
       account-per-minute: ${RATE_LIMIT_ACCOUNT_PER_MINUTE:3000}
+  # Os testes (Robot e de integração) foram escritos para o beta: convite obrigatório e todo mundo no Autor
+  invites:
+    required: ${INVITE_REQUIRED:true}
   mail:
     enabled: ${MAIL_ENABLED:false}   # e-mails vão para o log
   # Chaves de teste públicas da Cloudflare (o desafio sempre passa e só aceita o token XXXX.DUMMY.TOKEN.XXXX)
@@ -339,6 +349,10 @@ booksmith:
     checkout:
       provider: ${BILLING_CHECKOUT:fake}
   # Saldo ligado com o Pix de teste: o webhook com este token confirma a recarga (os testes do Robot usam)
+  # Venda de livros ligada com o pagamento de teste: o webhook com o token local confirma (os testes do Robot usam)
+  sales:
+    enabled: ${SHELF_SALES_ENABLED:true}
+    provider: ${SALES_PROVIDER:fake}
   wallet:
     enabled: ${WALLET_ENABLED:true}
     provider: ${WALLET_PROVIDER:fake}

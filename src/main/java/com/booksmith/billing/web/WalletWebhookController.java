@@ -1,6 +1,8 @@
 package com.booksmith.billing.web;
 
+import com.booksmith.billing.api.SalePayments;
 import com.booksmith.billing.internal.RecurringBilling;
+import com.booksmith.billing.internal.SaleCharges;
 import com.booksmith.billing.internal.WalletTopups;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.RequiredArgsConstructor;
@@ -31,10 +33,12 @@ class WalletWebhookController {
 
     private final WalletTopups topups;
     private final RecurringBilling recurring;
+    private final SaleCharges sales;
 
     /** {@code subscription}: o id da assinatura, quando a cobrança é de uma (senão é recarga Pix). */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Payment(String id, Double value, String billingType, String subscription, String dueDate, String invoiceUrl) {
+    record Payment(String id, Double value, String billingType, String subscription, String dueDate, String invoiceUrl,
+                   String externalReference) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -59,6 +63,9 @@ class WalletWebhookController {
         if (event == null || event.payment() == null || event.payment().id() == null) {
             return ResponseEntity.ok().build();
         }
+        if (sale(event.event(), event.payment())) {
+            return ResponseEntity.ok().build();
+        }
         if (event.payment().subscription() != null && !event.payment().subscription().isBlank()) {
             subscription(event.event(), event.payment());
             return ResponseEntity.ok().build();
@@ -72,6 +79,21 @@ class WalletWebhookController {
             topups.expired(event.payment().id());
         }
         return ResponseEntity.ok().build();
+    }
+
+    /** Cobrança de venda de livro na Estante ({@code externalReference} = {@code sale:<id>}): avisa a Estante. */
+    private boolean sale(String type, Payment payment) {
+        SalePayments.SalePaymentUpdate.Status status = PAID.contains(type) ? SalePayments.SalePaymentUpdate.Status.PAID
+                : TAKEN_BACK.contains(type) ? SalePayments.SalePaymentUpdate.Status.REFUNDED
+                : GONE.contains(type) ? SalePayments.SalePaymentUpdate.Status.EXPIRED : null;
+        if (payment.externalReference() == null || !payment.externalReference().startsWith("sale:")) {
+            return false;
+        }
+        if (status != null) {
+            sales.webhook(payment.externalReference(), payment.id(), status);
+            log.info("Webhook do Asaas: {} {} (venda)", type, payment.id());
+        }
+        return true;
     }
 
     /** Cobrança de assinatura: pago concede o plano; nova avisa a fatura; vencida avisa (ou encerra a 1ª); estorno tira. */

@@ -7,7 +7,7 @@
 @ApplicationModule(
         displayName = "Estante",
         allowedDependencies = {"common", "identity :: api", "manuscript :: api", "export :: api", "notification :: api", "universe :: api",
-                "assist :: api", "media :: api"}
+                "assist :: api", "media :: api", "billing :: api"}
 )
 package com.booksmith.shelf;
 

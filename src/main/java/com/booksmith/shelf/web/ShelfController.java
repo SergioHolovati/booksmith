@@ -36,6 +36,7 @@ class ShelfController {
 
     private final ShelfReading reading;
     private final ShelfGlossary glossary;
+    private final com.booksmith.shelf.internal.ShelfSales sales;
     private final com.booksmith.shelf.internal.ShelfShare share;
     private final com.booksmith.shelf.internal.ShelfNotifier notifier;
     private final ShelfSocial social;
@@ -80,7 +81,11 @@ class ShelfController {
 
     @GetMapping("/works/{slug}/chapters/{number}")
     ShelfReading.ChapterView chapter(@PathVariable String slug, @PathVariable int number) {
-        return reading.chapter(slug, number, reader());
+        UUID reader = reader();
+        ShelfReading.WorkCard card = reading.readableCard(slug, reader);
+        // Capítulo pago ou antecipado: só para quem comprou (402 shelf_purchase_required com os preços)
+        sales.requireReadable(card.id(), card.authorId(), reading.chapterId(slug, number, reader), number, reader);
+        return reading.chapter(slug, number, reader);
     }
 
     /**

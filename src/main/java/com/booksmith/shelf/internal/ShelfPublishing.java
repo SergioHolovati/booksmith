@@ -49,12 +49,14 @@ public class ShelfPublishing {
     private final ShelfRatingCheck ratingCheck;
     private final ShelfPlagiarism plagiarism;
     private final ShelfGlossary glossary;
+    private final ShelfSales sales;
 
     ShelfPublishing(JdbcClient jdbc, Manuscripts manuscripts, com.booksmith.identity.api.UserDirectory users,
                     ReadingHtml readingHtml, JsonMapper jsonMapper, Clock clock, ShelfNotifier notifier,
                     com.booksmith.universe.api.Universes universes, ShelfRatingCheck ratingCheck,
-                    ShelfPlagiarism plagiarism, ShelfGlossary glossary) {
+                    ShelfPlagiarism plagiarism, ShelfGlossary glossary, ShelfSales sales) {
         this.plagiarism = plagiarism;
+        this.sales = sales;
         this.glossary = glossary;
         this.ratingCheck = ratingCheck;
         this.notifier = notifier;
@@ -283,6 +285,13 @@ public class ShelfPublishing {
                 .orElse(null));
     }
 
+    /** A obra publicada do livro do autor; 404 se o livro não é dele ou não está na Estante. */
+    @Transactional(readOnly = true)
+    public UUID ownedWorkId(UUID ownerId, UUID bookId) {
+        manuscripts.requireOwned(ownerId, bookId);
+        return work(bookId).orElseThrow(ShelfPublishing::notPublished).id();
+    }
+
     /** O glossário da obra para o autor: todas as entradas, com as que ele escondeu. */
     @Transactional(readOnly = true)
     public List<ShelfGlossary.AuthorEntry> glossary(UUID ownerId, UUID bookId) {
@@ -375,6 +384,7 @@ public class ShelfPublishing {
                 .param("position", chapter.position()).param("title", title).param("html", html)
                 .param("words", words).param("now", java.sql.Timestamp.from(now))
                 .update();
+        sales.markEarlyIfNew(workId, chapter.chapterId(), now);
         return html;
     }
 

@@ -76,6 +76,9 @@
             <Class name="com.booksmith.export.internal.PictureBookHtml"/>
             <!-- Prévia da Estante (Open Graph): título, sinopse, autor e URLs passam por escape(); teste em ShelfShareTest -->
             <Class name="com.booksmith.shelf.internal.ShelfShare"/>
+            <!-- ePub do livro comprado: título, autor, capítulos e a marca do comprador passam por escape(); o corpo é o
+                 HTML publicado, gerado pelo servidor (BookHtml, só nós do editor e texto escapado); teste em ShelfSalesTest -->
+            <Class name="com.booksmith.shelf.internal.ShelfSalesEpub"/>
             <!-- Temas da capa: não é XML, é o pedido à IA; o texto do autor passa por fence(), que tira as marcas
                  <material> e </material> (não fecha o bloco antes da hora); teste em CoverIdeasServiceTest -->
             <Class name="com.booksmith.assist.internal.CoverIdeasService"/>
