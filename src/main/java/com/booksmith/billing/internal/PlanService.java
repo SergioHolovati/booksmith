@@ -4,6 +4,7 @@ import com.booksmith.billing.api.Entitlements;
 import com.booksmith.billing.api.Plan;
 import com.booksmith.billing.api.PlanLimits;
 import com.booksmith.common.error.ApiException;
+import com.booksmith.common.quota.StorageAllowance;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -22,7 +23,11 @@ import java.util.UUID;
  */
 @Slf4j
 @Service
-public class PlanService implements Entitlements {
+public class PlanService implements Entitlements, StorageAllowance {
+
+    /** O que tem teto, em inglês, para a tradução de {@code account_limit}. */
+    private static final Map<String, String> ENGLISH = Map.of("livros", "books", "universos", "universes",
+            "personagens em cada universo", "characters per universe");
 
     private final JdbcClient jdbc;
     private final BillingProperties properties;
@@ -45,12 +50,23 @@ public class PlanService implements Entitlements {
     }
 
     @Override
-    public void requireRoom(UUID userId, long current, int limit, String what) {
+    public void requireRoom(UUID userId, long current, int limit, int technicalCap, String what) {
+        if (limit >= technicalCap && current >= technicalCap) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "account_limit",
+                    "Você chegou ao limite técnico da conta (%d %s). Fale com o suporte se precisar de mais."
+                            .formatted(technicalCap, what))
+                    .withArgs(technicalCap + " " + ENGLISH.getOrDefault(what, "items"));
+        }
         if (limit != PlanLimits.UNLIMITED && current >= limit) {
             Plan plan = plan(userId);
             throw refusal("plan_limit", "No plano %s dá para ter até %d %s. Veja os planos para ter mais."
                     .formatted(plan.label(), limit, what), plan);
         }
+    }
+
+    @Override
+    public long storageBytes(UUID ownerId) {
+        return plan(ownerId).limits().storageMb() * 1024L * 1024L;
     }
 
     @Override

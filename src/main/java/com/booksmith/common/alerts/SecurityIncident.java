@@ -30,6 +30,8 @@ public record SecurityIncident(Kind kind, String detail) {
          * Um fornecedor pago com a chave do Booksmith recusou por falta de crédito; {@code detail} é o fornecedor
          * ({@code flux}: ilustrações; {@code fal}: vídeo da novela).
          */
-        PROVIDER_NO_CREDIT
+        PROVIDER_NO_CREDIT,
+        /** Uma conta chegou ao limite de armazenamento do plano ({@code detail}: o tipo do arquivo recusado). */
+        STORAGE_FULL
     }
 }

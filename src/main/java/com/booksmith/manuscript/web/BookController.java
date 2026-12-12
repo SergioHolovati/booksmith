@@ -14,6 +14,7 @@ import com.booksmith.manuscript.web.ManuscriptDtos.BookPagesRequest;
 import com.booksmith.manuscript.web.ManuscriptDtos.BookRequest;
 import com.booksmith.manuscript.web.ManuscriptDtos.BookSummary;
 import com.booksmith.billing.api.Entitlements;
+import com.booksmith.billing.api.PlanLimits;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
@@ -60,7 +61,8 @@ class BookController {
     @ResponseStatus(HttpStatus.CREATED)
     BookDetailResponse create(@RequestBody @Valid BookRequest request) {
         var userId = currentUser.id();
-        entitlements.requireRoom(userId, bookService.count(userId), entitlements.limits(userId).books(), "livros");
+        entitlements.requireRoom(userId, bookService.count(userId), entitlements.limits(userId).books(),
+                PlanLimits.MAX_BOOKS, "livros");
         var book = bookService.create(userId, request.toData());
         return BookDetailResponse.from(new BookService.BookDetail(book, java.util.List.of()));
     }

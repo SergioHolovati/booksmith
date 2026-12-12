@@ -29,6 +29,7 @@ class S3ImageStorage implements ImageStorage {
     private final ClamAvScanner scanner;
     private final ImageReviewStore reviews;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final StorageUsage usage;
 
     @Override
     public StoredImage store(ImageCategory category, UUID ownerId, String dataUrl) {
@@ -63,6 +64,9 @@ class S3ImageStorage implements ImageStorage {
                             + "Se for engano, fale com o suporte.");
         }
 
+        // Espaço do plano: imagens e PDFs da conta somados
+        usage.require(ownerId, bytes.length, category.name());
+
         // Chave única por upload: evita cache desatualizado na CDN ao trocar a imagem
         String key = MediaKeys.of(ownerId, category.keyPrefix(), format.extension);
 
@@ -73,6 +77,7 @@ class S3ImageStorage implements ImageStorage {
                         .contentType(format.contentType)
                         .build(),
                 RequestBody.fromBytes(bytes));
+        usage.added(ownerId, bytes.length);
 
         String url = publicUrl(key);
         if (verdict.decision() == ImageModeration.Decision.REVIEW) {
@@ -113,10 +118,12 @@ class S3ImageStorage implements ImageStorage {
             return;
         }
         try {
+            String key = url.substring(prefix.length());
             s3Client.deleteObject(DeleteObjectRequest.builder()
                     .bucket(properties.bucket())
-                    .key(url.substring(prefix.length()))
+                    .key(key)
                     .build());
+            MediaKeys.parse(key).ifPresent(p -> usage.removed(p.ownerId()));
         } catch (RuntimeException e) {
             log.error("Erro ao remover imagem {}", url, e);
         }

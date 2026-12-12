@@ -78,6 +78,8 @@ booksmith:
     rate-limit:
       general-per-minute: ${RATE_LIMIT_GENERAL_PER_MINUTE:300}
       auth-per-minute: ${RATE_LIMIT_AUTH_PER_MINUTE:20}
+      # Por conta logada, somando todos os aparelhos e IPs (contra robô com conta); 0 desliga
+      account-per-minute: ${RATE_LIMIT_ACCOUNT_PER_MINUTE:300}
   identity:
     minimum-age: 13
   # CPF obrigatório no cadastro (verificação de idade, 29/11/2026). serpro = Consulta CPF v3 (Receita, contrato com
@@ -175,6 +177,8 @@ booksmith:
     staff-domain-rejected-per-hour: ${ALERT_STAFF_DOMAIN_PER_HOUR:1}
     # Imagens ou vídeo recusados por falta de crédito na conta do Booksmith: avisa na primeira recusa da hora
     provider-no-credit-per-hour: ${ALERT_PROVIDER_NO_CREDIT_PER_HOUR:1}
+    # Conta que chegou ao limite de armazenamento do plano: avisa na primeira da hora
+    storage-full-per-hour: ${ALERT_STORAGE_FULL_PER_HOUR:1}
   # Versão em vigor dos termos de uso, termo de responsabilidade e política de privacidade (data da versão). Mudou o
   # texto? Troque a versão: quem já tem conta precisa aceitar de novo antes de seguir usando o app.
   terms:
@@ -309,6 +313,7 @@ booksmith:
     rate-limit:
       general-per-minute: ${RATE_LIMIT_GENERAL_PER_MINUTE:3000}
       auth-per-minute: ${RATE_LIMIT_AUTH_PER_MINUTE:600}
+      account-per-minute: ${RATE_LIMIT_ACCOUNT_PER_MINUTE:3000}
   mail:
     enabled: ${MAIL_ENABLED:false}   # e-mails vão para o log
   # Chaves de teste públicas da Cloudflare (o desafio sempre passa e só aceita o token XXXX.DUMMY.TOKEN.XXXX)

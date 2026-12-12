@@ -7,6 +7,7 @@ import com.booksmith.universe.internal.UniverseForm;
 import com.booksmith.universe.internal.UniverseService;
 import com.booksmith.universe.internal.UniverseService.UniverseWithCounts;
 import com.booksmith.billing.api.Entitlements;
+import com.booksmith.billing.api.PlanLimits;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -62,7 +63,7 @@ class UniverseController {
         UUID userId = currentUser.id();
         // O universo que nasce com um livro conta no limite de livros; este é o criado à parte
         entitlements.requireRoom(userId, universeService.count(userId), entitlements.limits(userId).universes(),
-                "universos");
+                PlanLimits.MAX_UNIVERSES, "universos");
         UUID id = universeService.create(userId, request.name());
         return response(universeService.get(currentUser.id(), id));
     }

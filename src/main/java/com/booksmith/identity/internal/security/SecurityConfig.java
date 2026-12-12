@@ -104,6 +104,8 @@ class SecurityConfig {
                         .anyRequest().authenticated())
                 .addFilterBefore(new RateLimitingFilter(rateLimits, events, redis, clock), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new JwtAuthenticationFilter(tokenProvider), UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(new AccountRateLimitFilter(new RateLimitingFilter(rateLimits, events, redis, clock),
+                        rateLimits.accountPerMinute(), events), JwtAuthenticationFilter.class)
                 .exceptionHandling(exception -> exception.authenticationEntryPoint((request, response, ex) -> {
                     response.setStatus(HttpStatus.UNAUTHORIZED.value());
                     response.setContentType("application/problem+json");

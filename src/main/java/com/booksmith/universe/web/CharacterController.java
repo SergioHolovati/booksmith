@@ -10,6 +10,7 @@ import com.booksmith.universe.internal.CharacterService;
 import com.booksmith.universe.internal.CharacterService.CharacterData;
 import com.booksmith.universe.internal.UniverseEntity;
 import com.booksmith.billing.api.Entitlements;
+import com.booksmith.billing.api.PlanLimits;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -65,7 +66,8 @@ class CharacterController {
     CharacterResponse create(@PathVariable UUID universeId, @RequestBody @Valid CreateCharacterRequest request) {
         UUID userId = currentUser.id();
         entitlements.requireRoom(userId, characterService.count(userId, universeId),
-                entitlements.limits(userId).charactersPerUniverse(), "personagens em cada universo");
+                entitlements.limits(userId).charactersPerUniverse(), PlanLimits.MAX_CHARACTERS_PER_UNIVERSE,
+                "personagens em cada universo");
         return response(characterService.create(userId, universeId, request.name()));
     }
 

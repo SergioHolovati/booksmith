@@ -29,6 +29,7 @@ class S3PdfStorage implements PdfStorage {
 
     private final S3Client s3Client;
     private final MediaProperties properties;
+    private final StorageUsage usage;
 
     @Override
     public String store(UUID ownerId, byte[] pdf) {
@@ -39,6 +40,7 @@ class S3PdfStorage implements PdfStorage {
         if (pdf.length > MAX_BYTES) {
             throw ApiException.unprocessable("pdf_too_large", "O PDF passa de 15 MB.");
         }
+        usage.require(ownerId, pdf.length, "PDF");
         String key = MediaKeys.of(ownerId, MediaKeys.DOCUMENTS, "pdf");
         s3Client.putObject(PutObjectRequest.builder()
                         .bucket(properties.bucket())
@@ -46,6 +48,7 @@ class S3PdfStorage implements PdfStorage {
                         .contentType("application/pdf")
                         .build(),
                 RequestBody.fromBytes(pdf));
+        usage.added(ownerId, pdf.length);
         return properties.publicBaseUrl() + "/" + key;
     }
 
@@ -72,6 +75,7 @@ class S3PdfStorage implements PdfStorage {
         }
         try {
             s3Client.deleteObject(DeleteObjectRequest.builder().bucket(properties.bucket()).key(key).build());
+            MediaKeys.parse(key).ifPresent(p -> usage.removed(p.ownerId()));
         } catch (RuntimeException e) {
             log.error("Erro ao remover o PDF {}", url, e);
         }

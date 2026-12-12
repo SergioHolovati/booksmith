@@ -12,6 +12,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param serverErrorsPerHour erros 500
  * @param quotaHitsPerHour    limites diários de PDF atingidos
  * @param imagesFlaggedPerHour imagens que a moderação mandou para revisão ou recusou (1: avisa a cada hora com alguma)
+ * @param storageFullPerHour contas que chegaram ao limite de armazenamento (1: avisa a cada hora com alguma)
  * @param staffDomainRejectedPerHour e-mails de fora do domínio tentando entrar na equipe (1: avisa a cada hora com algum)
  */
 @ConfigurationProperties("booksmith.alerts")
@@ -24,6 +25,7 @@ public record AlertProperties(
         int quotaHitsPerHour,
         int imagesFlaggedPerHour,
         int staffDomainRejectedPerHour,
-        int providerNoCreditPerHour
+        int providerNoCreditPerHour,
+        int storageFullPerHour
 ) {
 }
