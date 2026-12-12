@@ -401,6 +401,14 @@ class ExportWritersTest {
     }
 
     @Test
+    void pdfFootnotesAreNumberedFromOneInEachChapter() throws Exception {
+        try (PDDocument document = Loader.loadPDF(PdfWriter.write(withFootnotes()))) {
+            String text = new PDFTextStripper().getText(document);
+            assertThat(text).contains("1. Mateus 6:9.").contains("2. Salmo 27:14").doesNotContain("0. Mateus");
+        }
+    }
+
+    @Test
     void footnotesGoToTheBottomOfThePdfPage() throws Exception {
         byte[] pdf = PdfWriter.write(withFootnotes());
         try (PDDocument document = Loader.loadPDF(pdf)) {

@@ -624,7 +624,7 @@ final class PdfWriter {
             .callout-verse, .callout-quote { border-left-color: #3a5a8c; background-color: #eef2f8; }
             .callout-verse p.callout-title, .callout-quote p.callout-title { color: #2a4470; }
             .callout-quote p { font-style: italic; font-size: 1.1em; }
-            .footnote { float: footnote; font-size: 8.5pt; line-height: 1.3; text-align: left; text-indent: 0; font-style: normal; font-weight: normal; }
+            .footnote { float: footnote; counter-increment: footnote; font-size: 8.5pt; line-height: 1.3; text-align: left; text-indent: 0; font-style: normal; font-weight: normal; }
             ::footnote-call { content: counter(footnote); vertical-align: super; font-size: 70%; line-height: 0; }
             ::footnote-marker { content: counter(footnote) ". "; }
             @page main { @footnote { border-top: 0.5pt solid #999; padding-top: 1.5mm; margin-top: 4mm; } }
