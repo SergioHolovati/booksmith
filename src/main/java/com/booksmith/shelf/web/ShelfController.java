@@ -1,5 +1,6 @@
 package com.booksmith.shelf.web;
 
+import com.booksmith.shelf.internal.ShelfGlossary;
 import com.booksmith.identity.api.AuthenticatedUser;
 import com.booksmith.identity.api.CurrentUser;
 import com.booksmith.shelf.internal.ShelfReading;
@@ -34,6 +35,7 @@ import java.util.UUID;
 class ShelfController {
 
     private final ShelfReading reading;
+    private final ShelfGlossary glossary;
     private final com.booksmith.shelf.internal.ShelfShare share;
     private final com.booksmith.shelf.internal.ShelfNotifier notifier;
     private final ShelfSocial social;
@@ -79,6 +81,16 @@ class ShelfController {
     @GetMapping("/works/{slug}/chapters/{number}")
     ShelfReading.ChapterView chapter(@PathVariable String slug, @PathVariable int number) {
         return reading.chapter(slug, number, reader());
+    }
+
+    /**
+     * O glossário sem spoilers: personagens e lugares que já apareceram até o capítulo {@code upTo} (1, 2, 3…), com
+     * a frase da primeira aparição.
+     */
+    @GetMapping("/works/{slug}/glossary")
+    List<ShelfGlossary.Entry> glossary(@PathVariable String slug,
+                                                                    @RequestParam int upTo) {
+        return glossary.upTo(reading.readableCard(slug, reader()).id(), Math.max(1, upTo));
     }
 
     @GetMapping("/works/{slug}/chapters/{number}/comments")
