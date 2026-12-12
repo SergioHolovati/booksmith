@@ -25,6 +25,11 @@ public record SecurityIncident(Kind kind, String detail) {
         /** O antivírus achou algo num arquivo enviado (que foi recusado). */
         FILE_INFECTED,
         /** E-mail de fora do domínio da empresa tentou entrar na equipe (convite ou login do backoffice). */
-        STAFF_DOMAIN_REJECTED
+        STAFF_DOMAIN_REJECTED,
+        /**
+         * Um fornecedor pago com a chave do Booksmith recusou por falta de crédito; {@code detail} é o fornecedor
+         * ({@code flux}: ilustrações; {@code fal}: vídeo da novela).
+         */
+        PROVIDER_NO_CREDIT
     }
 }

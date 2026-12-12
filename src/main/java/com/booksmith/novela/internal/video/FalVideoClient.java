@@ -34,6 +34,8 @@ class FalVideoClient implements VideoModel {
     private final RestClient http;
     private final VideoProperties properties;
     private final java.time.Clock clock;
+    /** Avisa a equipe (alerta e backoffice) quando a chave do Booksmith fica sem crédito. */
+    private java.util.function.Consumer<Object> events = event -> { };
     /** O estado do crédito de cada chave (a nossa e a de cada autor), pela impressão digital da chave. */
     private final Map<String, Credit> credits = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -151,6 +153,12 @@ class FalVideoClient implements VideoModel {
         }
     }
 
+    /** Liga o aviso de "sem crédito" aos eventos do Spring (o {@code VideoConfig} chama). */
+    FalVideoClient publishingTo(java.util.function.Consumer<Object> events) {
+        this.events = events;
+        return this;
+    }
+
     /** O fal.ai recusa com 402, ou 403 "User is locked. Reason: Exhausted balance". */
     static boolean creditRefusal(HttpClientErrorException e) {
         if (e.getStatusCode().value() == 402) {
@@ -209,6 +217,10 @@ class FalVideoClient implements VideoModel {
         } catch (HttpClientErrorException e) {
             log.warn("fal.ai recusou o pedido de vídeo: {} {}", e.getStatusCode(), e.getResponseBodyAsString());
             if (creditRefusal(e)) {
+                if (shot.apiKey() == null) {
+                    events.accept(new com.booksmith.common.alerts.SecurityIncident(
+                            com.booksmith.common.alerts.SecurityIncident.Kind.PROVIDER_NO_CREDIT, "fal"));
+                }
                 Credit credit = credits.computeIfAbsent(fingerprint(shot.apiKey()), k -> new Credit());
                 synchronized (credit) {
                     credit.pausedUntil = clock.instant().plus(REFUSED_PAUSE);

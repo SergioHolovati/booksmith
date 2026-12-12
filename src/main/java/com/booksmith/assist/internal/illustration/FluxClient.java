@@ -32,6 +32,8 @@ class FluxClient implements ImageModel {
     private final IllustrationProperties.Flux flux;
     private final Duration timeout;
     private final Sleeper sleeper;
+    /** Avisa a equipe (alerta e backoffice) quando a conta do Booksmith fica sem crédito. */
+    private java.util.function.Consumer<Object> events = event -> { };
 
     FluxClient(IllustrationProperties properties) {
         this(RestClient.builder().requestFactory(timeouts()), properties, Thread::sleep);
@@ -43,6 +45,12 @@ class FluxClient implements ImageModel {
         this.flux = properties.flux();
         this.timeout = properties.timeout();
         this.sleeper = sleeper;
+    }
+
+    /** Liga o aviso de "sem crédito" aos eventos do Spring (o {@code IllustrationConfig} chama). */
+    FluxClient publishingTo(java.util.function.Consumer<Object> events) {
+        this.events = events;
+        return this;
     }
 
     private static SimpleClientHttpRequestFactory timeouts() {
@@ -90,6 +98,14 @@ class FluxClient implements ImageModel {
                     .body(body)
                     .retrieve()
                     .body(JsonNode.class);
+        } catch (org.springframework.web.client.HttpClientErrorException e) {
+            log.warn("FLUX recusou o pedido: {}", e.getMessage());
+            if (noCredit(e)) {
+                events.accept(new com.booksmith.common.alerts.SecurityIncident(
+                        com.booksmith.common.alerts.SecurityIncident.Kind.PROVIDER_NO_CREDIT, "flux"));
+                throw unavailable().causedBy(e);
+            }
+            throw failed().causedBy(e);
         } catch (RestClientException e) {
             log.warn("FLUX recusou o pedido: {}", e.getMessage());
             throw failed().causedBy(e);
@@ -174,6 +190,19 @@ class FluxClient implements ImageModel {
                 "O filtro do gerador recusou este pedido; nada foi descontado. Para passar: descreva a violência sem "
                         + "detalhar o ferimento (sem órgãos nem mutilação); com criança ou adolescente na cena, mostre o "
                         + "perigo e o medo, não o machucado; tire nudez, sensualidade e personagens de outras obras.");
+    }
+
+    /** A Black Forest Labs recusa com 402 "Insufficient credits" quando a conta do Booksmith fica sem crédito. */
+    static boolean noCredit(org.springframework.web.client.HttpClientErrorException e) {
+        return e.getStatusCode().value() == 402
+                || e.getResponseBodyAsString().toLowerCase(java.util.Locale.ROOT).contains("insufficient credits");
+    }
+
+    /** Falta de crédito é problema nosso, não da pessoa: a mensagem diz que a equipe já sabe. */
+    static ApiException unavailable() {
+        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "illustration_unavailable",
+                "As ilustrações com IA estão indisponíveis no momento. A equipe já foi avisada; tente de novo mais "
+                        + "tarde. Nada foi descontado.");
     }
 
     static ApiException failed() {

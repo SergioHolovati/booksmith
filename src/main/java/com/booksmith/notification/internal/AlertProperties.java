@@ -23,6 +23,7 @@ public record AlertProperties(
         int serverErrorsPerHour,
         int quotaHitsPerHour,
         int imagesFlaggedPerHour,
-        int staffDomainRejectedPerHour
+        int staffDomainRejectedPerHour,
+        int providerNoCreditPerHour
 ) {
 }

@@ -99,6 +99,7 @@ public class SecurityAlerts {
             case QUOTA_HIT -> properties.quotaHitsPerHour();
             case IMAGE_FLAGGED, IMAGE_BLOCKED, FILE_INFECTED -> properties.imagesFlaggedPerHour();
             case STAFF_DOMAIN_REJECTED -> properties.staffDomainRejectedPerHour();
+            case PROVIDER_NO_CREDIT -> properties.providerNoCreditPerHour();
         };
     }
 
@@ -113,6 +114,8 @@ public class SecurityAlerts {
             case IMAGE_BLOCKED -> "imagens recusadas pela moderação (veja Admin > Imagens)";
             case FILE_INFECTED -> "arquivos recusados pelo antivírus (veja o log da API)";
             case STAFF_DOMAIN_REJECTED -> "e-mails de fora do domínio da empresa tentando entrar na equipe (veja o backoffice)";
+            case PROVIDER_NO_CREDIT -> "fornecedor pago sem crédito: ilustrações ou vídeo parados (veja Monitoramento no "
+                    + "backoffice e recarregue no painel do fornecedor)";
         };
     }
 
