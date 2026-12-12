@@ -1,5 +1,6 @@
 package com.booksmith.shelf.web;
 
+import com.booksmith.shelf.internal.ShelfGlossary;
 import com.booksmith.identity.api.CurrentUser;
 import com.booksmith.shelf.internal.ShelfFeedback;
 import com.booksmith.shelf.internal.ShelfPublishing;
@@ -69,6 +70,21 @@ class PublicationController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void unpublish(@PathVariable UUID bookId) {
         publishing.unpublish(currentUser.id(), bookId);
+    }
+
+    /** O glossário sem spoilers da obra, com as entradas que o autor escondeu. */
+    @GetMapping("/glossary")
+    List<ShelfGlossary.AuthorEntry> glossary(@PathVariable UUID bookId) {
+        return publishing.glossary(currentUser.id(), bookId);
+    }
+
+    record GlossaryVisibility(boolean hidden) {
+    }
+
+    @PutMapping("/glossary/{entityId}")
+    List<ShelfGlossary.AuthorEntry> glossaryVisibility(
+            @PathVariable UUID bookId, @PathVariable UUID entityId, @RequestBody GlossaryVisibility request) {
+        return publishing.setGlossaryHidden(currentUser.id(), bookId, entityId, request.hidden());
     }
 
     @DeleteMapping("/chapters/{chapterId}")

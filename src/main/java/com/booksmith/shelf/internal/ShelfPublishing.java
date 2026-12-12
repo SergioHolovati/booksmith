@@ -47,10 +47,15 @@ public class ShelfPublishing {
     private final Clock clock;
 
     private final ShelfRatingCheck ratingCheck;
+    private final ShelfPlagiarism plagiarism;
+    private final ShelfGlossary glossary;
 
     ShelfPublishing(JdbcClient jdbc, Manuscripts manuscripts, com.booksmith.identity.api.UserDirectory users,
                     ReadingHtml readingHtml, JsonMapper jsonMapper, Clock clock, ShelfNotifier notifier,
-                    com.booksmith.universe.api.Universes universes, ShelfRatingCheck ratingCheck) {
+                    com.booksmith.universe.api.Universes universes, ShelfRatingCheck ratingCheck,
+                    ShelfPlagiarism plagiarism, ShelfGlossary glossary) {
+        this.plagiarism = plagiarism;
+        this.glossary = glossary;
         this.ratingCheck = ratingCheck;
         this.notifier = notifier;
         this.universes = universes;
@@ -154,8 +159,10 @@ public class ShelfPublishing {
         Set<UUID> before = new HashSet<>(publishedSources(workId));
         java.util.function.Function<String, String> images = imageSource(book.universeId());
         for (Manuscripts.ChapterContent chapter : chosen) {
-            publishChapter(workId, chapter, now, images);
+            String html = publishChapter(workId, chapter, now, images);
+            checkPlagiarism(ownerId, workId, chapter, html);
         }
+        glossary.rebuild(workId, book.universeId());
         checkRating(ownerId, workId, book.title(), rating, warnings, Boolean.TRUE.equals(request.contestRating()));
         announce(ownerId, workId, book.title(), before);
         log.info("Obra publicada/atualizada na Estante: workId {} ({} capítulos agora)", workId, chosen.size());
@@ -272,6 +279,24 @@ public class ShelfPublishing {
         if (removed == 0) {
             throw ApiException.notFound("shelf_chapter_not_published", "Este capítulo não está publicado.");
         }
+        glossary.rebuild(work.id(), manuscripts.bookBrief(ownerId, bookId).map(Manuscripts.BookBrief::universeId)
+                .orElse(null));
+    }
+
+    /** O glossário da obra para o autor: todas as entradas, com as que ele escondeu. */
+    @Transactional(readOnly = true)
+    public List<ShelfGlossary.AuthorEntry> glossary(UUID ownerId, UUID bookId) {
+        manuscripts.requireOwned(ownerId, bookId);
+        return glossary.all(work(bookId).orElseThrow(ShelfPublishing::notPublished).id());
+    }
+
+    /** Mostra ou esconde uma entrada do glossário (o autor decide o que é spoiler). */
+    @Transactional
+    public List<ShelfGlossary.AuthorEntry> setGlossaryHidden(UUID ownerId, UUID bookId, UUID entityId, boolean hidden) {
+        manuscripts.requireOwned(ownerId, bookId);
+        UUID workId = work(bookId).orElseThrow(ShelfPublishing::notPublished).id();
+        glossary.setHidden(workId, entityId, hidden);
+        return glossary.all(workId);
     }
 
     private List<Manuscripts.ChapterContent> chosen(Manuscripts.BookContent book, List<UUID> ids) {
@@ -305,8 +330,30 @@ public class ShelfPublishing {
         };
     }
 
-    private void publishChapter(UUID workId, Manuscripts.ChapterContent chapter, Instant now,
-                                java.util.function.Function<String, String> images) {
+    /**
+     * Compara o capítulo com as obras de outros autores na Estante. Muito parecido ({@link ShelfPlagiarism#BLOCK})
+     * recusa e desfaz a publicação; parecido ({@link ShelfPlagiarism#REVIEW}) publica e avisa a equipe. Depois, o
+     * capítulo entra no índice para as próximas comparações.
+     */
+    private void checkPlagiarism(UUID ownerId, UUID workId, Manuscripts.ChapterContent chapter, String html) {
+        List<Long> prints = ShelfPlagiarism.fingerprints(html);
+        String title = ShelfRules.chapterTitle(chapter.title(), chapter.position() + 1);
+        Optional<ShelfPlagiarism.Match> match = plagiarism.closest(ownerId, workId, prints);
+        if (match.isPresent() && match.get().share() >= ShelfPlagiarism.BLOCK) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "shelf_plagiarism",
+                    ("O capítulo \"%s\" tem trechos iguais aos da obra \"%s\", de outro autor, na Estante. Só publique "
+                            + "texto seu. Se a outra obra também é sua (de outra conta), fale com o suporte.")
+                            .formatted(title, match.get().title()),
+                    Map.of("work", match.get().slug())).withArgs(title, match.get().title());
+        }
+        if (match.isPresent() && match.get().share() >= ShelfPlagiarism.REVIEW) {
+            plagiarism.report(workId, title, match.get());
+        }
+        plagiarism.index(workId, chapter.chapterId(), prints);
+    }
+
+    private String publishChapter(UUID workId, Manuscripts.ChapterContent chapter, Instant now,
+                                  java.util.function.Function<String, String> images) {
         String html = readingHtml.chapter(jsonMapper.readTree(chapter.document()), images);
         int words = ShelfRules.words(html);
         if (words == 0) {
@@ -328,6 +375,7 @@ public class ShelfPublishing {
                 .param("position", chapter.position()).param("title", title).param("html", html)
                 .param("words", words).param("now", java.sql.Timestamp.from(now))
                 .update();
+        return html;
     }
 
     private static Map<String, Object> bookFields(Manuscripts.BookContent book) {
