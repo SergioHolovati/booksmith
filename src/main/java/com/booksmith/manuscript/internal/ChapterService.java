@@ -71,6 +71,16 @@ public class ChapterService {
     /** Como acima; o saldo de palavras entra na meta do dia, no fuso {@code zone} de quem escreve. */
     @Transactional
     public Chapter saveContent(UUID ownerId, UUID chapterId, long expectedVersion, JsonNode content, ZoneId zone) {
+        return saveContent(ownerId, chapterId, expectedVersion, content, zone, 0);
+    }
+
+    /**
+     * Como acima, com as palavras que entraram sem o autor escrever desde o último salvamento (coladas, aceitas da
+     * IA). Elas não contam para liberar o "Reescrever o capítulo inteiro".
+     */
+    @Transactional
+    public Chapter saveContent(UUID ownerId, UUID chapterId, long expectedVersion, JsonNode content, ZoneId zone,
+                               int foreignWords) {
         Chapter chapter = require(ownerId, chapterId);
         requireVersion(chapter, expectedVersion);
 
@@ -81,6 +91,8 @@ public class ChapterService {
 
         history.snapshotIfDue(chapter, document);
         int before = chapter.getWordCount();
+        chapter.applyDocument(document);
+        chapter.addForeignWords(foreignWords);
         Chapter saved = applyAndPublish(ownerId, chapter, document);
         writingStats.record(ownerId, saved.getWordCount() - before, zone);
         return saved;

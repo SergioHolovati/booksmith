@@ -17,6 +17,14 @@ public interface IdeaModel {
     /** {@code true} quando o texto não sai do computador (aviso de privacidade na tela). */
     boolean local();
 
+    /**
+     * O mesmo provedor com o modelo mais preciso (Sonnet), para os planos pagos: furos, continuidade e reescrever o
+     * capítulo inteiro. Sem modelo mais preciso configurado, ele mesmo.
+     */
+    default IdeaModel precise() {
+        return this;
+    }
+
     /** Pede as ideias. Falha do provedor → {@code ApiException} 503 com mensagem para o autor. */
     List<Idea> ideas(Prompt prompt);
 
@@ -128,6 +136,19 @@ public interface IdeaModel {
     }
 
     record RewriteList(List<Rewritten> paragraphs) {
+    }
+
+    /**
+     * "Reescrever o capítulo inteiro": o capítulo novo, parágrafo por parágrafo, no tom e com o que o autor pediu
+     * (saída estruturada). O autor compara lado a lado e aceita ou não. Falha → {@code ApiException} 503.
+     */
+    ChapterDraft rewriteChapter(Prompt prompt);
+
+    /**
+     * @param paragraphs o capítulo inteiro reescrito, um parágrafo por item, na ordem
+     * @param summary    em duas ou três frases, o que mudou (tom, o que entrou e onde)
+     */
+    record ChapterDraft(List<String> paragraphs, String summary) {
     }
 
     /** Os momentos do livro que rendem cena na novela (saída estruturada). Falha → {@code ApiException} 503. */

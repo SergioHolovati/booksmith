@@ -30,6 +30,8 @@ class ClaudeIdeas implements IdeaModel {
     private final AnthropicClient client;
     private final String model;
     private final String scriptModel;
+    /** O modelo mais preciso (Sonnet) dos planos pagos; o mesmo de {@code model} se não houver. */
+    private final String preciseModel;
     /** Onde vai o custo de cada chamada (null nos testes). */
     private final com.booksmith.common.costs.CostLedger ledger;
 
@@ -45,6 +47,21 @@ class ClaudeIdeas implements IdeaModel {
         this.client = AnthropicOkHttpClient.builder().apiKey(config.apiKey()).build();
         this.model = config.model();
         this.scriptModel = config.scriptModelOrDefault();
+        this.preciseModel = config.preciseModelOrDefault();
+    }
+
+    /** A mesma conexão, com outro modelo do dia a dia. */
+    private ClaudeIdeas(ClaudeIdeas base, String model) {
+        this.client = base.client;
+        this.ledger = base.ledger;
+        this.model = model;
+        this.scriptModel = base.scriptModel;
+        this.preciseModel = model;
+    }
+
+    @Override
+    public IdeaModel precise() {
+        return preciseModel.equals(model) ? this : new ClaudeIdeas(this, preciseModel);
     }
 
     @Override
@@ -118,6 +135,13 @@ class ClaudeIdeas implements IdeaModel {
         List<Rewritten> paragraphs = new ArrayList<>();
         ask(prompt, RewriteList.class).forEach(list -> paragraphs.addAll(list.paragraphs()));
         return paragraphs;
+    }
+
+    /** O capítulo inteiro volta na resposta: espaço para um capítulo longo (~60 mil caracteres). */
+    @Override
+    public ChapterDraft rewriteChapter(Prompt prompt) {
+        return ask(prompt, ChapterDraft.class, model, 32_000L, null).stream().findFirst()
+                .orElse(new ChapterDraft(List.of(), ""));
     }
 
     @Override
@@ -196,6 +220,7 @@ class ClaudeIdeas implements IdeaModel {
             case "IdeaList" -> "ideas";
             case "FindingList" -> "review";
             case "RewriteList" -> "rewrite";
+            case "ChapterDraft" -> "rewrite-chapter";
             case "RatingList" -> "rating";
             case "CharacterList" -> "characters";
             case "Script" -> "script";

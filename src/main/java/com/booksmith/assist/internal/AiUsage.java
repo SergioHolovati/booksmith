@@ -106,16 +106,52 @@ public class AiUsage {
 
     /** Abre uma revisão com IA do capítulo: gasta um uso. Desligada → 503; sem cota → 429. */
     public UUID startReview(UUID ownerId, UUID chapterId, int maxCalls) {
+        return startReview(ownerId, chapterId, maxCalls, "review", false);
+    }
+
+    /**
+     * Como acima, dizendo o tipo ({@code review}, {@code rewrite}, {@code chapter}) e se usa o modelo mais preciso
+     * (conta no limite semanal do plano).
+     */
+    public UUID startReview(UUID ownerId, UUID chapterId, int maxCalls, String kind, boolean precise) {
         requireAvailable(ownerId);
-        return runs.save(ReviewRun.builder().userId(ownerId).chapterId(chapterId).maxCalls(maxCalls).build())
-                .getId();
+        return runs.save(ReviewRun.builder().userId(ownerId).chapterId(chapterId).maxCalls(maxCalls).kind(kind)
+                .precise(precise).build()).getId();
+    }
+
+    /** A janela dos limites do modelo mais preciso. */
+    static final Duration PRECISE_WINDOW = Duration.ofDays(7);
+
+    /**
+     * Quantas vezes o modelo mais preciso ainda pode ser usado nos últimos 7 dias, pelo plano: {@code review}
+     * (furos e continuidade) ou {@code chapter} (reescrever o capítulo inteiro). Grátis = 0.
+     */
+    public int preciseRemaining(UUID ownerId, String kind) {
+        int limit = preciseLimit(ownerId, kind);
+        if (limit <= 0 || limit == AiProperties.UNLIMITED) {
+            return limit;
+        }
+        Instant since = Instant.now(clock).minus(PRECISE_WINDOW);
+        return (int) Math.max(0, limit - runs.countByUserIdAndPreciseTrueAndKindAndCreatedAtAfter(ownerId, kind, since));
+    }
+
+    /** O limite semanal do modelo mais preciso; sem plano conhecido (testes), 0. */
+    public int preciseLimit(UUID ownerId, String kind) {
+        if (properties.unlimitedUsers().contains(ownerId)) {
+            return AiProperties.UNLIMITED;
+        }
+        if (entitlements == null) {
+            return 0;
+        }
+        var limits = entitlements.limits(ownerId);
+        return "chapter".equals(kind) ? limits.rewritesPerWeek() : limits.preciseReviewsPerWeek();
     }
 
     /**
      * Uma chamada dentro da revisão aberta. Revisão de outra pessoa ou capítulo, vencida ou sem chamadas → 422
      * {@code review_run_invalid} (o app abre outra, gastando outro uso).
      */
-    public void useReview(UUID ownerId, UUID runId, UUID chapterId) {
+    public ReviewRun useReview(UUID ownerId, UUID runId, UUID chapterId) {
         if (!enabled()) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "ai_disabled",
                     "As sugestões de IA estão desligadas neste servidor.");
@@ -125,6 +161,7 @@ public class AiUsage {
             throw ApiException.unprocessable("review_run_invalid",
                     "Esta revisão terminou ou expirou. Toque em \"Revisão com IA\" para começar outra.");
         }
+        return runs.findById(runId).orElseThrow();
     }
 
     /**

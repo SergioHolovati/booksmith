@@ -93,7 +93,7 @@ class ManuscriptReader implements Manuscripts {
         return chapterRepository.findByIdAndDeletedAtIsNull(chapterId)
                 .filter(chapter -> chapter.getBookId().equals(bookId))
                 .map(chapter -> new ChapterBrief(chapter.getId(), chapter.getTitle(), chapter.getContentText(),
-                        chapter.getWordCount(), chapter.getCompletedAt() != null));
+                        chapter.getWordCount(), chapter.getCompletedAt() != null, chapter.ownWords()));
     }
 
     @Override

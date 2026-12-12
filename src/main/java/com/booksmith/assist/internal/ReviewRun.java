@@ -42,6 +42,15 @@ public class ReviewRun {
     @Column(nullable = false)
     private int calls;
 
+    /** Furos e continuidade com o modelo mais preciso (plano pago, dentro do limite da semana). */
+    @Column(nullable = false)
+    private boolean precise;
+
+    /** {@code review} (as cinco revisões), {@code rewrite} (melhorar parágrafos) ou {@code chapter} (reescrever inteiro). */
+    @Builder.Default
+    @Column(nullable = false)
+    private String kind = "review";
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

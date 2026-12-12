@@ -80,10 +80,31 @@ public class Chapter {
     @Column(name = "completed_at", insertable = false, updatable = false)
     private Instant completedAt;
 
+    /**
+     * Palavras que não foram escritas pelo autor (coladas, aceitas da IA), contadas a partir de 12/12/2026 (V83).
+     * Nunca passa do total do capítulo.
+     */
+    @Column(name = "foreign_words", nullable = false)
+    private int foreignWords;
+
+    /** As palavras escritas pelo autor. */
+    public int ownWords() {
+        return Math.max(0, wordCount - foreignWords);
+    }
+
+    /** Soma as palavras de fora salvas agora (o app conta as coladas e as aceitas da IA desde o último salvamento). */
+    void addForeignWords(int words) {
+        this.foreignWords = Math.min(wordCount, foreignWords + Math.max(0, Math.min(words, MAX_FOREIGN_PER_SAVE)));
+    }
+
+    /** O máximo que um salvamento pode somar (um capítulo colado inteiro cabe com folga). */
+    static final int MAX_FOREIGN_PER_SAVE = 200_000;
+
     void applyDocument(ManuscriptDocument document) {
         this.content = document.json();
         this.contentText = document.plainText();
         this.wordCount = document.wordCount();
+        this.foreignWords = Math.min(foreignWords, wordCount);
         this.contentHash = document.hash();
         this.schemaVersion = document.schemaVersion();
     }

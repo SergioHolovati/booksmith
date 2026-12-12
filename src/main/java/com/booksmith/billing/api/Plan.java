@@ -8,11 +8,11 @@ import java.time.Duration;
  */
 public enum Plan {
 
-    GRATIS("Grátis", new PlanLimits(1, 1, 15, 3, Duration.ofDays(7), 0, false, false, 100)),
+    GRATIS("Grátis", new PlanLimits(1, 1, 15, 3, Duration.ofDays(7), 0, false, false, 100, 0, 0)),
     ESCRITOR("Escritor", new PlanLimits(PlanLimits.UNLIMITED, PlanLimits.UNLIMITED, PlanLimits.UNLIMITED, 3,
-            Duration.ofDays(1), 4, true, false, 1024)),
+            Duration.ofDays(1), 4, true, false, 1024, 3, 5)),
     AUTOR("Autor", new PlanLimits(PlanLimits.UNLIMITED, PlanLimits.UNLIMITED, PlanLimits.UNLIMITED, 10,
-            Duration.ofDays(1), 12, true, true, 5120));
+            Duration.ofDays(1), 12, true, true, 5120, 6, 10));
 
     private final String label;
     private final PlanLimits limits;

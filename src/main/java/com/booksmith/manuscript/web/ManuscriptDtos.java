@@ -151,7 +151,8 @@ final class ManuscriptDtos {
     record RenameChapterRequest(@NotBlank @Size(max = 200) String title) {
     }
 
-    record SaveContentRequest(@NotNull JsonNode content) {
+    /** @param foreignWords palavras coladas ou aceitas da IA desde o último salvamento (opcional) */
+    record SaveContentRequest(@NotNull JsonNode content, Integer foreignWords) {
     }
 
     record ReorderRequest(@NotEmpty List<@NotNull UUID> chapterIds) {

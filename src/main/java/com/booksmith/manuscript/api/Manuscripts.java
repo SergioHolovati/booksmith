@@ -54,7 +54,12 @@ public interface Manuscripts {
      */
     java.util.Optional<ChapterBrief> chapterBrief(UUID ownerId, UUID bookId, UUID chapterId);
 
-    record ChapterBrief(UUID chapterId, String title, String text, int wordCount, boolean completed) {
+    /** @param ownWords as palavras escritas pelo autor (fora as coladas e as aceitas da IA, contadas desde 12/12/2026) */
+    record ChapterBrief(UUID chapterId, String title, String text, int wordCount, boolean completed, int ownWords) {
+
+        public ChapterBrief(UUID chapterId, String title, String text, int wordCount, boolean completed) {
+            this(chapterId, title, text, wordCount, completed, wordCount);
+        }
     }
 
     /** Livros da pessoa que se passam no universo (fora da lixeira), do mais antigo ao mais novo. */

@@ -10,6 +10,7 @@ import com.booksmith.identity.api.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -45,6 +46,16 @@ class AssistController {
     @PostMapping("/review/start")
     ReviewService.StartResult startReview(@RequestBody ReviewService.StartRequest request) {
         return reviewService.start(currentUser.id(), request);
+    }
+
+    /**
+     * Antes de abrir: as revisões com o modelo mais preciso e as reescritas inteiras que restam na semana, e as
+     * palavras escritas pelo autor no capítulo.
+     */
+    @GetMapping("/review/allowance")
+    ReviewService.Allowance reviewAllowance(@RequestParam UUID bookId,
+                                            @RequestParam UUID chapterId) {
+        return reviewService.allowance(currentUser.id(), bookId, chapterId);
     }
 
     /** Revisão do capítulo: a formatação (regras, livre) ou uma das revisões com IA, uma parte por vez. */

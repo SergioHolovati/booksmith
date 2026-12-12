@@ -36,7 +36,7 @@ class BookTextsServiceTest {
     private final Manuscripts manuscripts = mock(Manuscripts.class);
     private final Universes universes = mock(Universes.class);
     private final AiProperties properties = new AiProperties("anthropic", 3, 1,
-            new AiProperties.Anthropic("", "claude-haiku-5-5", null), null);
+            new AiProperties.Anthropic("", "claude-haiku-5-5", null, null), null);
     private final BookTextsService service = new BookTextsService(
             new AiUsage(model, properties, repository, runs, Clock.fixed(Instant.parse("2026-11-12T12:00:00Z"), ZoneOffset.UTC)),
             manuscripts, universes);

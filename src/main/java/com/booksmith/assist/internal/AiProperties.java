@@ -25,8 +25,15 @@ public record AiProperties(String provider, int dailyLimit, int concurrency, Ant
      * @param model       o modelo do dia a dia (revisão, sugestões, perguntas)
      * @param scriptModel o modelo do roteiro e dos momentos da novela, onde a precisão economiza vídeo; vazio = o
      *                    mesmo de {@code model}
+     * @param preciseModel o modelo mais preciso dos planos pagos (furos e continuidade, reescrever o capítulo
+     *                     inteiro); vazio = o mesmo de {@code model}
      */
-    public record Anthropic(String apiKey, String model, String scriptModel) {
+    public record Anthropic(String apiKey, String model, String scriptModel, String preciseModel) {
+
+        /** O modelo dos pedidos que precisam de mais precisão (planos pagos). */
+        public String preciseModelOrDefault() {
+            return preciseModel == null || preciseModel.isBlank() ? model : preciseModel;
+        }
 
         /** O modelo do roteiro da novela. */
         public String scriptModelOrDefault() {

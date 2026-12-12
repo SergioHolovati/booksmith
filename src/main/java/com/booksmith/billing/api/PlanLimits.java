@@ -14,9 +14,13 @@ import java.time.Duration;
  * @param epub               exportar em ePub
  * @param print              PDF para gráfica (PDF/X, CMYK) e capa completa para impressão
  * @param storageMb          espaço para imagens e PDFs enviados (os vídeos da novela ficam de fora: têm saldo próprio)
+ * @param preciseReviewsPerWeek revisões com IA nos últimos 7 dias em que furos e continuidade usam o modelo mais
+ *                           preciso (Sonnet); 0 = sempre o do dia a dia (Haiku)
+ * @param rewritesPerWeek    "Reescrever o capítulo inteiro" (Sonnet) nos últimos 7 dias; 0 = não tem
  */
 public record PlanLimits(int books, int universes, int charactersPerUniverse, int aiUses, Duration aiWindow,
-                         int illustrationsPerWeek, boolean epub, boolean print, int storageMb) {
+                         int illustrationsPerWeek, boolean epub, boolean print, int storageMb,
+                         int preciseReviewsPerWeek, int rewritesPerWeek) {
 
     public static final int UNLIMITED = Integer.MAX_VALUE;
 

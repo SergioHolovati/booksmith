@@ -79,7 +79,7 @@ class ChapterController {
                                            @RequestHeader(value = WritingStatsController.TIME_ZONE_HEADER, required = false) String timeZone,
                                            @RequestBody @Valid SaveContentRequest request) {
         Chapter chapter = chapterService.saveContent(currentUser.id(), chapterId, parseVersion(ifMatch), request.content(),
-                WritingStatsService.zone(timeZone));
+                WritingStatsService.zone(timeZone), request.foreignWords() == null ? 0 : request.foreignWords());
         return ResponseEntity.ok().eTag(etag(chapter)).body(SaveResult.from(chapter));
     }
 

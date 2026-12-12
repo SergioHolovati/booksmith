@@ -93,6 +93,11 @@ class IdeaModelConfig {
         }
 
         @Override
+        public ChapterDraft rewriteChapter(Prompt prompt) {
+            throw disabled();
+        }
+
+        @Override
         public List<FoundMoment> moments(Prompt prompt) {
             throw disabled();
         }

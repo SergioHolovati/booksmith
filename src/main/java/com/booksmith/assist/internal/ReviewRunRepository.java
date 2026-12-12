@@ -14,6 +14,9 @@ public interface ReviewRunRepository extends JpaRepository<ReviewRun, UUID> {
 
     long countByUserIdAndCreatedAtAfter(UUID userId, Instant after);
 
+    /** Revisões com o modelo mais preciso na janela (o limite semanal do plano). */
+    long countByUserIdAndPreciseTrueAndKindAndCreatedAtAfter(UUID userId, String kind, Instant after);
+
     List<ReviewRun> findAllByUserIdOrderByCreatedAtDesc(UUID userId);
 
     /**

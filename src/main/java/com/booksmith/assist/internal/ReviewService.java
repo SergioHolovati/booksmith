@@ -33,11 +33,27 @@ public class ReviewService {
 
     /** "Melhorar o capítulo": a IA reescreve os parágrafos e o autor aprova um por um. Roda sozinho. */
     static final String REWRITE = "rewrite";
+    /**
+     * "Reescrever o capítulo inteiro" (planos pagos, modelo mais preciso): o capítulo todo numa chamada, no tom e com
+     * o que o autor pediu. Roda sozinho, com a própria rodada e limite semanal.
+     */
+    static final String CHAPTER = "chapter";
     /** As revisões e o nome de cada uma no registro de uso. */
     static final Map<String, String> CHECKS = Map.of(
             "format", "formatação", "spelling", "ortografia", "style", "frases e estilo",
             "holes", "furos de roteiro", "continuity", "continuidade", "improvements", "melhorias no enredo",
-            REWRITE, "melhorar o capítulo");
+            REWRITE, "melhorar o capítulo", CHAPTER, "reescrever o capítulo");
+    /** As revisões que usam o modelo mais preciso quando a rodada é precisa (plano pago, dentro do limite). */
+    static final Set<String> PRECISE_CHECKS = Set.of("holes", "continuity");
+    /** Palavras escritas pelo autor no capítulo para liberar a reescrita inteira. */
+    static final int CHAPTER_MIN_OWN_WORDS = 1_000;
+    /** O maior capítulo que a reescrita inteira aceita (a resposta precisa caber numa chamada). */
+    static final int CHAPTER_MAX_CHARS = 60_000;
+    /** Tom, o que acrescentar e orientações livres: o tamanho de cada campo do pedido. */
+    static final int MAX_TONE = 200;
+    static final int MAX_WISH = 1_000;
+    /** Material da reescrita inteira: fichas e nomes, sem o resto do livro (custo). */
+    static final int CHAPTER_MATERIAL = 20_000;
     /** Na reescrita, a resposta tem o tamanho do trecho: partes menores, para caber e não demorar. */
     static final int REWRITE_PART = 6_000;
     /** O pedido do autor ("mais enxuto", "mais tensão"). */
@@ -74,7 +90,12 @@ public class ReviewService {
      * @param fromBlock o bloco onde começa a parte pedida ({@code nextBlock} da resposta anterior); vazio = a
      *                  primeira
      */
-    public record Request(UUID bookId, UUID chapterId, String check, String fromBlock, UUID runId, String request) {
+    public record Request(UUID bookId, UUID chapterId, String check, String fromBlock, UUID runId, String request,
+                          String tone, String additions, String notes) {
+
+        public Request(UUID bookId, UUID chapterId, String check, String fromBlock, UUID runId, String request) {
+            this(bookId, chapterId, check, fromBlock, runId, request, null, null, null);
+        }
 
         public Request(UUID bookId, UUID chapterId, String check, String fromBlock, UUID runId) {
             this(bookId, chapterId, check, fromBlock, runId, null);
@@ -88,7 +109,8 @@ public class ReviewService {
     /**
      * Abrir a revisão com IA de um capítulo.
      *
-     * @param kind {@code rewrite} abre o "Melhorar o capítulo"; vazio, as cinco revisões
+     * @param kind {@code rewrite} abre o "Melhorar o capítulo"; {@code chapter}, o "Reescrever o capítulo inteiro";
+     *             vazio, as cinco revisões
      */
     public record StartRequest(UUID bookId, UUID chapterId, String kind) {
 
@@ -97,8 +119,24 @@ public class ReviewService {
         }
     }
 
-    /** @param runId vai em cada chamada das revisões com IA ({@link Request#runId()}) */
-    public record StartResult(UUID runId, int remaining) {
+    /**
+     * @param runId            vai em cada chamada das revisões com IA ({@link Request#runId()})
+     * @param precise          furos e continuidade (ou a reescrita inteira) com o modelo mais preciso
+     * @param preciseRemaining quantas ainda restam com ele nos últimos 7 dias, depois desta
+     */
+    public record StartResult(UUID runId, int remaining, boolean precise, int preciseRemaining) {
+
+        public StartResult(UUID runId, int remaining) {
+            this(runId, remaining, false, 0);
+        }
+    }
+
+    /**
+     * O que o app mostra antes de abrir: quantas revisões precisas e reescritas inteiras restam na semana, o limite
+     * do plano e as palavras escritas pelo autor no capítulo (a reescrita inteira pede {@code minOwnWords}).
+     */
+    public record Allowance(int preciseRemaining, int preciseLimit, int chapterRemaining, int chapterLimit,
+                            int ownWords, int minOwnWords) {
     }
 
     /** As revisões que usam a IA (a formatação é por regras). */
@@ -119,9 +157,18 @@ public class ReviewService {
         }
     }
 
-    /** @param nextBlock onde começa a próxima parte; null quando o capítulo acabou */
+    /**
+     * @param nextBlock  onde começa a próxima parte; null quando o capítulo acabou
+     * @param paragraphs na reescrita inteira, o capítulo novo (um parágrafo por item); vazio nas outras
+     * @param summary    na reescrita inteira, o que mudou
+     */
     public record Result(List<Item> findings, String nextBlock, int part, int parts, int remaining, String provider,
-                         String model, boolean local) {
+                         String model, boolean local, List<String> paragraphs, String summary) {
+
+        public Result(List<Item> findings, String nextBlock, int part, int parts, int remaining, String provider,
+                      String model, boolean local) {
+            this(findings, nextBlock, part, parts, remaining, provider, model, local, List.of(), null);
+        }
     }
 
     /** "Revisão de ortografia: capítulo 3 (O farol), parte 1 de 2"; "Capítulo melhorado pela IA: capítulo 3…". */
@@ -131,6 +178,8 @@ public class ReviewService {
         String part = parts > 1 ? (en ? ", part " : ", parte ") + (index + 1) + (en ? " of " : " de ") + parts : "";
         String kind = REWRITE.equals(check)
                 ? (en ? "Improved by AI: chapter " : "Capítulo melhorado pela IA: capítulo ")
+                : CHAPTER.equals(check)
+                ? (en ? "Rewritten by AI: chapter " : "Capítulo reescrito pela IA: capítulo ")
                 : (en ? "Review (" + check + "): chapter " : "Revisão de " + CHECKS.get(check) + ": capítulo ");
         return kind + chapter.position() + name + part;
     }
@@ -165,13 +214,20 @@ public class ReviewService {
         boolean rules = "format".equals(check);
         BookText book = manuscripts.bookText(ownerId, request.bookId());
         ChapterText chapter = chapter(book, request.chapterId());
+        if (CHAPTER.equals(check)) {
+            return rewriteChapter(ownerId, request, book, chapter);
+        }
         List<List<Block>> parts = parts(chapter.blocks(), partSize(check));
         if (parts.isEmpty()) {
             throw ApiException.unprocessable("chapter_empty", "O capítulo ainda não tem texto para revisar.");
         }
+        ReviewRun run = null;
         if (!rules) {
             // A cota foi gasta ao abrir a revisão: aqui só confere a revisão aberta e conta a chamada
-            usage.useReview(ownerId, request.runId(), chapter.chapterId());
+            run = usage.useReview(ownerId, request.runId(), chapter.chapterId());
+            if (CHAPTER.equals(run.getKind())) {
+                throw runInvalid();
+            }
         }
         if (rules) {
             // Formatação: regras, sem IA e sem gastar a cota; o capítulo todo de uma vez, comparado com o livro
@@ -193,7 +249,9 @@ public class ReviewService {
                 : Prompts.review(check, label, storyMaterial(ownerId, request.bookId(), book, chapter),
                 STORY_MATERIAL, render(part));
 
-        IdeaModel model = usage.model();
+        boolean precise = run != null && run.isPrecise() && "review".equals(run.getKind())
+                && PRECISE_CHECKS.contains(check);
+        IdeaModel model = precise ? usage.model().precise() : usage.model();
         List<Item> items = usage.run(ownerId, "review", check, "review",
                 () -> locate(model.findings(prompt), part, check), List::size);
         String next = index + 1 < parts.size() ? parts.get(index + 1).getFirst().blockId() : null;
@@ -214,14 +272,122 @@ public class ReviewService {
             throw invalid("Diga qual capítulo revisar.");
         }
         ChapterText chapter = chapter(manuscripts.bookText(ownerId, request.bookId()), request.chapterId());
+        if (CHAPTER.equals(request.kind())) {
+            return startChapter(ownerId, request.bookId(), chapter);
+        }
         int calls = REWRITE.equals(request.kind())
                 ? parts(chapter.blocks(), REWRITE_PART).size()
                 : AI_CHECKS.stream().mapToInt(c -> parts(chapter.blocks(), partSize(c)).size()).sum();
         if (calls == 0) {
             throw ApiException.unprocessable("chapter_empty", "O capítulo ainda não tem texto para revisar.");
         }
-        UUID runId = usage.startReview(ownerId, chapter.chapterId(), calls + RETRY_CALLS);
-        return new StartResult(runId, usage.remaining(ownerId));
+        boolean rewrite = REWRITE.equals(request.kind());
+        boolean precise = !rewrite && usage.preciseRemaining(ownerId, "review") > 0;
+        UUID runId = usage.startReview(ownerId, chapter.chapterId(), calls + RETRY_CALLS, rewrite ? REWRITE : "review",
+                precise);
+        return new StartResult(runId, usage.remaining(ownerId), precise,
+                rewrite ? 0 : usage.preciseRemaining(ownerId, "review"));
+    }
+
+    /** O que resta na semana do modelo mais preciso e as palavras do autor no capítulo (o app mostra antes). */
+    public Allowance allowance(UUID ownerId, UUID bookId, UUID chapterId) {
+        int own = manuscripts.chapterBrief(ownerId, bookId, chapterId)
+                .orElseThrow(() -> ApiException.notFound("chapter_not_found", "Capítulo não encontrado."))
+                .ownWords();
+        return new Allowance(usage.preciseRemaining(ownerId, "review"), usage.preciseLimit(ownerId, "review"),
+                usage.preciseRemaining(ownerId, CHAPTER), usage.preciseLimit(ownerId, CHAPTER), own,
+                CHAPTER_MIN_OWN_WORDS);
+    }
+
+    /**
+     * Abre a reescrita inteira: só nos planos pagos, dentro do limite da semana, com 1000 palavras escritas pelo
+     * autor e o capítulo cabendo numa chamada. Gasta um uso da cota, como as outras revisões.
+     */
+    private StartResult startChapter(UUID ownerId, UUID bookId, ChapterText chapter) {
+        if (usage.preciseLimit(ownerId, CHAPTER) <= 0) {
+            throw new ApiException(org.springframework.http.HttpStatus.FORBIDDEN, "rewrite_chapter_plan",
+                    "Reescrever o capítulo inteiro é dos planos Escritor e Autor. Veja os planos para liberar.");
+        }
+        int left = usage.preciseRemaining(ownerId, CHAPTER);
+        if (left <= 0) {
+            throw new ApiException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "rewrite_chapter_week",
+                    "Você já usou as %d reescritas do capítulo inteiro dos últimos 7 dias."
+                            .formatted(usage.preciseLimit(ownerId, CHAPTER)))
+                    .withArgs(usage.preciseLimit(ownerId, CHAPTER));
+        }
+        int own = manuscripts.chapterBrief(ownerId, bookId, chapter.chapterId()).map(Manuscripts.ChapterBrief::ownWords)
+                .orElse(0);
+        if (own < CHAPTER_MIN_OWN_WORDS) {
+            throw ApiException.unprocessable("rewrite_chapter_words",
+                            ("Para reescrever o capítulo inteiro, ele precisa ter %d palavras escritas por você (texto "
+                                    + "colado ou aceito da IA não conta). Agora tem %d.")
+                                    .formatted(CHAPTER_MIN_OWN_WORDS, own))
+                    .withArgs(CHAPTER_MIN_OWN_WORDS, own);
+        }
+        if (render(textBlocks(chapter)).length() > CHAPTER_MAX_CHARS) {
+            throw ApiException.unprocessable("rewrite_chapter_long",
+                    "Este capítulo é longo demais para reescrever de uma vez. Divida em dois ou use \"Melhorar o "
+                            + "capítulo\", que vai por partes.");
+        }
+        UUID runId = usage.startReview(ownerId, chapter.chapterId(), 1 + RETRY_CALLS, CHAPTER, true);
+        return new StartResult(runId, usage.remaining(ownerId), true, usage.preciseRemaining(ownerId, CHAPTER));
+    }
+
+    /**
+     * A reescrita inteira: o capítulo todo numa chamada, com o modelo mais preciso. A resposta volta em parágrafos
+     * para o app mostrar lado a lado; fica também nas notas do livro (o autor pode fechar a gaveta e voltar).
+     */
+    private Result rewriteChapter(UUID ownerId, Request request, BookText book, ChapterText chapter) {
+        ReviewRun run = usage.useReview(ownerId, request.runId(), chapter.chapterId());
+        if (!CHAPTER.equals(run.getKind())) {
+            throw runInvalid();
+        }
+        List<Block> blocks = textBlocks(chapter);
+        if (blocks.isEmpty()) {
+            throw ApiException.unprocessable("chapter_empty", "O capítulo ainda não tem texto para revisar.");
+        }
+        String label = "o capítulo " + chapter.position()
+                + (chapter.title() == null || chapter.title().isBlank() ? "" : " (\"" + chapter.title() + "\")");
+        IdeaModel.Prompt prompt = Prompts.rewriteChapter(label, chapterMaterial(ownerId, request.bookId(), book),
+                CHAPTER_MATERIAL, clip(request.tone(), MAX_TONE), clip(request.additions(), MAX_WISH),
+                clip(request.notes(), MAX_WISH), render(blocks));
+        IdeaModel model = usage.model().precise();
+        IdeaModel.ChapterDraft draft = usage.run(ownerId, "review", CHAPTER, "review",
+                () -> model.rewriteChapter(prompt), d -> d.paragraphs() == null ? 0 : d.paragraphs().size());
+        List<String> paragraphs = draft.paragraphs() == null ? List.of() : draft.paragraphs().stream()
+                .filter(p -> p != null && !p.isBlank()).map(String::strip).toList();
+        if (paragraphs.isEmpty()) {
+            throw new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "ai_bad_answer",
+                    "A IA não conseguiu reescrever agora. Tente de novo.").withMessageKey("ai_bad_answer.1");
+        }
+        String summary = clip(draft.summary(), MAX_SUGGESTION);
+        notes.saveAi(ownerId, request.bookId(), BookNotes.REVIEW, noteTitle(CHAPTER, chapter, 0, 1),
+                (summary.isEmpty() ? "" : summary + "\n\n") + String.join("\n\n", paragraphs), chapter.chapterId());
+        return new Result(List.of(), null, 1, 1, usage.remaining(ownerId), model.provider(), model.model(),
+                model.local(), paragraphs, summary);
+    }
+
+    /** A reescrita inteira: a sinopse, os nomes e as fichas, sem o resto do livro (o custo fica previsível). */
+    private List<Section> chapterMaterial(UUID ownerId, UUID bookId, BookText book) {
+        List<Section> material = new ArrayList<>();
+        material.add(Section.of("Sinopse do livro", manuscripts.bookContent(ownerId, bookId).synopsis()));
+        material.addAll(spellingMaterial(book));
+        if (book.universeId() != null) {
+            Universes.Brief brief = universes.brief(book.universeId(), null);
+            material.add(Section.list("Personagens (fichas)", brief.characters()));
+            material.add(Section.list("Relações entre personagens", brief.relations()));
+            material.add(Section.list("Lugares (fichas)", brief.places()));
+        }
+        return material;
+    }
+
+    private static List<Block> textBlocks(ChapterText chapter) {
+        return chapter.blocks().stream().filter(b -> b.text() != null && !b.text().isBlank()).toList();
+    }
+
+    private static ApiException runInvalid() {
+        return ApiException.unprocessable("review_run_invalid",
+                "Esta revisão terminou ou expirou. Toque em \"Revisão com IA\" para começar outra.");
     }
 
     private static ChapterText chapter(BookText book, UUID chapterId) {
