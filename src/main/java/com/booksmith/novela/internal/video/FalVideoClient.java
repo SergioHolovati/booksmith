@@ -210,7 +210,7 @@ class FalVideoClient implements VideoModel {
         Map<String, Object> body = body(shot);
         JsonNode started;
         try {
-            started = http.post().uri("https://queue.fal.run/" + properties.model())
+            started = http.post().uri("https://queue.fal.run/" + endpoint(shot))
                     .header("Authorization", "Key " + keyOf(shot.apiKey()))
                     .contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON)
                     .body(body).retrieve().body(JsonNode.class);
@@ -246,6 +246,27 @@ class FalVideoClient implements VideoModel {
         return job;
     }
 
+    /** Sem quadro nem vídeo (Grátis): o pedido só com texto. */
+    static boolean textOnly(Shot shot) {
+        return shot.frame() == null && shot.video() == null;
+    }
+
+    /**
+     * O modelo do pedido: só com texto, o text-to-video da mesma família do Seedance (o reference-to-video quer
+     * imagem ou vídeo); os outros modelos (Kling) animam um quadro e não fazem vídeo só de texto.
+     */
+    String endpoint(Shot shot) {
+        if (!textOnly(shot)) {
+            return properties.model();
+        }
+        if (!properties.seedance() || !properties.model().endsWith("/reference-to-video")) {
+            throw ApiException.unprocessable("novela_video_text_unavailable",
+                    "O gerador de vídeo atual não faz vídeo só do texto. Fale com o suporte.");
+        }
+        return properties.model().substring(0, properties.model().length() - "reference-to-video".length())
+                + "text-to-video";
+    }
+
     /**
      * Seedance: o quadro e as referências vão em {@code image_urls} (o prompt cita {@code @Image1}…), vertical, com
      * som. Kling e os outros de imagem para vídeo: só o quadro, em {@code image_url}.
@@ -265,6 +286,13 @@ class FalVideoClient implements VideoModel {
             return body;
         }
         body.put("duration", String.valueOf(lengthOf(shot.seconds())));
+        if (properties.seedance() && textOnly(shot)) {
+            // Text-to-video: só o texto, vertical, com som (sem task nem image_urls)
+            body.put("resolution", shot.resolution() != null ? shot.resolution() : properties.resolution());
+            body.put("aspect_ratio", "9:16");
+            body.put("generate_audio", true);
+            return body;
+        }
         if (properties.seedance()) {
             List<String> images = new ArrayList<>();
             images.add(shot.frame());

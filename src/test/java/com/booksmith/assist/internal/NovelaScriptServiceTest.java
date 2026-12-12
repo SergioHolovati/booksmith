@@ -216,4 +216,15 @@ class NovelaScriptServiceTest {
                 .contains("NOVELA INFANTIL", "Nenhum romance", "beijo", "Nenhuma violência", "terror",
                         "versão infantil");
     }
+
+    @Test
+    void inThePlanWithShortScenesEverySceneIsCutToTheMaximum() {
+        var longer = new NovelaScripts.Scene("a", "", List.of(), null, null, "wide", "static", "", 15);
+        var shorter = new NovelaScripts.Scene("b", "", List.of(), null, null, "wide", "static", "", 5);
+        var unset = new NovelaScripts.Scene("c", "", List.of(), null, null, "wide", "static", "", null);
+        assertThat(NovelaScriptService.upTo(List.of(longer, shorter, unset), 5))
+                .extracting(NovelaScripts.Scene::seconds).containsExactly(5, 5, null);
+        assertThat(NovelaScriptService.upTo(List.of(longer), 15)).containsExactly(longer);
+        assertThat(NovelaScriptService.SHORT_SCENES_RULE.formatted(5)).contains("no máximo 5 segundos");
+    }
 }

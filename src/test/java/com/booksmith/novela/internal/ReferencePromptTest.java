@@ -98,4 +98,17 @@ class ReferencePromptTest {
                 new NovelaModel.Line(null, "Corre!", null));
         assertThat(SceneLines.caption(clean)).isEqualTo("Te achei. Corre!");
     }
+
+    @Test
+    void theTextOnlyVideoDescribesEachCharacterFromTheSheetAndHasNoImageReference() {
+        var cast = List.of(new ScenePrompts.Described("Lia", "adulta, 30 anos", "cabelo ruivo, olhos verdes"),
+                new ScenePrompts.Described("Wendigo", null, ""));
+        String prompt = ScenePrompts.textPrompt(scene("Te achei.", "rouca"), "mais devagar", "realistic", cast,
+                java.util.Map.of(WENDIGO, "Wendigo"), 5);
+        assertThat(prompt).contains("SCENE: A criatura vira a cabeça para ele.",
+                        "CHARACTERS: Lia (adulta, 30 anos, cabelo ruivo, olhos verdes). Wendigo. ",
+                        "Wendigo says in Brazilian Portuguese", "No text, no subtitles")
+                .doesNotContain("@Image", "@Video")
+                .endsWith("Important change from the previous attempt: mais devagar");
+    }
 }

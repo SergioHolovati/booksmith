@@ -62,6 +62,19 @@ public class AiUsage {
         return model;
     }
 
+    /** O que o plano libera na novela; as contas sem limite e os testes (sem planos) ficam com o dos pagos. */
+    public com.booksmith.billing.api.NovelaLimits novelaLimits(UUID ownerId) {
+        if (entitlements == null || properties.unlimitedUsers().contains(ownerId)) {
+            return com.booksmith.billing.api.NovelaLimits.PRECISE;
+        }
+        return com.booksmith.billing.api.NovelaLimits.of(entitlements.plan(ownerId));
+    }
+
+    /** O modelo do roteiro da novela pelo plano: o do roteiro (Sonnet) nos pagos; o do dia a dia (Haiku) no Grátis. */
+    public IdeaModel novelaModel(UUID ownerId) {
+        return novelaLimits(ownerId).preciseScript() ? model : model.basicScript();
+    }
+
     public boolean enabled() {
         return !"off".equals(model.provider());
     }

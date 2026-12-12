@@ -40,6 +40,18 @@ public class NovelaService {
     private final CharacterSheets sheets;
     private final Clock clock;
     private final NovelaProperties properties;
+    /** O que o plano libera (null nos testes de unidade: tudo, com folha). */
+    private NovelaTiers tiers;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTiers(NovelaTiers tiers) {
+        this.tiers = tiers;
+    }
+
+    /** O plano da conta tem imagens de referência (sem: o elenco vai só pela descrição em texto). */
+    boolean images(UUID ownerId) {
+        return tiers == null || tiers.of(ownerId).images();
+    }
 
     NovelaService(JdbcClient jdbc, Manuscripts manuscripts, Universes universes, CharacterSheets sheets, Clock clock,
                   NovelaProperties properties) {
@@ -90,6 +102,7 @@ public class NovelaService {
         String style = novelaId.map(id -> jdbc.sql("select style from novela.novelas where id = :id").param("id", id)
                 .query(String.class).single()).orElse(null);
         boolean kids = novelaId.map(this::kids).orElse(false);
+        boolean images = images(ownerId);
         Map<UUID, Object[]> stored = new HashMap<>();
         novelaId.ifPresent(id -> jdbc.sql("""
                         select character_id, sheet_image_id, approved_at, example_image_id, face_image_ids
@@ -117,7 +130,7 @@ public class NovelaService {
                 universes.imageUrl(book.universeId(), face).ifPresent(u -> faces.add(new Face(face, u)));
             }
             cast.add(new CastMember(character.id(), character.name(), missing(character), url == null ? null : sheet,
-                    url, url != null && row[1] != null, exampleUrl == null ? null : example, exampleUrl, faces));
+                    url, row != null && row[1] != null && (url != null || !images), exampleUrl == null ? null : example, exampleUrl, faces));
         }
         return new Novela(bookId, book.title(), style, cast, kids);
     }
@@ -328,13 +341,29 @@ public class NovelaService {
                 .param("novela", novela).param("character", characterId).query(UUID.class).optional().orElse(null);
     }
 
-    /** O autor aprova (ou desaprova) a folha atual. */
+    /**
+     * O autor aprova (ou desaprova) a folha atual. No plano sem imagens (Grátis), aprova o personagem pela ficha: o
+     * vídeo leva a descrição em texto.
+     */
     @Transactional
     public Novela approve(UUID ownerId, UUID bookId, UUID characterId, boolean approved) {
         Manuscripts.BookBrief book = book(ownerId, bookId);
         character(book, characterId);
         UUID novela = novelaId(bookId).orElseThrow(() -> ApiException.unprocessable("novela_style_required",
                 "Escolha primeiro o estilo da novela."));
+        if (!images(ownerId)) {
+            // Sem imagens (Grátis): aprova o personagem como está na ficha; o vídeo leva a descrição em texto
+            Timestamp now = Timestamp.from(Instant.now(clock));
+            jdbc.sql("""
+                            insert into novela.cast_members (novela_id, character_id, approved_at, updated_at)
+                            values (:novela, :character, :at, :now)
+                            on conflict (novela_id, character_id) do update
+                               set approved_at = excluded.approved_at, updated_at = excluded.updated_at
+                            """)
+                    .param("novela", novela).param("character", characterId).param("at", approved ? now : null)
+                    .param("now", now).update();
+            return get(ownerId, bookId);
+        }
         int changed = jdbc.sql("""
                         update novela.cast_members set approved_at = :at, updated_at = :now
                          where novela_id = :novela and character_id = :character and sheet_image_id is not null

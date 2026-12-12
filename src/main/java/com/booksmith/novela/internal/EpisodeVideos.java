@@ -82,7 +82,8 @@ public class EpisodeVideos {
                     "Para refazer o episódio com uma mudança, todas as cenas precisam ter o vídeo pronto.");
         }
         List<Scene> todo = redo ? episode.scenes() : missing(episode);
-        long unapproved = todo.stream().filter(s -> !s.frameApproved()).count();
+        // Grátis: o vídeo sai direto do texto, sem quadro para aprovar
+        long unapproved = todo.stream().filter(s -> sceneVideos.needsFrame(ownerId, s)).count();
         if (unapproved > 0) {
             throw ApiException.unprocessable("novela_episode_frames_pending",
                     "Aprove o quadro de todas as cenas antes: faltam %d.".formatted(unapproved)).withArgs(unapproved);
@@ -100,9 +101,9 @@ public class EpisodeVideos {
             if (apiKey == null) {
                 long total = 0;
                 for (Scene scene : todo) {
-                    int seconds = redo ? video.seconds()
-                            : video.lengthOf(scene.seconds() == null ? 0 : scene.seconds());
-                    total += sceneVideos.walletPrice(ownerId, resolution, seconds, redo);
+                    int seconds = redo ? video.seconds() : sceneVideos.secondsFor(ownerId, scene);
+                    total += sceneVideos.walletPrice(ownerId, sceneVideos.resolutionFor(ownerId, resolution),
+                            seconds, redo);
                 }
                 sceneVideos.requireBalance(ownerId, total);
             }

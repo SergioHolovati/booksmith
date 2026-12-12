@@ -203,6 +203,26 @@ class FalVideoClientTest {
     }
 
     /** Relógio que o teste avança. */
+    @Test
+    void withoutFrameTheSeedanceRequestGoesToTextToVideoWithoutImages() {
+        var seedance = new FalVideoClient(RestClient.builder(),
+                new VideoProperties("fal", "chave", VideoProperties.SEEDANCE, 5, "720p", null, null, null), clock);
+        var text = new VideoModel.Shot("cena", null, java.util.List.of(), null, null, null, 5, "720p");
+        assertThat(seedance.endpoint(text)).isEqualTo("bytedance/seedance-2.5/us/text-to-video");
+        assertThat(seedance.body(text)).containsEntry("prompt", "cena").containsEntry("duration", "5")
+                .containsEntry("resolution", "720p").containsEntry("aspect_ratio", "9:16")
+                .containsEntry("generate_audio", true).doesNotContainKeys("image_urls", "task", "image_url");
+        var framed = new VideoModel.Shot("cena", "https://x/quadro.jpg", java.util.List.of());
+        assertThat(seedance.endpoint(framed)).isEqualTo(VideoProperties.SEEDANCE);
+    }
+
+    @Test
+    void aModelThatOnlyAnimatesAFrameRefusesTheTextOnlyVideo() {
+        var text = new VideoModel.Shot("cena", null, java.util.List.of(), null, null, null, 5);
+        assertThatThrownBy(() -> client.endpoint(text)).isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).getCode()).isEqualTo("novela_video_text_unavailable");
+    }
+
     static final class MutableClock extends java.time.Clock {
         private java.time.Instant now = java.time.Instant.parse("2026-11-30T12:00:00Z");
 

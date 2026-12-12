@@ -189,6 +189,60 @@ final class ScenePrompts {
         out.append("LIGHTING: ").append(light.isEmpty() ? "as in @Image1, from its visible light sources" : light)
                 .append("; consistent across the shot. ");
         out.append("PERFORMANCE: natural, subtle acting, real weight and physics, eyes alive. ");
+        appendAudio(out, scene, names, seconds);
+        if (change != null && !change.isBlank()) {
+            out.append(" Important change from the previous attempt: ").append(change.strip());
+        }
+        return out.toString();
+    }
+
+    /** Quem aparece, pela ficha (Grátis: sem folha): o nome, a idade aparente e os traços. */
+    record Described(String name, String apparentAge, String look) {
+    }
+
+    /**
+     * O pedido só com texto (Grátis, sem quadro nem folha): o mesmo formato em blocos, com cada personagem descrito
+     * pela ficha, para o rosto e a roupa não variarem entre as cenas.
+     *
+     * @param names o nome de cada personagem do elenco (para dizer quem fala cada fala)
+     */
+    static String textPrompt(Scene scene, String change, String style, List<Described> cast, Map<UUID, String> names,
+                             int seconds) {
+        StringBuilder out = new StringBuilder();
+        out.append("GLOBAL STYLE: ").append(styleWords(style)).append(", ").append(filmLook(style))
+                .append(". Vertical 9:16 cinematic short drama, 24 fps, 180 degree shutter, motivated light only. ")
+                .append("No text, no subtitles, no captions, no watermark. ");
+        out.append("SCENE: ").append(scene.description().strip()).append(' ');
+        if (!cast.isEmpty()) {
+            out.append("CHARACTERS: ");
+            for (Described member : cast) {
+                out.append(member.name());
+                String age = member.apparentAge() == null ? "" : member.apparentAge().strip();
+                String look = member.look() == null ? "" : member.look().strip();
+                if (!age.isEmpty() || !look.isEmpty()) {
+                    out.append(" (").append(age).append(!age.isEmpty() && !look.isEmpty() ? ", " : "").append(look)
+                            .append(')');
+                }
+                out.append(". ");
+            }
+            out.append("Same faces, hair and clothing all through the shot; nobody else appears. ");
+        }
+        String camera = camera(scene.cameraShot(), scene.cameraMove());
+        out.append("CAMERA: ").append(camera.isEmpty() ? "slow subtle motivated camera move" : camera)
+                .append(". Physical cine lens, rectilinear, keep screen direction, no drone float, no speed ramps. ");
+        String light = scene.lighting() == null ? "" : scene.lighting().strip();
+        out.append("LIGHTING: ").append(light.isEmpty() ? "natural, from the visible light sources" : light)
+                .append("; consistent across the shot. ");
+        out.append("PERFORMANCE: natural, subtle acting, real weight and physics, eyes alive. ");
+        appendAudio(out, scene, names, seconds);
+        if (change != null && !change.isBlank()) {
+            out.append(" Important change from the previous attempt: ").append(change.strip());
+        }
+        return out.toString();
+    }
+
+    /** O bloco do áudio: as falas na ordem, com o tempo de cada uma, o som do lugar e nada de música. */
+    private static void appendAudio(StringBuilder out, Scene scene, Map<UUID, String> names, int seconds) {
         out.append("AUDIO: ");
         List<Line> lines = spoken(scene);
         List<Double> starts = lineStarts(lines.size(), seconds);
@@ -204,10 +258,6 @@ final class ScenePrompts {
         }
         out.append(lines.isEmpty() ? "Nobody speaks. " : "Nothing else is spoken; every line is a complete sentence. ");
         out.append("Natural ambient sound and foley matching the place. No music.");
-        if (change != null && !change.isBlank()) {
-            out.append(" Important change from the previous attempt: ").append(change.strip());
-        }
-        return out.toString();
     }
 
     static String editPrompt(String change, List<Cast> cast) {

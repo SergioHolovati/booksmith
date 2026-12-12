@@ -44,6 +44,7 @@ class NovelaController {
     private final com.booksmith.novela.internal.VideoKeys keys;
     private final NovelaWorld world;
     private final NovelaJobs jobs;
+    private final com.booksmith.novela.internal.NovelaTiers tiers;
     private final CurrentUser currentUser;
 
     /** As imagens em geração (e as que terminaram há pouco) e as que estão na revisão da equipe. */
@@ -59,6 +60,16 @@ class NovelaController {
     @GetMapping("/novela/access")
     Access access() {
         return new Access(novelas.available(currentUser.id()));
+    }
+
+    /**
+     * O que o plano da conta libera na novela: roteiro preciso, imagens de referência, versões por cena, resolução e
+     * duração máxima da cena (o app esconde rostos, folhas e quadros no plano sem imagens).
+     */
+    @GetMapping("/novela/plan")
+    com.booksmith.billing.api.NovelaLimits plan() {
+        novelas.requireAvailable(currentUser.id());
+        return tiers.of(currentUser.id());
     }
 
     /** De onde sai o crédito do vídeo: a chave da fal.ai do autor ou o do Booksmith; e o saldo, se der para ler. */
@@ -144,6 +155,7 @@ class NovelaController {
     @PutMapping(BASE + "/cast/{characterId}/example")
     NovelaService.Novela setExample(@PathVariable UUID bookId, @PathVariable UUID characterId,
                                     @RequestBody @Valid ExampleRequest request) {
+        tiers.requireImages(currentUser.id());
         return novelas.setExample(currentUser.id(), bookId, characterId, request.dataUrl());
     }
 
@@ -400,6 +412,7 @@ class NovelaController {
     @PutMapping(BASE + "/world/{itemId}/example")
     NovelaWorld.Item worldExample(@PathVariable UUID bookId, @PathVariable UUID itemId,
                                   @RequestBody @Valid ExampleRequest request) {
+        tiers.requireImages(currentUser.id());
         return world.setExample(currentUser.id(), bookId, itemId, request.dataUrl());
     }
 
@@ -432,6 +445,7 @@ class NovelaController {
     @PutMapping(BASE + "/scenes/{sceneId}/direction")
     NovelaModel.Scene direction(@PathVariable UUID bookId, @PathVariable UUID sceneId,
                                 @RequestBody DirectionRequest request) {
+        tiers.requireSeconds(currentUser.id(), request.seconds());
         return studio.direct(currentUser.id(), bookId, sceneId, request.cameraShot(), request.cameraMove(),
                 request.lighting(), request.seconds());
     }

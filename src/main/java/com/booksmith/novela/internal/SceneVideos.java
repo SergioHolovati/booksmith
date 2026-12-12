@@ -57,6 +57,34 @@ public class SceneVideos {
         this.wallet = wallet;
     }
 
+    /** O que o plano libera (null nos testes de unidade: tudo, como nos planos pagos). */
+    private NovelaTiers tiers;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTiers(NovelaTiers tiers) {
+        this.tiers = tiers;
+    }
+
+    com.booksmith.billing.api.NovelaLimits limits(UUID ownerId) {
+        return tiers == null ? com.booksmith.billing.api.NovelaLimits.PRECISE : tiers.of(ownerId);
+    }
+
+    /** A resolução do pedido: o rascunho como veio (480p); o final, a do plano (Grátis 720p, pagos 1080p). */
+    String resolutionFor(UUID ownerId, String resolution) {
+        return resolution != null ? resolution : tiers == null ? null : limits(ownerId).resolution();
+    }
+
+    /** A duração do vídeo da cena: a escolhida (ou a do gerador), até o máximo do plano. */
+    int secondsFor(UUID ownerId, Scene scene) {
+        return Math.min(video.lengthOf(scene.seconds() == null ? 0 : scene.seconds()),
+                limits(ownerId).maxSceneSeconds());
+    }
+
+    /** O vídeo sai do quadro aprovado (planos com imagens) ou direto do texto (Grátis): aqui, se falta o quadro. */
+    boolean needsFrame(UUID ownerId, Scene scene) {
+        return limits(ownerId).images() && !scene.frameApproved();
+    }
+
     /** Quantos créditos o vídeo usa desta conta (0 = não sai dos créditos: casa ou chave própria). */
     long walletPrice(UUID ownerId, String resolution, int seconds, boolean edit) {
         if (wallet == null || !keys.paysWithWallet(ownerId)) {
@@ -261,7 +289,9 @@ public class SceneVideos {
         // Novela infantil: o pedido de mudança no rigor de quando há criança, com qualquer elenco
         String what = requireChange(change, edit,
                 !novela.kids() && adultsOnly(reads.universeOf(ownerId, bookId), scene.characterIds()));
-        if (!scene.frameApproved()) {
+        boolean images = limits(ownerId).images();
+        resolution = resolutionFor(ownerId, resolution);
+        if (images && !scene.frameApproved()) {
             throw ApiException.unprocessable("novela_frame_not_approved",
                     "Aprove o quadro da cena antes do vídeo: é dele que o vídeo sai.");
         }
@@ -277,11 +307,18 @@ public class SceneVideos {
             return submit(ownerId, bookId, sceneId, forAudience(withResolution(editShot(video, bookId, scene, what,
                     novela, universeId), resolution), novela), apiKey);
         }
+        int seconds = secondsFor(ownerId, scene);
+        if (!images) {
+            // Grátis: vídeo direto do texto, com o elenco pela descrição da ficha (sem quadro nem folha)
+            VideoModel.Shot text = new VideoModel.Shot(ScenePrompts.textPrompt(scene, what, novela.style(),
+                    describedCast(ownerId, bookId, scene, novela), names(novela), seconds), null, List.of(), null,
+                    null, null, seconds);
+            return submit(ownerId, bookId, sceneId, forAudience(withResolution(text, resolution), novela), apiKey);
+        }
         String image = imageReference(universeId, scene.frameImageId())
                 .orElseThrow(() -> ApiException.unprocessable("novela_frame_missing", "O quadro não está mais na galeria.").withMessageKey("novela_frame_missing.4"));
         // Continuidade (só nos geradores que aceitam): a cena anterior pronta, no mesmo cenário, vai como @Video1
         String previous = video.canContinue() ? previousVideo(bookId, scene) : null;
-        int seconds = video.lengthOf(scene.seconds() == null ? 0 : scene.seconds());
         VideoModel.Shot shot = video.usesReferences()
                 ? shot(bookId, scene, what, image, novela, universeId, seconds, previous)
                 : new VideoModel.Shot(ScenePrompts.motionPrompt(scene, what), image, List.of(), null, null, null,
@@ -407,6 +444,29 @@ public class SceneVideos {
         log.info("Vídeo pedido para a cena {} ({} {}, {} s{})", sceneId, PROVIDER, video.model(), seconds,
                 shot.video() != null ? ", ajuste do vídeo atual" : shot.previous() != null ? ", continuando a anterior" : "");
         return reads.scene(ownerId, bookId, sceneId);
+    }
+
+    /** Quem aparece na cena com a descrição da ficha (idade e traços), para o vídeo direto do texto. */
+    private List<ScenePrompts.Described> describedCast(UUID ownerId, UUID bookId, Scene scene,
+                                                        NovelaService.Novela novela) {
+        Map<UUID, NovelaService.CastMember> members = castById(novela);
+        Map<UUID, Universes.KnownEntity> known = reads.known(bookId, ownerId);
+        List<ScenePrompts.Described> cast = new ArrayList<>();
+        for (UUID id : scene.characterIds()) {
+            NovelaService.CastMember member = members.get(id);
+            if (member == null) {
+                continue;
+            }
+            var brief = NovelaStudio.castMember(member, known);
+            cast.add(new ScenePrompts.Described(member.name(), brief.apparentAge(), brief.look()));
+        }
+        return cast;
+    }
+
+    private static Map<UUID, String> names(NovelaService.Novela novela) {
+        Map<UUID, String> names = new LinkedHashMap<>();
+        novela.cast().forEach(m -> names.put(m.characterId(), m.name()));
+        return names;
     }
 
     /** O pedido com referências: o quadro aprovado e a folha de cada personagem que aparece (ver ScenePrompts). */

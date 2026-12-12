@@ -30,6 +30,8 @@ class ClaudeIdeas implements IdeaModel {
     private final AnthropicClient client;
     private final String model;
     private final String scriptModel;
+    /** O esforço do roteiro: alto no modelo do roteiro; nenhum no básico (o Haiku vai como no dia a dia). */
+    private final OutputConfig.Effort scriptEffort;
     /** O modelo mais preciso (Sonnet) dos planos pagos; o mesmo de {@code model} se não houver. */
     private final String preciseModel;
     /** Onde vai o custo de cada chamada (null nos testes). */
@@ -47,6 +49,7 @@ class ClaudeIdeas implements IdeaModel {
         this.client = AnthropicOkHttpClient.builder().apiKey(config.apiKey()).build();
         this.model = config.model();
         this.scriptModel = config.scriptModelOrDefault();
+        this.scriptEffort = OutputConfig.Effort.HIGH;
         this.preciseModel = config.preciseModelOrDefault();
     }
 
@@ -56,7 +59,23 @@ class ClaudeIdeas implements IdeaModel {
         this.ledger = base.ledger;
         this.model = model;
         this.scriptModel = base.scriptModel;
+        this.scriptEffort = base.scriptEffort;
         this.preciseModel = model;
+    }
+
+    /** A mesma conexão, com o roteiro da novela no modelo do dia a dia (o básico, do plano Grátis). */
+    private ClaudeIdeas(ClaudeIdeas base) {
+        this.client = base.client;
+        this.ledger = base.ledger;
+        this.model = base.model;
+        this.scriptModel = base.model;
+        this.scriptEffort = null;
+        this.preciseModel = base.preciseModel;
+    }
+
+    @Override
+    public IdeaModel basicScript() {
+        return scriptModel.equals(model) && scriptEffort == null ? this : new ClaudeIdeas(this);
     }
 
     @Override
@@ -173,7 +192,7 @@ class ClaudeIdeas implements IdeaModel {
      * cena vira um quadro e um vídeo errados, que custam bem mais que o pedido.
      */
     private <T> List<T> careful(Prompt prompt, Class<T> type) {
-        return ask(prompt, type, scriptModel, 32_000L, OutputConfig.Effort.HIGH);
+        return ask(prompt, type, scriptModel, 32_000L, scriptEffort);
     }
 
     private <T> List<T> ask(Prompt prompt, Class<T> type, String modelName, long maxTokens, OutputConfig.Effort effort) {

@@ -46,6 +46,14 @@ public class NovelaJobs {
         this.runAlone = runAlone;
     }
 
+    /** O que o plano libera (null nos testes de unidade: tudo). */
+    private NovelaTiers tiers;
+
+    @Autowired(required = false)
+    void setTiers(NovelaTiers tiers) {
+        this.tiers = tiers;
+    }
+
     public static final String SHEET = "sheet";
     public static final String FACES = "faces";
     public static final String WORLD = "world";
@@ -114,11 +122,16 @@ public class NovelaJobs {
     /**
      * Põe a geração na fila e volta na hora. A conferência do pedido já foi feita por quem chama.
      *
-     * @throws ApiException 409 {@code novela_image_running} se a mesma imagem já está sendo gerada; 429
+     * @throws ApiException 402 {@code novela_images_plan} no plano sem imagens de referência; 409
+     *                      {@code novela_image_running} se a mesma imagem já está sendo gerada; 429
      *                      {@code novela_images_busy} se a pessoa já tem {@link #MAX_PER_PERSON} na fila
      */
     public Job start(UUID ownerId, UUID bookId, Request request) {
         novelas.get(ownerId, bookId);
+        // Grátis: a novela sai direto do texto, sem rosto, folha, cenário nem quadro
+        if (tiers != null) {
+            tiers.requireImages(ownerId);
+        }
         UUID novelaId = reads.novelaId(bookId);
         if (novelaId == null) {
             throw ApiException.unprocessable("novela_style_required", "Escolha primeiro o estilo da novela.");

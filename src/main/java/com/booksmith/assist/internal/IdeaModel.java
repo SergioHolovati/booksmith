@@ -18,6 +18,14 @@ public interface IdeaModel {
     boolean local();
 
     /**
+     * O mesmo provedor com o roteiro da novela (roteiro, cenas, momentos e mundo) no modelo do dia a dia (Haiku), para
+     * o plano Grátis; os planos pagos usam o modelo do roteiro.
+     */
+    default IdeaModel basicScript() {
+        return this;
+    }
+
+    /**
      * O mesmo provedor com o modelo mais preciso (Sonnet), para os planos pagos: furos, continuidade e reescrever o
      * capítulo inteiro. Sem modelo mais preciso configurado, ele mesmo.
      */

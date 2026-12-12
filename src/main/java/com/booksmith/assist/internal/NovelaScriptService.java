@@ -171,7 +171,7 @@ public class NovelaScriptService implements NovelaScripts {
                     : "Este capítulo ainda não tem texto para virar roteiro.");
         }
         usage.requireAvailable(ownerId);
-        IdeaModel model = usage.model();
+        IdeaModel model = usage.novelaModel(ownerId);
         IdeaModel.Prompt prompt = new IdeaModel.Prompt(SCREENPLAY_SYSTEM + (kids ? KIDS_RULES : ""),
                 request(book.title(), chapterTitle, style, cast, episodes, text, context), 0.7);
         List<IdeaModel.ScreenplayEpisode> written = usage.run(ownerId, "novela", "book", "screenplay",
@@ -196,8 +196,10 @@ public class NovelaScriptService implements NovelaScripts {
         String text = bookText(chapterId == null ? book.chapters() : book.chapters().stream()
                 .filter(c -> c.chapterId().equals(chapterId)).toList(), BOOK_BUDGET);
         usage.requireAvailable(ownerId);
-        IdeaModel model = usage.model();
-        IdeaModel.Prompt prompt = new IdeaModel.Prompt(SCENES_SYSTEM.formatted(MAX_SCENES) + (kids ? KIDS_RULES : ""),
+        IdeaModel model = usage.novelaModel(ownerId);
+        int maxSeconds = usage.novelaLimits(ownerId).maxSceneSeconds();
+        IdeaModel.Prompt prompt = new IdeaModel.Prompt(SCENES_SYSTEM.formatted(MAX_SCENES) + (kids ? KIDS_RULES : "")
+                + (maxSeconds < 15 ? SHORT_SCENES_RULE.formatted(maxSeconds) : ""),
                 scenesRequest(book.title(), style, cast, title, screenplay, text), 0.5);
         List<IdeaModel.ScriptEpisode> written = usage.run(ownerId, "novela", "book", "script",
                 () -> model.script(prompt), List::size);
@@ -206,7 +208,20 @@ public class NovelaScriptService implements NovelaScripts {
             throw new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY, "ai_bad_answer",
                     "A IA não conseguiu montar as cenas agora. Tente de novo.");
         }
-        return result.getFirst().scenes();
+        return upTo(result.getFirst().scenes(), maxSeconds);
+    }
+
+    /** No plano com cenas curtas (Grátis: até 5 s), a regra que troca a das durações. */
+    static final String SHORT_SCENES_RULE = """
+
+            - Neste plano cada cena tem no máximo %d segundos: use seconds = 5 em todas e quebre as falas e ações \
+            longas em mais cenas curtas.""";
+
+    /** As cenas com a duração até o máximo do plano (a IA às vezes passa). */
+    static List<Scene> upTo(List<Scene> scenes, int maxSeconds) {
+        return scenes.stream().map(s -> s.seconds() == null || s.seconds() <= maxSeconds ? s
+                : new Scene(s.description(), s.narration(), s.characterIds(), s.speakerId(), s.voice(),
+                s.cameraShot(), s.cameraMove(), s.lighting(), maxSeconds)).toList();
     }
 
     /** O pedido das cenas: o elenco, o roteiro aprovado e, quando há, o capítulo para os detalhes. */
@@ -325,7 +340,7 @@ public class NovelaScriptService implements NovelaScripts {
         }
         out.append("</material>");
         usage.requireAvailable(ownerId);
-        IdeaModel model = usage.model();
+        IdeaModel model = usage.novelaModel(ownerId);
         IdeaModel.Prompt prompt = new IdeaModel.Prompt(WORLD_SYSTEM.formatted(MAX_WORLD_ITEMS), out.toString(), 0.3);
         List<IdeaModel.FoundWorldItem> found = usage.run(ownerId, "novela", "book", "world",
                 () -> model.world(prompt), List::size);
@@ -377,7 +392,7 @@ public class NovelaScriptService implements NovelaScripts {
         IdeaModel.Prompt prompt = new IdeaModel.Prompt(MOMENTS_SYSTEM.formatted(MAX_MOMENTS),
                 castRequest(book.title(), cast, text), 0.3);
         List<IdeaModel.FoundMoment> found = usage.run(ownerId, "novela", "book", "moments",
-                () -> usage.model().moments(prompt), List::size);
+                () -> usage.novelaModel(ownerId).moments(prompt), List::size);
         List<Moment> result = cleanMoments(found, cast, chapters);
         if (result.isEmpty()) {
             throw new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY, "ai_bad_answer",
@@ -398,7 +413,7 @@ public class NovelaScriptService implements NovelaScripts {
         List<ChapterText> chapters = book.chapters().stream().filter(c -> wanted.contains(c.chapterId())).toList();
         String text = momentsMaterial(moments) + "\n" + bookText(numbered(chapters), BOOK_BUDGET);
         usage.requireAvailable(ownerId);
-        IdeaModel model = usage.model();
+        IdeaModel model = usage.novelaModel(ownerId);
         IdeaModel.Prompt prompt = new IdeaModel.Prompt(SCREENPLAY_SYSTEM + (kids ? KIDS_RULES : ""),
                 request(book.title(), null, style, cast, moments.size(), text)
                         + "\nCada episódio adapta um momento, na ordem: o episódio 1 é o Momento 1, o 2 é o Momento 2 "
