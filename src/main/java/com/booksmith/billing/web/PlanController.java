@@ -95,8 +95,8 @@ class PlanController {
                 subscription.map(PlanService.Subscription::founder).orElse(false),
                 subscription.map(PlanService.Subscription::expiresAt).orElse(null), LimitsView.of(plan.limits()),
                 Arrays.stream(Plan.values()).map(p -> new PlanView(p.name(), p.label(), LimitsView.of(p.limits()))).toList(),
-                plans.offers(), recurring.available(), plans.salesOpen(),
-                recurring.current(userId).map(r -> RecurringView.of(r, plans.offers())).orElse(null));
+                plans.offers(userId), recurring.available(userId), plans.salesOpen(userId),
+                recurring.current(userId).map(r -> RecurringView.of(r, plans.offers(userId))).orElse(null));
     }
 
     /** Assina a oferta: devolve a fatura do 1º pagamento; o plano entra quando o Asaas avisa que foi pago. */

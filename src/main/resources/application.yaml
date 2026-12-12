@@ -121,6 +121,8 @@ booksmith:
     default-plan: ${BILLING_DEFAULT_PLAN:GRATIS}
     # Venda dos planos pagos: false no lançamento (aparecem como "Indisponível no momento"); true abre a venda
     sales-open: ${BILLING_SALES_OPEN:false}
+    # Com a venda fechada, estas contas (ids separados por vírgula) já assinam: o dono e quem testa o pagamento de verdade
+    open-for: ${BILLING_OPEN_FOR:}
     offers:
       # Os anuais usam os mesmos links que eram do fundador (12/12/2026: só o valor mudou no Asaas)
       escritor-anual: ${OFFER_ESCRITOR_ANUAL:${OFFER_ESCRITOR_FUNDADOR:}}
@@ -240,6 +242,8 @@ booksmith:
     min-age: 18
     refund-days: 7
     refund-read-percent: 20
+    # Com a venda desligada, estas contas (ids separados por vírgula) já vendem e compram: o dono e quem testa
+    only-users: ${SHELF_SALES_USERS:}
   # Estante fechada ao público: ids de conta separados por vírgula (vazio = aberta para todos)
   shelf:
     only-users: ${SHELF_ONLY_USERS:}

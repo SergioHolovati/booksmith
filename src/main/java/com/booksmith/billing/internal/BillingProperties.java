@@ -3,6 +3,9 @@ package com.booksmith.billing.internal;
 import com.booksmith.billing.api.Plan;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.util.Set;
+import java.util.UUID;
+
 /**
  * @param defaultPlan o plano de quem não tem um concedido: {@code AUTOR} durante o beta (ninguém perde nada do que já
  *                    usa); {@code GRATIS} quando o cadastro abrir ao público
@@ -12,15 +15,18 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *                    pagamento libera o plano sozinho; desligada, valem os links acima e a concessão no backoffice
  * @param salesOpen   false (lançamento, 11/12/2026): os planos pagos aparecem como indisponíveis, sem link nem
  *                    "Assinar"; true abre a venda
+ * @param openFor     contas (ids) que já compram com a venda fechada: o dono e quem testa o pagamento de verdade
  */
 @ConfigurationProperties("booksmith.billing")
-public record BillingProperties(Plan defaultPlan, String plansUrl, Offers offers, Checkout checkout, boolean salesOpen) {
+public record BillingProperties(Plan defaultPlan, String plansUrl, Offers offers, Checkout checkout, boolean salesOpen,
+                                Set<UUID> openFor) {
 
     public BillingProperties {
         defaultPlan = defaultPlan == null ? Plan.GRATIS : defaultPlan;
         plansUrl = plansUrl == null || plansUrl.isBlank() ? "/plano" : plansUrl;
         offers = offers == null ? new Offers(null, null, null, null) : offers;
         checkout = checkout == null ? new Checkout(null, 0, 0) : checkout;
+        openFor = openFor == null ? Set.of() : Set.copyOf(openFor);
     }
 
     /**

@@ -101,14 +101,14 @@ public class ShelfSales {
         Integer chapter = (Integer) row.get("chapter_price_cents");
         int free = row.get("free_chapters") == null ? 0 : (Integer) row.get("free_chapters");
         Integer early = (Integer) row.get("early_days");
-        return new Setup(s.enabled(), adult(ownerId), hasWallet, book, chapter, free, early,
+        return new Setup(payments.enabledFor(ownerId), adult(ownerId), hasWallet, book, chapter, free, early,
                 book == null ? null : price(book, pct), chapter == null ? null : price(chapter, pct), pct, s.feeCents());
     }
 
     /** Salva a venda da obra. Sem preço e sem antecipado, a obra volta a ser toda grátis. */
     @Transactional
     public Setup saveSetup(UUID ownerId, UUID workId, SetupRequest request) {
-        requireEnabled();
+        requireEnabled(ownerId);
         if (!adult(ownerId)) {
             throw ApiException.unprocessable("shelf_seller_underage",
                     "Para vender, é preciso ter 18 anos ou mais, com a data de nascimento no cadastro.");
@@ -170,7 +170,9 @@ public class ShelfSales {
 
     /** Capítulo publicado pela primeira vez agora: com antecipado ligado, só quem comprou lê por {@code early_days}. */
     void markEarlyIfNew(UUID workId, UUID sourceChapterId, Instant publishedAt) {
-        if (!settings().enabled()) {
+        UUID ownerId = jdbc.sql("select owner_id from shelf.works where id = :work").param("work", workId)
+                .query(UUID.class).optional().orElse(null);
+        if (!payments.enabledFor(ownerId)) {
             return;
         }
         jdbc.sql("""
@@ -191,7 +193,7 @@ public class ShelfSales {
     @Transactional(readOnly = true)
     public Offer offer(UUID workId, UUID ownerId, UUID readerId) {
         Optional<Sale> sale = sale(workId);
-        if (sale.isEmpty() || !settings().enabled()) {
+        if (sale.isEmpty() || !payments.enabledFor(ownerId)) {
             return null;
         }
         Sale s = sale.get();
@@ -216,7 +218,7 @@ public class ShelfSales {
     @Transactional
     public void requireReadable(UUID workId, UUID ownerId, UUID chapterId, int number, UUID readerId) {
         Optional<Sale> sale = sale(workId);
-        if (sale.isEmpty() || !settings().enabled() || ownerId.equals(readerId)) {
+        if (sale.isEmpty() || !payments.enabledFor(ownerId) || ownerId.equals(readerId)) {
             return;
         }
         ChapterState chapter = chapterStates(workId).stream().filter(c -> c.id().equals(chapterId)).findFirst()
@@ -245,7 +247,8 @@ public class ShelfSales {
      */
     @Transactional
     public Purchase buy(UUID buyerId, UUID workId, UUID ownerId, String workTitle, Integer chapterNumber) {
-        requireEnabled();
+        requireEnabled(buyerId);
+        requireEnabled(ownerId);
         if (ownerId.equals(buyerId)) {
             throw ApiException.unprocessable("shelf_buy_own_work", "A obra é sua: você já lê tudo.");
         }
@@ -604,8 +607,8 @@ public class ShelfSales {
         return users.age(userId).map(age -> age >= settings().minAge()).orElse(false);
     }
 
-    private void requireEnabled() {
-        if (!settings().enabled()) {
+    private void requireEnabled(UUID userId) {
+        if (!payments.enabledFor(userId)) {
             throw ApiException.notFound("shelf_sales_closed", "A venda de livros ainda não abriu.");
         }
     }

@@ -85,18 +85,18 @@ public class RecurringBilling {
         }
     }
 
-    /** A assinatura automática está ligada (com fornecedor configurado). */
-    public boolean available() {
-        return properties.checkout().on() && properties.salesOpen() && gateway != null;
+    /** A assinatura automática está ligada (com fornecedor configurado) e a venda aberta para esta conta. */
+    public boolean available(UUID userId) {
+        return properties.checkout().on() && plans.salesOpen(userId) && gateway != null;
     }
 
     /** Assina a oferta e devolve a fatura do primeiro pagamento (a mesma, se já havia uma esperando pagamento). */
     @Transactional
     public String subscribe(UUID userId, String offerKey) {
-        if (!available()) {
+        if (!available(userId)) {
             throw ApiException.unprocessable("plan_checkout_off", "A assinatura pelo app ainda não está aberta.");
         }
-        Offer offer = plans.offers().stream().filter(o -> o.key().equals(offerKey)).findFirst()
+        Offer offer = plans.offers(userId).stream().filter(o -> o.key().equals(offerKey)).findFirst()
                 .orElseThrow(() -> ApiException.unprocessable("plan_offer_invalid", "Escolha um dos planos."));
         if (!users.ageVerified(userId) || users.age(userId).orElse(0) < properties.checkout().minAge()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "plan_adult_only",

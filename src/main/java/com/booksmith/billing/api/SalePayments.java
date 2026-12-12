@@ -38,6 +38,9 @@ public interface SalePayments {
 
     Settings settings();
 
+    /** A venda vale para esta conta: ligada para todos ou a conta está na lista de teste ({@code only-users}). */
+    boolean enabledFor(UUID userId);
+
     /** 503 {@code shelf_payment_unavailable} se o Asaas não respondeu; 422 se falta CPF no cadastro. */
     Checkout create(Charge charge);
 

@@ -51,6 +51,18 @@ public class SaleCharges implements SalePayments {
         if (properties.enabled() && "asaas".equals(properties.provider()) && !useAsaas) {
             throw new IllegalStateException("Venda de livros com Asaas exige ASAAS_API_KEY, ASAAS_BASE_URL e ASAAS_WEBHOOK_TOKEN");
         }
+        if (!properties.onlyUsers().isEmpty() && "asaas".equals(properties.provider()) && !useAsaas) {
+            log.warn("Venda de livros liberada para {} contas de teste, mas sem ASAAS_API_KEY: a compra vai falhar",
+                    properties.onlyUsers().size());
+        }
+    }
+
+    @Override
+    public boolean enabledFor(UUID userId) {
+        if ("off".equals(properties.provider())) {
+            return false;
+        }
+        return properties.enabled() || (userId != null && properties.onlyUsers().contains(userId));
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -97,7 +98,7 @@ class PlanServiceTest {
 
     @Test
     void onlyOffersWithAPaymentLinkHaveAButton() {
-        var offers = service(Plan.AUTOR, Optional.empty()).offers();
+        var offers = service(Plan.AUTOR, Optional.empty()).offers(lia);
         // Sem oferta de fundador desde 12/12/2026: mensais e anuais
         assertThat(offers).extracting(Offer::key)
                 .containsExactly("escritor-mensal", "autor-mensal", "escritor-anual", "autor-anual");
@@ -112,9 +113,19 @@ class PlanServiceTest {
     @Test
     void withSalesClosedThePaidPlansShowWithoutALink() {
         var closed = service(Plan.GRATIS, Optional.empty(), false);
-        assertThat(closed.salesOpen()).isFalse();
-        assertThat(closed.offers()).hasSize(4).allSatisfy(o -> assertThat(o.url()).isNull());
-        assertThat(service(Plan.GRATIS, Optional.empty()).salesOpen()).isTrue();
+        assertThat(closed.salesOpen(lia)).isFalse();
+        assertThat(closed.offers(lia)).hasSize(4).allSatisfy(o -> assertThat(o.url()).isNull());
+        assertThat(service(Plan.GRATIS, Optional.empty()).salesOpen(lia)).isTrue();
+    }
+
+    @Test
+    void withSalesClosedTheAccountsInOpenForAlreadyBuy() {
+        UUID tester = UUID.randomUUID();
+        var closed = service(Plan.GRATIS, Optional.empty(), false, Set.of(tester));
+        assertThat(closed.salesOpen(tester)).isTrue();
+        assertThat(closed.offers(tester)).filteredOn(o -> o.url() != null).hasSize(2);
+        assertThat(closed.salesOpen(lia)).isFalse();
+        assertThat(closed.salesOpen(null)).isFalse();
     }
 
     private PlanService.Subscription granted(Plan plan, Instant expiresAt) {
@@ -127,11 +138,17 @@ class PlanServiceTest {
 
     @SuppressWarnings("unchecked")
     private PlanService service(Plan defaultPlan, Optional<PlanService.Subscription> subscription, boolean salesOpen) {
+        return service(defaultPlan, subscription, salesOpen, Set.of());
+    }
+
+    @SuppressWarnings("unchecked")
+    private PlanService service(Plan defaultPlan, Optional<PlanService.Subscription> subscription, boolean salesOpen,
+                                Set<UUID> openFor) {
         JdbcClient jdbc = mock(JdbcClient.class, RETURNS_DEEP_STUBS);
         when(jdbc.sql(anyString()).param(anyString(), any()).query(any(RowMapper.class)).optional())
                 .thenAnswer(invocation -> subscription);
         return new PlanService(jdbc, new BillingProperties(defaultPlan, null,
-                new BillingProperties.Offers("https://asaas/escritor-mensal", null, "https://asaas/escritor-anual", ""), null, salesOpen),
+                new BillingProperties.Offers("https://asaas/escritor-mensal", null, "https://asaas/escritor-anual", ""), null, salesOpen, openFor),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 }
