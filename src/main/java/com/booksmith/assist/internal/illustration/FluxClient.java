@@ -195,7 +195,7 @@ class FluxClient implements ImageModel {
     /** A Black Forest Labs recusa com 402 "Insufficient credits" quando a conta do Booksmith fica sem crédito. */
     static boolean noCredit(org.springframework.web.client.HttpClientErrorException e) {
         return e.getStatusCode().value() == 402
-                || e.getResponseBodyAsString().toLowerCase(java.util.Locale.ROOT).contains("insufficient credits");
+                || e.getResponseBodyAsString().toLowerCase(Locale.ROOT).contains("insufficient credits");
     }
 
     /** Falta de crédito é problema nosso, não da pessoa: a mensagem diz que a equipe já sabe. */
