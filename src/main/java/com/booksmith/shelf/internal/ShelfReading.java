@@ -62,8 +62,8 @@ public class ShelfReading {
 
     /**
      * Filtros da vitrine; todos opcionais. {@code maxRating}: até essa classificação (ex.: "12").
-     * {@code excludeTags}: esconde obras com qualquer uma dessas tags. {@code sort}: "recent" (padrão) ou "popular"
-     * (mais curtidas nos últimos 7 dias).
+     * {@code excludeTags}: esconde obras com qualquer uma dessas tags. {@code sort}: "recent" (padrão), "popular", "read",
+     * "liked" ou "new" (ver {@link #orderBy}).
      */
     public record Filter(String query, String genre, Boolean fanfic, String tag, String maxRating, String status,
                          int page, List<String> excludeTags, String sort, String fandom, String literaryGenre) {
@@ -189,13 +189,40 @@ public class ShelfReading {
         params.put("offset", Math.clamp(filter.page(), 0, 10_000) * PAGE_SIZE);
         // Só obras com pelo menos um capítulo publicado
         where.append(" and exists (select 1 from shelf.chapters c where c.work_id = w.id)");
-        String order = "popular".equals(filter.sort())
-                ? """
-                  (select count(*) from shelf.likes l join shelf.chapters c on c.id = l.chapter_id
-                    where c.work_id = w.id and l.created_at > now() - interval '7 days') desc, w.updated_at desc"""
-                : "w.updated_at desc";
+        String order = orderBy(filter.sort());
+        if (RANKINGS.contains(filter.sort())) {
+            // Ranking: só entra quem tem o que contar no período (obra sem leitor nenhum não é "mais lida")
+            where.append(" and ").append(order.substring(0, order.lastIndexOf(" desc"))).append(" > 0");
+        }
         return cards("select " + CARD_COLUMNS + " from shelf.works w where " + where
-                + " order by " + order + " limit :limit offset :offset", params);
+                + " order by " + order + ", w.updated_at desc limit :limit offset :offset", params);
+    }
+
+    /** Os rankings da vitrine: mais lidos e mais curtidos nos últimos 30 dias. */
+    static final java.util.Set<String> RANKINGS = java.util.Set.of("read", "liked");
+
+    /**
+     * A ordem da vitrine. {@code popular}: curtidas dos últimos 7 dias ("Em alta"); {@code read}: leitores distintos
+     * nos últimos 30 dias; {@code liked}: curtidas dos últimos 30 dias; {@code new}: estreias (primeira publicação);
+     * o resto: atualizadas por último. O autor não conta nos próprios números.
+     */
+    static String orderBy(String sort) {
+        return switch (sort == null ? "" : sort) {
+            case "popular" -> likesSince("7 days") + " desc";
+            case "liked" -> likesSince("30 days") + " desc";
+            case "read" -> """
+                    (select count(*) from shelf.library b where b.work_id = w.id and b.user_id <> w.owner_id
+                      and b.read_at > now() - interval '30 days') desc""";
+            case "new" -> "w.published_at desc";
+            default -> "w.updated_at desc";
+        };
+    }
+
+    private static String likesSince(String interval) {
+        return """
+                (select count(*) from shelf.likes l join shelf.chapters c on c.id = l.chapter_id
+                  where c.work_id = w.id and l.user_id <> w.owner_id and l.created_at > now() - interval '%s')"""
+                .formatted(interval);
     }
 
     @Transactional(readOnly = true)
