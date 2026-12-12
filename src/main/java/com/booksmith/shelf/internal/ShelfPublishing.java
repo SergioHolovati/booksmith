@@ -125,9 +125,10 @@ public class ShelfPublishing {
             jdbc.sql("""
                             insert into shelf.works (id, book_id, owner_id, slug, title, synopsis, cover_url, genre, fanfic,
                                                      fandom, literary_genres, language, rating, warnings, tags, ai_use,
-                                                     status, visibility, published_at, updated_at)
+                                                     status, visibility, published_at, updated_at, ornament)
                             values (:id, :book, :owner, :slug, :title, :synopsis, :cover, :genre, :fanfic, :fandom,
-                                    :literaryGenres, :language, :rating, :warnings, :tags, :aiUse, :status, :visibility, :now, :now)
+                                    :literaryGenres, :language, :rating, :warnings, :tags, :aiUse, :status, :visibility, :now, :now,
+                                    :ornament)
                             """)
                     .param("id", workId).param("book", bookId).param("owner", ownerId).param("slug", newSlug(book.title()))
                     .params(bookFields(book))
@@ -141,7 +142,7 @@ public class ShelfPublishing {
                                    fanfic = :fanfic, fandom = :fandom, literary_genres = :literaryGenres,
                                    language = :language, rating = :rating,
                                    warnings = :warnings, tags = :tags, ai_use = :aiUse, status = :status,
-                                   visibility = :visibility, updated_at = :now
+                                   visibility = :visibility, updated_at = :now, ornament = :ornament
                              where id = :id
                             """)
                     .param("id", workId).params(bookFields(book))
@@ -340,6 +341,7 @@ public class ShelfPublishing {
         fields.put("literaryGenres", (book.literaryGenres() == null ? List.<String>of() : book.literaryGenres())
                 .toArray(String[]::new));
         fields.put("language", book.language() == null ? "pt-BR" : book.language());
+        fields.put("ornament", book.layout() == null ? null : book.layout().ornament());
         return fields;
     }
 

@@ -197,12 +197,12 @@ class BookController {
     record LayoutRequest(String trim, Double fontSize, String leading, String margins, String chapterStyle,
                          String sceneBreak, Double customWidthMm, Double customHeightMm, Boolean bleed,
                          Boolean autoPages, Boolean pageNumbers, Boolean fixedLayout, String font,
-                         String pagesImageId, String pagesColor, Boolean spreadSheets) {
+                         String pagesImageId, String pagesColor, Boolean spreadSheets, String ornament) {
 
         BookLayout toLayout() {
             return new BookLayout(trim, fontSize, leading, margins, chapterStyle, sceneBreak, customWidthMm,
                     customHeightMm, bleed, autoPages, pageNumbers, fixedLayout, font, pagesImageId, pagesColor,
-                    spreadSheets);
+                    spreadSheets, ornament);
         }
     }
 

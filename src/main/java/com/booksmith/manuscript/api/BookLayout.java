@@ -35,12 +35,16 @@ import java.util.List;
  * @param pagesColor     a cor de fundo dessas páginas ({@code #rrggbb}); padrão branco
  * @param spreadSheets   livro ilustrado: o PDF com as páginas lado a lado (o livro aberto numa folha, a primeira e a
  *                       última sozinhas), como muitas gráficas pedem o miolo
+ * @param ornament       ornamento nos quatro cantos das páginas dos capítulos no PDF do livro de texto
+ *                       ({@link #ORNAMENTS}): {@code none} (padrão), {@code classic}, {@code floral}, {@code deco} ou
+ *                       {@code leaves}
  */
 public record BookLayout(String trim, Double fontSize, String leading, String margins, String chapterStyle,
                          String sceneBreak, Double customWidthMm, Double customHeightMm, Boolean bleed,
                          Boolean autoPages, Boolean pageNumbers, Boolean fixedLayout, String font,
-                         String pagesImageId, String pagesColor, Boolean spreadSheets) {
+                         String pagesImageId, String pagesColor, Boolean spreadSheets, String ornament) {
 
+    public static final List<String> ORNAMENTS = List.of("none", "classic", "floral", "deco", "leaves");
     public static final List<String> TRIMS = List.of("a5", "14x21", "16x23", "17x24", "6x9",
             "15x15", "20x20", "21x21", "25x25", "8.5x8.5", "8.25x8.25",
             "21x15", "25x20", "28x21", "8.25x6", "custom");
@@ -68,6 +72,15 @@ public record BookLayout(String trim, Double fontSize, String leading, String ma
                       String sceneBreak, Double customWidthMm, Double customHeightMm, Boolean bleed) {
         this(trim, fontSize, leading, margins, chapterStyle, sceneBreak, customWidthMm, customHeightMm, bleed, null,
                 null, null);
+    }
+
+    /** Sem ornamento de canto. */
+    public BookLayout(String trim, Double fontSize, String leading, String margins, String chapterStyle,
+                      String sceneBreak, Double customWidthMm, Double customHeightMm, Boolean bleed, Boolean autoPages,
+                      Boolean pageNumbers, Boolean fixedLayout, String font, String pagesImageId, String pagesColor,
+                      Boolean spreadSheets) {
+        this(trim, fontSize, leading, margins, chapterStyle, sceneBreak, customWidthMm, customHeightMm, bleed, autoPages,
+                pageNumbers, fixedLayout, font, pagesImageId, pagesColor, spreadSheets, null);
     }
 
     /** Sem as escolhas das páginas geradas do livro ilustrado. */
@@ -140,6 +153,15 @@ public record BookLayout(String trim, Double fontSize, String leading, String ma
         }
         pagesColor = pagesColor == null ? "#ffffff" : pagesColor.toLowerCase(java.util.Locale.ROOT);
         spreadSheets = Boolean.TRUE.equals(spreadSheets);
+        ornament = ornament == null ? "none" : ornament;
+        if (!ORNAMENTS.contains(ornament)) {
+            throw invalid("Ornamento desconhecido.");
+        }
+    }
+
+    /** Com ornamento nos cantos das páginas dos capítulos. */
+    public boolean hasOrnament() {
+        return !"none".equals(ornament);
     }
 
     /** O PDF com as páginas lado a lado (o livro aberto numa folha). */
