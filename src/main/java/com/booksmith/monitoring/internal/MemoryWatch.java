@@ -86,10 +86,7 @@ public class MemoryWatch {
 
     /** As últimas {@link #ALERT_SAMPLES} medições, todas acima do limite. */
     private boolean high() {
-        if (samples.size() < ALERT_SAMPLES) {
-            return false;
-        }
-        return samples.stream().skip(samples.size() - (long) ALERT_SAMPLES)
+        return samples.size() >= ALERT_SAMPLES && samples.stream().skip(samples.size() - (long) ALERT_SAMPLES)
                 .allMatch(s -> s.afterGcPercent() >= ALERT_PERCENT);
     }
 
