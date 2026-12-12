@@ -21,7 +21,7 @@ import static org.mockito.Mockito.when;
 
 class RateLimitingFilterTest {
 
-    private final RateLimitProperties limits = new RateLimitProperties(3, 2);
+    private final RateLimitProperties limits = new RateLimitProperties(3, 2, 0);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-10T12:00:30Z"), ZoneOffset.UTC);
 
