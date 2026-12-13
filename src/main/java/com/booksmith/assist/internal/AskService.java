@@ -185,7 +185,7 @@ public class AskService {
             }
             gap = false;
             any = true;
-            out.append(block.text().strip()).append("\n\n");
+            out.append(Prompts.unfence(block.text()).strip()).append("\n\n");
         }
         if (!any) {
             return "";
@@ -194,7 +194,7 @@ public class AskService {
             out.append("[…]");
         }
         String title = chapter.title() == null || chapter.title().isBlank()
-                ? "" : " titulo=\"" + chapter.title() + "\"";
+                ? "" : " titulo=\"" + Prompts.unfence(chapter.title()).replace('"', '\'') + "\"";
         return "<capitulo numero=\"" + chapter.position() + "\"" + title + ">\n" + out.toString().strip()
                 + "\n</capitulo>";
     }

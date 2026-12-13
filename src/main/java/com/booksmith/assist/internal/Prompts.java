@@ -84,6 +84,7 @@ final class Prompts {
                 }
                 text = text.substring(0, left) + "…";
             }
+            text = unfence(text);
             out.append(text).append('\n');
             left -= text.length();
         }
@@ -248,7 +249,7 @@ final class Prompts {
 
     /** O pedido do "Pergunte ao seu livro": a pergunta, as fichas e o texto (inteiro ou os trechos relevantes). */
     static Prompt ask(String question, List<Section> material, int materialBudget, String bookText) {
-        String user = "Pergunta do autor: " + question + "\n\n" + material(material, materialBudget)
+        String user = "Pergunta do autor: " + unfence(question) + "\n\n" + material(material, materialBudget)
                 + "\n\n<livro>\n" + bookText + "\n</livro>";
         return new Prompt(ASK, user, 0.2);
     }
@@ -303,9 +304,24 @@ final class Prompts {
         return new Prompt(REWRITE_CHAPTER, user, 0.7);
     }
 
-    /** Tira do texto do autor as marcas que fecham os blocos do pedido, para ele não escapar delas. */
+    private static final java.util.regex.Pattern FENCE =
+            java.util.regex.Pattern.compile("(?i)<\\s*/?\\s*(capitulo|pedido|material|livro)\\b[^>]*>");
+
+    /**
+     * Tira do texto do autor as marcas que abrem ou fecham os blocos do pedido, para ele não escapar delas. Repete até
+     * não sobrar nenhuma: {@code </capi</capitulo>tulo>} vira nada, e não {@code </capitulo>} (13/12/2026).
+     */
     static String unfence(String text) {
-        return text.replaceAll("(?i)</?\\s*(capitulo|pedido|material)\\s*>", "");
+        if (text == null) {
+            return "";
+        }
+        String out = text;
+        String before;
+        do {
+            before = out;
+            out = FENCE.matcher(out).replaceAll("");
+        } while (!out.equals(before));
+        return out;
     }
 
     /**

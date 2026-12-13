@@ -105,8 +105,9 @@ public class CharacterSuggestionService {
         FIELDS.forEach((key, hint) -> text.append("- ").append(key).append(": ").append(hint).append('\n'));
         text.append("\n<material>\n");
         for (CharacterScout.Candidate candidate : candidates) {
-            text.append("## ").append(candidate.name()).append(" (").append(candidate.mentions()).append(" vezes)\n");
-            candidate.excerpts().forEach(e -> text.append("- ").append(e).append('\n'));
+            text.append("## ").append(Prompts.unfence(candidate.name())).append(" (").append(candidate.mentions())
+                    .append(" vezes)\n");
+            candidate.excerpts().forEach(e -> text.append("- ").append(Prompts.unfence(e)).append('\n'));
         }
         return text.append("</material>").toString();
     }

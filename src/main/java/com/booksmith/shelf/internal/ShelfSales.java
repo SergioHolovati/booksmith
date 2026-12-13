@@ -252,6 +252,9 @@ public class ShelfSales {
         if (ownerId.equals(buyerId)) {
             throw ApiException.unprocessable("shelf_buy_own_work", "A obra é sua: você já lê tudo.");
         }
+        // Dois cliques ao mesmo tempo: o segundo espera o primeiro terminar e recebe a mesma fatura (13/12/2026)
+        jdbc.sql("select 1 from (select pg_advisory_xact_lock(hashtextextended(:key, 0))) as lock")
+                .param("key", "shelf-buy:" + buyerId + ":" + workId).query(Integer.class).single();
         Sale sale = sale(workId).orElseThrow(() -> ApiException.unprocessable("shelf_not_for_sale",
                 "Esta obra não está à venda."));
         UUID chapterId = null;

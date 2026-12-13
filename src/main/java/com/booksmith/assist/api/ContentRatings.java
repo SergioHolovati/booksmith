@@ -11,8 +11,9 @@ import java.util.Optional;
 public interface ContentRatings {
 
     /**
-     * Classifica os capítulos. Vazio quando a IA está desligada ou falhou: quem chama decide o que fazer (a Estante
-     * publica e confere na próxima vez).
+     * Classifica os capítulos inteiros. Vazio só com a IA desligada ({@code off}, ambiente sem IA). Capítulo que a IA
+     * se recusa a ler volta BLOCKED; IA fora do ar ou resposta inválida: {@code ApiException} 503
+     * {@code content_rating_unavailable} (nada passa sem a conferência).
      */
     Optional<List<ChapterVerdict>> rate(String workTitle, List<ChapterText> chapters);
 

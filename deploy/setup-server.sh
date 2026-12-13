@@ -68,8 +68,17 @@ PubkeyAuthentication yes
 X11Forwarding no
 MaxAuthTries 4
 EOF
+# No sshd vale o PRIMEIRO valor lido: o 50-cloud-init.conf da imagem liga a senha e era lido antes do 90 (achado em
+# 13/12/2026). O 00 é lido antes de todos, e o sshd -T no fim prova que a senha ficou desligada.
+cat > /etc/ssh/sshd_config.d/00-booksmith-first.conf <<'EOF'
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin prohibit-password
+EOF
+sed -i 's/^PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config.d/*.conf
 sshd -t
 systemctl reload ssh || systemctl reload sshd
+sshd -T | grep -qi '^passwordauthentication no' || { echo "ERRO: o SSH ainda aceita senha"; exit 1; }
 
 echo "== Firewall: só 22, 80 e 443"
 ufw --force reset >/dev/null
