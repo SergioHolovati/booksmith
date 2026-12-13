@@ -80,7 +80,7 @@ public class JwtTokenProvider {
     }
 
     /** Quanto tempo sem atividade fecha a sessão (o app mostra o aviso e volta ao login). */
-    public java.time.Duration idleTimeout() {
+    public Duration idleTimeout() {
         return properties.sessionIdleTimeout();
     }
 

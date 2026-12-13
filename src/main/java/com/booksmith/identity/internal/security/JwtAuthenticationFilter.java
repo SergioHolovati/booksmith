@@ -91,10 +91,8 @@ class JwtAuthenticationFilter extends OncePerRequestFilter {
     static boolean countsAsActivity(HttpServletRequest request) {
         String method = request.getMethod();
         String path = request.getRequestURI();
-        if (path.equals(AUTH_PREFIX + "activity")) {
-            return true;
-        }
-        return !("GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method))
+        return path.equals(AUTH_PREFIX + "activity")
+                || !("GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method))
                 && !path.equals(AUTH_PREFIX + "refresh") && !path.equals(AUTH_PREFIX + "logout");
     }
 
