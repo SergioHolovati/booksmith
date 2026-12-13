@@ -110,15 +110,7 @@ class ContentRatingService implements ContentRatings {
                 }
                 // Recusou o lote: cada parte sozinha; a que for recusada de novo fica BLOCKED
                 for (ChapterText part : batch) {
-                    try {
-                        byPart.putAll(rateBatch(workTitle, List.of(part)));
-                    } catch (ApiException again) {
-                        if (!"ai_refused".equals(again.getCode())) {
-                            throw unavailable(workTitle, again);
-                        }
-                        log.warn("Classificação: a IA se recusou a ler um capítulo de \"{}\" (fica BLOCKED)", workTitle);
-                        byPart.put(part.key(), new ChapterVerdict(part.key(), "BLOCKED", List.of(), REFUSED_REASON));
-                    }
+                    byPart.put(part.key(), rateAlone(workTitle, part));
                 }
             }
         }
@@ -127,6 +119,19 @@ class ContentRatingService implements ContentRatings {
             verdicts.add(merge(chapter.key(), parts(chapter).stream().map(p -> byPart.get(p.key())).toList()));
         }
         return Optional.of(verdicts);
+    }
+
+    /** Uma parte sozinha, depois de o lote ser recusado: recusada de novo, fica BLOCKED. */
+    private ChapterVerdict rateAlone(String workTitle, ChapterText part) {
+        try {
+            return rateBatch(workTitle, List.of(part)).get(part.key());
+        } catch (ApiException e) {
+            if (!"ai_refused".equals(e.getCode())) {
+                throw unavailable(workTitle, e);
+            }
+            log.warn("Classificação: a IA se recusou a ler um capítulo de \"{}\" (fica BLOCKED)", workTitle);
+            return new ChapterVerdict(part.key(), "BLOCKED", List.of(), REFUSED_REASON);
+        }
     }
 
     private Map<String, ChapterVerdict> rateBatch(String workTitle, List<ChapterText> batch) {
