@@ -74,6 +74,16 @@ public class JwtTokenProvider {
         return sign(user, sessionId, newRefreshToken(user.getId(), sessionId));
     }
 
+    /** A pessoa usou o app (requisição que altera algo ou o sinal de vida): a sessão continua aberta. */
+    public void markActive(AuthenticatedUser user) {
+        sessions.activity(user.id(), user.sessionId());
+    }
+
+    /** Quanto tempo sem atividade fecha a sessão (o app mostra o aviso e volta ao login). */
+    public java.time.Duration idleTimeout() {
+        return properties.sessionIdleTimeout();
+    }
+
     /** Valida o token de uma requisição. Vazio se inválido, expirado, revogado ou com sessão encerrada. */
     public Optional<AuthenticatedUser> authenticate(String token) {
         return verify(token).map(Verified::user);
@@ -134,6 +144,7 @@ public class JwtTokenProvider {
     /** Token novo na mesma sessão, com os dados de agora (ex.: depois de completar o cadastro). */
     public IssuedToken reissue(User user, String sessionId) {
         sessions.touch(user.getId(), sessionId);
+        sessions.activity(user.getId(), sessionId);
         return sign(user, sessionId, null);
     }
 

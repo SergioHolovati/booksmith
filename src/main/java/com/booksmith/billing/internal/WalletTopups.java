@@ -85,7 +85,7 @@ public class WalletTopups {
         }
         WalletService.Pack pack = wallet.packs().stream().filter(p -> p.priceCents() == cents).findFirst()
                 .orElseThrow(() -> ApiException.unprocessable("wallet_pack_invalid", "Escolha um dos pacotes de créditos."));
-        if (!users.ageVerified(userId) || users.age(userId).orElse(0) < properties.minAge()) {
+        if (!users.documentAccepted(userId) || users.age(userId).orElse(0) < properties.minAge()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "wallet_adult_only",
                     "A compra de créditos é só para maiores de 18 anos com o CPF conferido.");
         }

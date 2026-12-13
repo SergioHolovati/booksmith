@@ -27,6 +27,14 @@ public interface UserDirectory {
     /** A idade foi confirmada: o CPF foi conferido na Receita com a data de nascimento do cadastro. */
     boolean ageVerified(UUID userId);
 
+    /**
+     * O CPF basta para assinar e comprar créditos: conferido na Receita ou, enquanto a conferência não é exigida
+     * ({@code CPF_REQUIRE_VERIFIED=false}, desde 12/12/2026), com os dígitos certos na conta.
+     */
+    default boolean documentAccepted(UUID userId) {
+        return ageVerified(userId);
+    }
+
     /** O idioma da conta ({@code pt-BR} ou {@code en}); vazio se ainda não escolheu (vale o português). */
     default Optional<String> locale(UUID userId) {
         return Optional.empty();

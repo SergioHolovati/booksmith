@@ -65,7 +65,7 @@ class JwtTokenProviderTest {
 
         provider = new JwtTokenProvider(redis, sessions, new SecurityProperties(
                 "test-secret-with-at-least-32-characters!!", Duration.ofHours(1), Duration.ofDays(30),
-                "http://localhost:4200", List.of("http://localhost:4200")), mfaService, termsService);
+                "http://localhost:4200", List.of("http://localhost:4200"), null), mfaService, termsService);
         user = User.builder().id(UUID.randomUUID()).username("lia").firstName("Lia").build();
     }
 
@@ -216,7 +216,7 @@ class JwtTokenProviderTest {
     @Test
     void requiresStrongSecret() {
         assertThatThrownBy(() -> new SecurityProperties("short", Duration.ofHours(1), Duration.ofDays(1),
-                "http://localhost", List.of()))
+                "http://localhost", List.of(), null))
                 .isInstanceOf(IllegalStateException.class);
     }
 }

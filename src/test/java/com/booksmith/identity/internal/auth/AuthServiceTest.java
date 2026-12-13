@@ -62,7 +62,7 @@ class AuthServiceTest {
     private final AuthService service = new AuthService(userRepository, resetTokens, passwordEncoder, tokenProvider,
             sessionRegistry, emailSender,
             new SecurityProperties("test-secret-with-at-least-32-characters!!", Duration.ofHours(1),
-                    Duration.ofDays(30), "http://app.test", List.of()),
+                    Duration.ofDays(30), "http://app.test", List.of(), null),
             new IdentityProperties(13),
             loginGuard, loginCodes, mfaService, inviteService, termsService, turnstile, breachedPasswords,
             mock(com.booksmith.identity.internal.document.DocumentService.class), Clock.fixed(NOW, ZoneOffset.UTC));

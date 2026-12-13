@@ -41,6 +41,8 @@ class AuthController {
     private final com.booksmith.identity.internal.security.MediaCookie mediaCookie;
     private final com.booksmith.identity.internal.terms.TermsService termsService;
     private final com.booksmith.identity.internal.auth.Turnstile turnstile;
+    private final com.booksmith.identity.api.CurrentUser currentUser;
+    private final com.booksmith.identity.internal.security.JwtTokenProvider tokenProvider;
 
     @PostMapping("/login")
     SessionResponse login(@RequestBody @Valid LoginRequest request,
@@ -134,6 +136,19 @@ class AuthController {
         authService.logout(refreshToken, accessToken);
         sessionCookie.clear(response);
         mediaCookie.clear(response);
+    }
+
+    /**
+     * Sinal de vida: o app manda quando a pessoa mexe na tela (no máximo um por minuto). O filtro de autenticação já
+     * conta a atividade; aqui só exige a sessão e diz em quanto tempo ela fecha parada.
+     */
+    @PostMapping("/activity")
+    Activity activity() {
+        currentUser.get();
+        return new Activity(tokenProvider.idleTimeout().toSeconds());
+    }
+
+    record Activity(long idleTimeoutSeconds) {
     }
 
     @PostMapping("/forgot-password")

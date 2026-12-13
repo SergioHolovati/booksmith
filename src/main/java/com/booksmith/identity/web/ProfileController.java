@@ -56,6 +56,23 @@ class ProfileController {
         return AuthDtos.SessionResponse.from(authService.acceptTerms(user.id(), user.sessionId()));
     }
 
+    /** Troca a senha (pede a atual); os outros aparelhos saem da conta. */
+    @PostMapping("/password")
+    PasswordChanged changePassword(@RequestBody @Valid PasswordChange request) {
+        var user = currentUser.get();
+        return new PasswordChanged(authService.changePassword(user.id(), user.sessionId(), request.currentPassword(),
+                request.newPassword()));
+    }
+
+    record PasswordChange(@NotBlank String currentPassword,
+                          @NotBlank @jakarta.validation.constraints.Pattern(regexp = AuthDtos.PASSWORD_PATTERN,
+                                  message = AuthDtos.PASSWORD_MESSAGE) String newPassword) {
+    }
+
+    /** {@code endedSessions}: quantos outros aparelhos saíram da conta. */
+    record PasswordChanged(int endedSessions) {
+    }
+
     @GetMapping
     ProfileResponse get() {
         var profile = profileService.get(currentUser.id());
@@ -113,15 +130,18 @@ class ProfileController {
     /**
      * {@code googleEmail}: a conta Google ligada (null se não está ligada ou foi ligada antes de guardarmos o e-mail).
      * {@code hasPassword}: sem senha, a conta só entra pelo Google (não dá para desligar).
+     * {@code documentMasked}: o CPF com o meio escondido ("123.***.***-09"); o número inteiro nunca sai da API.
      */
     record UserView(UUID id, String username, String firstName, String lastName, String displayName,
                     String email, boolean emailVerified, LocalDate birthDate, boolean googleLinked,
-                    String googleEmail, boolean hasPassword, String locale) {
+                    String googleEmail, boolean hasPassword, String locale, String documentMasked) {
 
         static UserView from(User user) {
             return new UserView(user.getId(), user.getUsername(), user.getFirstName(), user.getLastName(),
                     user.displayName(), user.getEmail(), user.isEmailVerified(), user.getBirthDate(),
-                    user.isGoogleLinked(), user.getGoogleEmail(), user.getPasswordHash() != null, user.getLocale());
+                    user.isGoogleLinked(), user.getGoogleEmail(), user.getPasswordHash() != null, user.getLocale(),
+                    user.getDocument() == null ? null
+                            : com.booksmith.identity.internal.document.Cpf.masked(user.getDocument()));
         }
     }
 

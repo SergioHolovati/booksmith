@@ -52,8 +52,13 @@ class JwtAuthenticationFilter extends OncePerRequestFilter {
                 forbid(response, MFA_SETUP_REQUIRED);
                 return;
             }
-            verified.ifPresent(v -> SecurityContextHolder.getContext().setAuthentication(
-                    UsernamePasswordAuthenticationToken.authenticated(v.user(), null, List.of())));
+            verified.ifPresent(v -> {
+                SecurityContextHolder.getContext().setAuthentication(
+                        UsernamePasswordAuthenticationToken.authenticated(v.user(), null, List.of()));
+                if (countsAsActivity(request)) {
+                    tokenProvider.markActive(v.user());
+                }
+            });
         }
         filterChain.doFilter(request, response);
     }
@@ -76,6 +81,21 @@ class JwtAuthenticationFilter extends OncePerRequestFilter {
         response.setContentType("application/problem+json");
         response.setCharacterEncoding("UTF-8");
         response.getWriter().write(body);
+    }
+
+    /**
+     * O que mantém a sessão aberta (30 min sem atividade a fecham): requisição que altera algo e o sinal de vida do
+     * app. Leituras (GET) não contam: o app consulta sozinho (novela, saldo) com a pessoa longe. Renovar e sair também
+     * não.
+     */
+    static boolean countsAsActivity(HttpServletRequest request) {
+        String method = request.getMethod();
+        String path = request.getRequestURI();
+        if (path.equals(AUTH_PREFIX + "activity")) {
+            return true;
+        }
+        return !("GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method))
+                && !path.equals(AUTH_PREFIX + "refresh") && !path.equals(AUTH_PREFIX + "logout");
     }
 
     /** Com o cadastro pendente: completar o cadastro e as rotas de sessão (renovar, sair). */

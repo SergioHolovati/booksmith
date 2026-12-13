@@ -13,7 +13,7 @@ class SessionCookieTest {
 
     private static SessionCookie cookie(String frontendUrl) {
         return new SessionCookie(new SecurityProperties("test-secret-with-at-least-32-characters!!", Duration.ofHours(1),
-                Duration.ofDays(30), frontendUrl, List.of(frontendUrl)));
+                Duration.ofDays(30), frontendUrl, List.of(frontendUrl), null));
     }
 
     @Test

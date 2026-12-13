@@ -17,7 +17,9 @@ import java.util.UUID;
 /**
  * Sessões abertas no Redis.
  * <ul>
- *   <li>{@code auth:session:{sid}} → id do usuário; a existência da chave é o que mantém a sessão viva.</li>
+ *   <li>{@code auth:session:{sid}} → id do usuário; a existência da chave é o que mantém a sessão viva. Ela vence
+ *   depois de {@code sessionIdleTimeout} sem atividade da pessoa ({@link #activity}), e nunca passa de
+ *   {@code sessionTtl} desde o login.</li>
  *   <li>{@code auth:session-info:{sid}} → hash com aparelho e datas, para a tela "Sessões" (§20.6).</li>
  *   <li>{@code auth:user-sessions:{userId}} → conjunto com os ids das sessões do usuário. Ids de sessões
  *   expiradas são removidos na próxima listagem.</li>
@@ -46,7 +48,7 @@ public class SessionRegistry {
         String sessionId = UUID.randomUUID().toString();
         String now = Instant.now(clock).toString();
         Duration ttl = properties.sessionTtl();
-        redis.opsForValue().set(SESSION_PREFIX + sessionId, userId.toString(), ttl);
+        redis.opsForValue().set(SESSION_PREFIX + sessionId, userId.toString(), idle());
         redis.opsForHash().putAll(INFO_PREFIX + sessionId, Map.of(
                 "userAgent", truncate(userAgent),
                 "createdAt", now,
@@ -60,13 +62,40 @@ public class SessionRegistry {
         return sessionId != null && Boolean.TRUE.equals(redis.hasKey(SESSION_PREFIX + sessionId));
     }
 
-    /** Estende a sessão (refresh). Sessões abertas antes do registro de aparelhos entram no índice aqui. */
+    /**
+     * Renovação do token: mantém o registro do aparelho, mas não conta como atividade (o app renova sozinho, com a
+     * pessoa longe). Sessões abertas antes do registro de aparelhos entram no índice aqui.
+     */
     public void touch(UUID userId, String sessionId) {
-        Duration ttl = properties.sessionTtl();
-        redis.expire(SESSION_PREFIX + sessionId, ttl);
-        redis.opsForHash().put(INFO_PREFIX + sessionId, "lastActiveAt", Instant.now(clock).toString());
-        redis.expire(INFO_PREFIX + sessionId, ttl);
+        redis.expire(INFO_PREFIX + sessionId, properties.sessionTtl());
         index(userId, sessionId);
+    }
+
+    /**
+     * A pessoa usou o app: a sessão ganha mais {@code sessionIdleTimeout}, sem passar de {@code sessionTtl} desde o
+     * login. Sessão já vencida não volta.
+     */
+    public void activity(UUID userId, String sessionId) {
+        if (sessionId == null || !userId.toString().equals(redis.opsForValue().get(SESSION_PREFIX + sessionId))) {
+            return;
+        }
+        Instant now = Instant.now(clock);
+        Object created = redis.opsForHash().get(INFO_PREFIX + sessionId, "createdAt");
+        Duration ttl = idle();
+        if (created != null) {
+            Duration left = Duration.between(now, Instant.parse(created.toString()).plus(properties.sessionTtl()));
+            if (left.isNegative() || left.isZero()) {
+                return;
+            }
+            ttl = left.compareTo(ttl) < 0 ? left : ttl;
+        }
+        redis.expire(SESSION_PREFIX + sessionId, ttl);
+        redis.opsForHash().put(INFO_PREFIX + sessionId, "lastActiveAt", now.toString());
+    }
+
+    private Duration idle() {
+        Duration idle = properties.sessionIdleTimeout();
+        return idle.compareTo(properties.sessionTtl()) < 0 ? idle : properties.sessionTtl();
     }
 
     public List<SessionInfo> list(UUID userId) {

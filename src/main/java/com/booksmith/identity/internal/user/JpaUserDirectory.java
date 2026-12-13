@@ -15,6 +15,7 @@ class JpaUserDirectory implements UserDirectory {
     private final UserRepository userRepository;
     private final com.booksmith.identity.internal.author.AuthorProfileRepository authorProfiles;
     private final java.time.Clock clock;
+    private final com.booksmith.identity.internal.document.CpfProperties cpf;
 
     @Override
     @Transactional(readOnly = true)
@@ -62,6 +63,16 @@ class JpaUserDirectory implements UserDirectory {
     @Transactional(readOnly = true)
     public boolean ageVerified(UUID userId) {
         return userRepository.findById(userId).map(user -> user.getDocumentVerifiedAt() != null).orElse(false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean documentAccepted(UUID userId) {
+        // Sem exigir a conferência (até a Serpro entrar): o CPF com os dígitos certos já vale
+        return userRepository.findById(userId)
+                .map(user -> user.getDocumentVerifiedAt() != null
+                        || !cpf.requireVerified() && user.getDocument() != null && !user.getDocument().isBlank())
+                .orElse(false);
     }
 
     @Override

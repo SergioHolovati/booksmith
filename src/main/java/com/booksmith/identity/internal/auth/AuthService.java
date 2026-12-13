@@ -366,6 +366,37 @@ public class AuthService {
         log.info("Senha redefinida para userId: {}; {} sessões encerradas", user.getId(), ended);
     }
 
+    /**
+     * Troca a senha de quem está logado: pede a senha atual (com o mesmo bloqueio do login depois de 5 erros) e
+     * encerra os outros aparelhos; este continua conectado.
+     *
+     * @throws ApiException 422 {@code password_current_invalid} se a senha atual não confere, {@code password_none} se
+     *                      a conta só entra pelo Google (crie a senha por "Esqueci minha senha")
+     */
+    @Transactional
+    public int changePassword(UUID userId, String sessionId, String currentPassword, String newPassword) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> ApiException.unauthorized("Usuário não encontrado.").withMessageKey("user_not_found"));
+        if (user.getPasswordHash() == null) {
+            throw ApiException.unprocessable("password_none",
+                    "Sua conta entra pelo Google. Para criar uma senha, use \"Esqueci minha senha\" no login.");
+        }
+        loginGuard.checkNotLocked(user.getEmail());
+        if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+            loginGuard.recordFailure(user.getEmail(), user);
+            throw ApiException.unprocessable("password_current_invalid", "A senha atual não confere.");
+        }
+        loginGuard.recordSuccess(user.getEmail());
+        if (passwordEncoder.matches(newPassword, user.getPasswordHash())) {
+            throw ApiException.unprocessable("password_same", "A senha nova precisa ser diferente da atual.");
+        }
+        breachedPasswords.requireNotBreached(newPassword);
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        int ended = sessionRegistry.endAll(userId, sessionId);
+        log.info("Senha trocada pelo perfil para userId: {}; {} outras sessões encerradas", userId, ended);
+        return ended;
+    }
+
     private static ApiException invalidVerificationCode() {
         return new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "verification_code_invalid",
                 "Código de verificação inválido ou expirado.");

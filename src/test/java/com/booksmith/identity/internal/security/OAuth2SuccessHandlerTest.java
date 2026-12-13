@@ -38,7 +38,7 @@ class OAuth2SuccessHandlerTest {
             mock(com.booksmith.identity.internal.invite.InviteService.class);
     private final OAuth2SuccessHandler handler = new OAuth2SuccessHandler(users, codes,
             new SecurityProperties("test-secret-with-at-least-32-characters!!", Duration.ofHours(1), Duration.ofDays(30),
-                    APP, List.of()), emailSender, invites);
+                    APP, List.of(), null), emailSender, invites);
 
     @BeforeEach
     void setUp() {
