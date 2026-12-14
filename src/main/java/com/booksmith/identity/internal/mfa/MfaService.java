@@ -239,17 +239,26 @@ public class MfaService {
         String key = CHALLENGE_PREFIX + TokenHasher.sha256(id);
         redis.opsForHash().putAll(key, Map.of("userId", userId.toString(), "attempts", "0"));
         redis.expire(key, CHALLENGE_TTL);
-        return new Challenge(id, confirmedMethods(userId));
+        return new Challenge(id, loginMethods(userId));
     }
 
-    /** No login, manda o código por e-mail (quem tem o método por e-mail). */
+    /**
+     * Os métodos que a tela do código oferece no login: os da conta e, sempre, o código por e-mail (o login só chega
+     * aqui com o e-mail da conta confirmado). Assim quem perdeu o celular do app autenticador ainda entra.
+     */
+    private List<String> loginMethods(UUID userId) {
+        List<String> methods = new ArrayList<>(confirmedMethods(userId));
+        if (!methods.contains(MfaFactor.EMAIL)) {
+            methods.add(MfaFactor.EMAIL);
+        }
+        return methods.stream().sorted().toList();
+    }
+
+    /** No login, manda o código por e-mail para o e-mail da conta (vale para toda conta com MFA). */
     @Transactional(readOnly = true)
     public void sendChallengeEmail(String challengeId) {
         UUID userId = challengeUser(challengeId);
-        if (factors.findByUserIdAndType(userId, MfaFactor.EMAIL).filter(MfaFactor::confirmed).isEmpty()) {
-            throw ApiException.conflict("mfa_email_off", "O código por e-mail não está ativado nesta conta.", Map.of()).withMessageKey("mfa_email_off.1");
-        }
-        sendCode(CODE_PREFIX + "login:" + TokenHasher.sha256(challengeId), user(userId).getEmail());
+        sendCode(loginCodeKey(challengeId), user(userId).getEmail());
     }
 
     /**
@@ -262,7 +271,10 @@ public class MfaService {
     public UUID verifyChallenge(String challengeId, String code) {
         UUID userId = challengeUser(challengeId);
         String key = CHALLENGE_PREFIX + TokenHasher.sha256(challengeId);
-        if (verifyAny(userId, clean(code), CODE_PREFIX + "login:" + TokenHasher.sha256(challengeId), true)) {
+        String typed = clean(code);
+        // O código por e-mail do login vale mesmo sem o método por e-mail ativado (ver loginMethods)
+        if (typed.length() == Totp.DIGITS && consumeEmailCode(loginCodeKey(challengeId), typed)
+                || verifyAny(userId, typed, loginCodeKey(challengeId), true)) {
             redis.delete(key);
             return userId;
         }
@@ -364,6 +376,10 @@ public class MfaService {
     private List<String> confirmedMethods(UUID userId) {
         return factors.findAllByUserId(userId).stream().filter(MfaFactor::confirmed).map(MfaFactor::getType).sorted()
                 .toList();
+    }
+
+    private static String loginCodeKey(String challengeId) {
+        return CODE_PREFIX + "login:" + TokenHasher.sha256(challengeId);
     }
 
     private UUID challengeUser(String challengeId) {

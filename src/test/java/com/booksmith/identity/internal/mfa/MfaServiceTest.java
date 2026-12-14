@@ -149,7 +149,8 @@ class MfaServiceTest {
         List<String> recovery = mfa.confirm(lia.getId(), "totp", totpNow(setup.secret(), -1));
 
         var challenge = mfa.challenge(lia.getId());
-        assertThat(challenge.methods()).containsExactly("totp");
+        // O código por e-mail sempre aparece no login, mesmo sem o método por e-mail ativado
+        assertThat(challenge.methods()).containsExactly("email", "totp");
         // O mesmo código (mesmo passo) não vale de novo; o do passo seguinte vale
         assertThatThrownBy(() -> mfa.verifyChallenge(challenge.id(), totpNow(setup.secret(), -1)))
                 .isInstanceOf(ApiException.class);
@@ -197,6 +198,25 @@ class MfaServiceTest {
         ArgumentCaptor<String> loginCode = ArgumentCaptor.forClass(String.class);
         verify(emailSender, org.mockito.Mockito.times(2)).sendMfaCode(eq("lia@example.com"), loginCode.capture());
         assertThat(mfa.verifyChallenge(challenge.id(), loginCode.getValue())).isEqualTo(lia.getId());
+    }
+
+    @Test
+    void whoUsesOnlyTheAppCanStillEnterWithACodeByEmail() {
+        var setup = mfa.startTotp(lia.getId());
+        mfa.confirm(lia.getId(), "totp", totpNow(setup.secret(), 0));
+
+        var challenge = mfa.challenge(lia.getId());
+        mfa.sendChallengeEmail(challenge.id());
+        ArgumentCaptor<String> loginCode = ArgumentCaptor.forClass(String.class);
+        verify(emailSender).sendMfaCode(eq("lia@example.com"), loginCode.capture());
+        assertThat(mfa.verifyChallenge(challenge.id(), loginCode.getValue())).isEqualTo(lia.getId());
+
+        // O código é deste desafio e vale uma vez: não serve no próximo login
+        var next = mfa.challenge(lia.getId());
+        assertThatThrownBy(() -> mfa.verifyChallenge(next.id(), loginCode.getValue()))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("mfa_code_invalid"));
+        // E não vira método ativado da conta (o perfil continua só com o app)
+        assertThat(mfa.status(lia.getId()).methods()).containsExactly("totp");
     }
 
     @Test
