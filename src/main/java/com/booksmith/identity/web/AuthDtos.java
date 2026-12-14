@@ -55,7 +55,8 @@ final class AuthDtos {
     record ForgotPasswordRequest(@NotBlank @Email String email) {
     }
 
-    record GoogleExchangeRequest(@NotBlank @Size(max = 200) String code) {
+    /** {@code verifier}: o segredo do app Android quando o login com Google começou nele; null no navegador. */
+    record GoogleExchangeRequest(@NotBlank @Size(max = 200) String code, @Size(max = 200) String verifier) {
     }
 
     record MfaVerifyRequest(@NotBlank @Size(max = 200) String challenge,

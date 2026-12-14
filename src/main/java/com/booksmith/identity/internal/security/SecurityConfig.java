@@ -52,7 +52,8 @@ class SecurityConfig {
                 .oauth2Login(oauth -> oauth
                         .successHandler(successHandler)
                         .failureHandler((request, response, exception) ->
-                                response.sendRedirect(properties.frontendUrl() + "/login?error=google")))
+                                response.sendRedirect(GoogleLinkIntentFilter.returnBase(request, properties.frontendUrl())
+                                        + "/login?error=google")))
                 .build();
     }
 

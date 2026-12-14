@@ -20,6 +20,16 @@ class GoogleLinkIntentFilter extends OncePerRequestFilter {
     static final String ATTRIBUTE = "booksmith.googleLinkTicket";
     /** Código de convite para criar a conta pelo Google (beta fechado). */
     static final String INVITE_ATTRIBUTE = "booksmith.googleInvite";
+    /**
+     * Login pelo app Android: o app abre o Google no navegador do celular (o Google recusa login dentro de app) e manda
+     * {@code app_challenge}, o SHA-256 (hex) de um segredo que só ele guarda. A volta vai para o endereço do app
+     * ({@link #APP_RETURN}) e o código de uso único só abre a sessão com o segredo: outro app que se registre no mesmo
+     * endereço e pegue o código não consegue usá-lo.
+     */
+    static final String APP_CHALLENGE_ATTRIBUTE = "booksmith.googleAppChallenge";
+    /** Endereço que o app Android atende; o app troca por https://booksmith.com.br com o mesmo caminho. */
+    static final String APP_RETURN = "br.com.booksmith.app://open";
+    private static final java.util.regex.Pattern CHALLENGE = java.util.regex.Pattern.compile("[0-9a-f]{64}");
     private static final String START = "/oauth2/authorization/google";
 
     @Override
@@ -32,7 +42,27 @@ class GoogleLinkIntentFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         remember(request, "link", ATTRIBUTE);
         remember(request, "invite", INVITE_ATTRIBUTE);
+        String challenge = request.getParameter("app_challenge");
+        if (challenge != null && CHALLENGE.matcher(challenge).matches()) {
+            request.getSession(true).setAttribute(APP_CHALLENGE_ATTRIBUTE, challenge);
+        } else {
+            HttpSession session = request.getSession(false);
+            if (session != null) {
+                session.removeAttribute(APP_CHALLENGE_ATTRIBUTE);
+            }
+        }
         chain.doFilter(request, response);
+    }
+
+    /** A prova do app Android guardada no começo do fluxo, ou null quando o login começou no navegador. */
+    static String appChallenge(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        return session == null ? null : (String) session.getAttribute(APP_CHALLENGE_ATTRIBUTE);
+    }
+
+    /** Para onde voltar: o endereço do app quando o login começou nele, senão o site. */
+    static String returnBase(HttpServletRequest request, String frontendUrl) {
+        return appChallenge(request) != null ? APP_RETURN : frontendUrl;
     }
 
     /** Guarda o parâmetro na sessão do fluxo OAuth; sem ele, tira o de uma tentativa anterior. */

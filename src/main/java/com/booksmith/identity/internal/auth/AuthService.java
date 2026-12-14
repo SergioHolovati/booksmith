@@ -127,7 +127,12 @@ public class AuthService {
      */
     @Transactional
     public Session exchangeGoogleCode(String code, String userAgent) {
-        User user = loginCodes.consume(code)
+        return exchangeGoogleCode(code, null, userAgent);
+    }
+
+    /** {@code appVerifier}: o segredo do app Android, quando o login com Google começou nele (ver OneTimeLoginCodes). */
+    public Session exchangeGoogleCode(String code, String appVerifier, String userAgent) {
+        User user = loginCodes.consume(code, appVerifier)
                 .flatMap(userRepository::findById)
                 .orElseThrow(() -> ApiException.unauthorized("O login com Google expirou. Tente de novo.")
                         .withMessageKey("google_login_expired"));

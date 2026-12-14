@@ -146,8 +146,8 @@ class AuthServiceTest {
     @Test
     void googleCodeWorksOnceAndOnlyWhileValid() {
         User lia = User.builder().id(UUID.randomUUID()).email("lia@example.com").emailVerified(true).build();
-        when(loginCodes.consume("bom")).thenReturn(Optional.of(lia.getId()));
-        when(loginCodes.consume("usado")).thenReturn(Optional.empty());
+        when(loginCodes.consume("bom", null)).thenReturn(Optional.of(lia.getId()));
+        when(loginCodes.consume("usado", null)).thenReturn(Optional.empty());
         when(userRepository.findById(lia.getId())).thenReturn(Optional.of(lia));
 
         service.exchangeGoogleCode("bom", "Chrome");
@@ -161,7 +161,7 @@ class AuthServiceTest {
                 .passwordHash(passwordEncoder.encode("Senha@123")).emailVerified(true).build();
         when(userRepository.findByEmailIgnoreCase("lia@example.com")).thenReturn(Optional.of(lia));
         when(userRepository.findById(lia.getId())).thenReturn(Optional.of(lia));
-        when(loginCodes.consume("google")).thenReturn(Optional.of(lia.getId()));
+        when(loginCodes.consume("google", null)).thenReturn(Optional.of(lia.getId()));
         when(mfaService.enabled(lia.getId())).thenReturn(true);
         when(mfaService.challenge(lia.getId()))
                 .thenReturn(new com.booksmith.identity.internal.mfa.MfaService.Challenge("desafio", List.of("totp")));
