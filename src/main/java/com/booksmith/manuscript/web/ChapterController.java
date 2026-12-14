@@ -50,7 +50,8 @@ class ChapterController {
     @ResponseStatus(HttpStatus.CREATED)
     ChapterResponse create(@PathVariable UUID bookId, @RequestBody(required = false) @Valid CreateChapterRequest request) {
         String title = request == null ? null : request.title();
-        return ChapterResponse.from(chapterService.create(currentUser.id(), bookId, title), jsonMapper);
+        UUID clientId = request == null ? null : request.id();
+        return ChapterResponse.from(chapterService.create(currentUser.id(), bookId, title, clientId), jsonMapper);
     }
 
     @PutMapping("/books/{bookId}/chapters/order")

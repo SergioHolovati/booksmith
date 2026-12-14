@@ -49,7 +49,7 @@ class OAuth2SuccessHandlerTest {
             user.setId(UUID.randomUUID());
             return user;
         });
-        when(codes.create(any())).thenReturn("codigo");
+        when(codes.create(any(), any())).thenReturn("codigo");
     }
 
     @Test
@@ -66,7 +66,7 @@ class OAuth2SuccessHandlerTest {
         assertThat(lia.getGoogleEmail()).isEqualTo("lia.pessoal@gmail.com");
         verify(emailSender).sendSecurityNotice(eq("lia@example.com"), eq("Sua conta foi ligada ao Google"),
                 contains("lia.pessoal@gmail.com"));
-        verify(codes, never()).create(any());
+        verify(codes, never()).create(any(), any());
     }
 
     @Test
@@ -100,7 +100,7 @@ class OAuth2SuccessHandlerTest {
 
         assertThat(finish("g-123", "lia@example.com", null)).isEqualTo(APP + "/login?error=google_account_exists");
         assertThat(lia.isGoogleLinked()).isFalse();
-        verify(codes, never()).create(any());
+        verify(codes, never()).create(any(), any());
     }
 
     @Test
@@ -111,7 +111,7 @@ class OAuth2SuccessHandlerTest {
         when(users.findByGoogleSubject("g-123")).thenReturn(Optional.of(lia));
 
         assertThat(finish("g-123", "lia.pessoal@gmail.com", null)).isEqualTo(APP + "/auth/callback#code=codigo");
-        verify(codes).create(lia.getId());
+        verify(codes).create(lia.getId(), null);
 
         assertThat(finish("g-999", "nova@gmail.com", null)).isEqualTo(APP + "/auth/callback#code=codigo");
         verify(users).save(any(User.class));
@@ -136,15 +136,40 @@ class OAuth2SuccessHandlerTest {
         assertThat(legacy.getGoogleSubject()).isEqualTo("g-777");
     }
 
+    @Test
+    void loginStartedInTheAndroidAppReturnsToTheAppWithTheCodeBoundToItsSecret() throws Exception {
+        User lia = passwordUser("lia@example.com");
+        lia.setGoogleLinked(true);
+        lia.setGoogleSubject("g-123");
+        when(users.findByGoogleSubject("g-123")).thenReturn(Optional.of(lia));
+        String challenge = "a".repeat(64);
+
+        assertThat(finish("g-123", "lia@gmail.com", null, challenge))
+                .isEqualTo("br.com.booksmith.app://open/auth/callback#code=codigo");
+        verify(codes).create(lia.getId(), challenge);
+
+        // Os erros também voltam para o app, não para o navegador
+        when(users.findByEmailIgnoreCase("ana@example.com")).thenReturn(Optional.of(passwordUser("ana@example.com")));
+        assertThat(finish("g-ana", "ana@example.com", null, challenge))
+                .isEqualTo("br.com.booksmith.app://open/login?error=google_account_exists");
+    }
+
     private static User passwordUser(String email) {
         return User.builder().id(UUID.randomUUID()).email(email).passwordHash("hash").emailVerified(true).build();
     }
 
     /** A volta do Google com a conta dada; devolve para onde o app foi mandado. */
     private String finish(String subject, String email, String linkTicket) throws Exception {
+        return finish(subject, email, linkTicket, null);
+    }
+
+    private String finish(String subject, String email, String linkTicket, String appChallenge) throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();
         if (linkTicket != null) {
             request.getSession(true).setAttribute(GoogleLinkIntentFilter.ATTRIBUTE, linkTicket);
+        }
+        if (appChallenge != null) {
+            request.getSession(true).setAttribute(GoogleLinkIntentFilter.APP_CHALLENGE_ATTRIBUTE, appChallenge);
         }
         MockHttpServletResponse response = new MockHttpServletResponse();
         var user = new DefaultOAuth2User(List.of(new SimpleGrantedAuthority("OAUTH2_USER")),

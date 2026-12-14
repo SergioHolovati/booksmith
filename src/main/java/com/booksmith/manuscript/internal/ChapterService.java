@@ -34,13 +34,35 @@ public class ChapterService {
     private final JsonMapper jsonMapper;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final jakarta.persistence.EntityManager entityManager;
 
     @Transactional
     public ChapterWithBook create(UUID ownerId, UUID bookId, String title) {
+        return create(ownerId, bookId, title, null);
+    }
+
+    /**
+     * Capítulo novo. {@code clientId}: o id que o app gerou ao criar o capítulo sem internet; mandar de novo o mesmo
+     * pedido (a rede caiu antes da resposta) devolve o capítulo que já existe, sem criar outro. Um id que já é de
+     * outro livro (ou de outra pessoa) é recusado sem dizer de quem é.
+     */
+    @Transactional
+    public ChapterWithBook create(UUID ownerId, UUID bookId, String title, UUID clientId) {
         Book book = bookService.require(ownerId, bookId);
+        if (clientId != null) {
+            Chapter existing = chapterRepository.findById(clientId).orElse(null);
+            if (existing != null) {
+                if (!existing.getBookId().equals(bookId) || existing.getDeletedAt() != null) {
+                    throw ApiException.conflict("chapter_id_taken",
+                            "Este capítulo não pôde ser criado. Tente de novo.", Map.of());
+                }
+                return new ChapterWithBook(existing, book);
+            }
+        }
         int position = chapterRepository.maxPosition(bookId) + 1;
 
         Chapter chapter = Chapter.builder()
+                .id(clientId)
                 .bookId(bookId)
                 .position(position)
                 // No livro ilustrado, cada capítulo é uma página
@@ -48,7 +70,12 @@ public class ChapterService {
                         ? (book.getGenre() == BookGenre.CHILDREN ? "Página " : "Capítulo ") + position : title.trim())
                 .build();
         chapter.applyDocument(ManuscriptDocument.empty(jsonMapper));
-        return new ChapterWithBook(chapterRepository.save(chapter), book);
+        if (clientId == null) {
+            return new ChapterWithBook(chapterRepository.save(chapter), book);
+        }
+        // Com o id já preenchido, o save do Spring Data tentaria um merge (procura e não acha): persist cria direto
+        entityManager.persist(chapter);
+        return new ChapterWithBook(chapter, book);
     }
 
     /** Capítulo junto com o livro: o editor precisa do idioma do livro (corretor ortográfico). */

@@ -37,8 +37,9 @@ class ChapterServiceTest {
     private final ChapterHistory history = new ChapterHistory(versionRepository, clock);
 
     private final WritingStatsService writingStats = mock(WritingStatsService.class);
+    private final jakarta.persistence.EntityManager entityManager = mock(jakarta.persistence.EntityManager.class);
     private final ChapterService service = new ChapterService(bookService, chapterRepository, versionRepository,
-            history, writingStats, mapper, events, clock);
+            history, writingStats, mapper, events, clock, entityManager);
 
     private final UUID ownerId = UUID.randomUUID();
     private final UUID bookId = UUID.randomUUID();
@@ -63,6 +64,53 @@ class ChapterServiceTest {
         return mapper.readTree("""
                 {"type":"doc","content":[{"type":"paragraph","attrs":{"id":"b_p1"},
                   "content":[{"type":"text","text":"%s"}]}]}""".formatted(text));
+    }
+
+    @Test
+    void chapterCreatedOfflineKeepsTheIdFromTheApp() {
+        UUID clientId = UUID.randomUUID();
+        when(chapterRepository.findById(clientId)).thenReturn(Optional.empty());
+
+        Chapter created = service.create(ownerId, bookId, "Escrito no ônibus", clientId).chapter();
+
+        assertThat(created.getId()).isEqualTo(clientId);
+        assertThat(created.getTitle()).isEqualTo("Escrito no ônibus");
+        verify(entityManager).persist(created);
+        verify(chapterRepository, never()).save(any());
+    }
+
+    @Test
+    void sendingTheSameOfflineChapterAgainDoesNotCreateAnother() {
+        when(chapterRepository.findById(chapter.getId())).thenReturn(Optional.of(chapter));
+
+        Chapter again = service.create(ownerId, bookId, "Outro título", chapter.getId()).chapter();
+
+        assertThat(again).isSameAs(chapter);
+        verify(entityManager, never()).persist(any());
+        verify(chapterRepository, never()).save(any());
+    }
+
+    @Test
+    void idThatBelongsToAnotherBookIsRefused() {
+        Chapter elsewhere = Chapter.builder().id(UUID.randomUUID()).bookId(UUID.randomUUID()).position(1).build();
+        when(chapterRepository.findById(elsewhere.getId())).thenReturn(Optional.of(elsewhere));
+
+        assertThatThrownBy(() -> service.create(ownerId, bookId, null, elsewhere.getId()))
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(e.getCode()).isEqualTo("chapter_id_taken");
+                });
+        verify(entityManager, never()).persist(any());
+    }
+
+    @Test
+    void withoutIdTheServerStillGeneratesIt() {
+        when(chapterRepository.save(any(Chapter.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.create(ownerId, bookId, null);
+
+        verify(chapterRepository).save(any(Chapter.class));
+        verify(entityManager, never()).persist(any());
     }
 
     @Test

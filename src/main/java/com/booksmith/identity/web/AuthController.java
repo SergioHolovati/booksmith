@@ -97,7 +97,7 @@ class AuthController {
     SessionResponse exchangeGoogleCode(@RequestBody @Valid GoogleExchangeRequest request,
                                        @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent,
                                        HttpServletResponse response) {
-        return started(authService.exchangeGoogleCode(request.code(), userAgent), response);
+        return started(authService.exchangeGoogleCode(request.code(), request.verifier(), userAgent), response);
     }
 
     /** Segunda etapa do login: o código do desafio ({@code mfa_required}) abre a sessão. */

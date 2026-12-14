@@ -46,9 +46,13 @@ class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
     public void onAuthenticationSuccess(HttpServletRequest request,
                                         HttpServletResponse response,
                                         Authentication authentication) throws IOException {
+        // Login que começou no app Android: a volta é para o app (ver GoogleLinkIntentFilter). Lido antes de
+        // endHttpSession, que apaga a sessão do fluxo
+        String appChallenge = GoogleLinkIntentFilter.appChallenge(request);
+        String base = GoogleLinkIntentFilter.returnBase(request, properties.frontendUrl());
         // Hoje só o Google entra por aqui; outro provedor (ou nenhum) volta para o login, em vez de erro 500
         if (!(authentication.getPrincipal() instanceof OAuth2User oauthUser)) {
-            response.sendRedirect(properties.frontendUrl() + "/login?error=google");
+            response.sendRedirect(base + "/login?error=google");
             return;
         }
         String email = oauthUser.getAttribute("email");
@@ -61,13 +65,13 @@ class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
 
         // Só vincula contas quando o Google garante que o e-mail pertence ao usuário
         if (email == null || !isEmailVerified(oauthUser)) {
-            response.sendRedirect(properties.frontendUrl()
+            response.sendRedirect(base
                     + (linkTicket == null ? "/login?error=google_email_not_verified" : "/profile?google=email_not_verified"));
             return;
         }
 
         if (linkTicket != null) {
-            response.sendRedirect(properties.frontendUrl() + "/profile?google=" + link(linkTicket, subject, email));
+            response.sendRedirect(base + "/profile?google=" + link(linkTicket, subject, email));
             return;
         }
 
@@ -76,7 +80,7 @@ class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
             User byEmail = userRepository.findByEmailIgnoreCase(email).orElse(null);
             if (byEmail != null && !alreadyGoogle(byEmail)) {
                 // Conta com senha nunca ligada ao Google: a ligação é pedida no perfil, depois de entrar com a senha
-                response.sendRedirect(properties.frontendUrl() + "/login?error=google_account_exists");
+                response.sendRedirect(base + "/login?error=google_account_exists");
                 return;
             }
             if (byEmail != null) {
@@ -85,7 +89,7 @@ class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
                 // Beta fechado: conta nova pelo Google também gasta um convite. Conferido ANTES de gastar: capturar a
                 // exceção do redeem aqui marcaria a transação para rollback e o commit falharia (500) depois do redirect
                 if (invites.required() && (invite == null || !invites.valid(invite))) {
-                    response.sendRedirect(properties.frontendUrl() + "/login?error=google_invite_required");
+                    response.sendRedirect(base + "/login?error=google_invite_required");
                     return;
                 }
                 UUID inviteId = invites.redeem(invite);
@@ -95,8 +99,8 @@ class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         }
         user.setLastLoginAt(Instant.now());
 
-        String code = loginCodes.create(user.getId());
-        response.sendRedirect(properties.frontendUrl() + "/auth/callback#code="
+        String code = loginCodes.create(user.getId(), appChallenge);
+        response.sendRedirect(base + "/auth/callback#code="
                 + URLEncoder.encode(code, StandardCharsets.UTF_8));
     }
 
