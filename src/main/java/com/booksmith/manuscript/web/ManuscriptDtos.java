@@ -146,7 +146,7 @@ final class ManuscriptDtos {
     }
 
     /** {@code id}: opcional, o id que o app gerou ao criar o capítulo sem internet (ver ChapterService.create). */
-    record CreateChapterRequest(@Size(max = 200) String title, java.util.UUID id) {
+    record CreateChapterRequest(@Size(max = 200) String title, UUID id) {
     }
 
     record RenameChapterRequest(@NotBlank @Size(max = 200) String title) {

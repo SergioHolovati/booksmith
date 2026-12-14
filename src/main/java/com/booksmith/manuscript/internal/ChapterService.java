@@ -1,5 +1,6 @@
 package com.booksmith.manuscript.internal;
 
+import jakarta.persistence.EntityManager;
 import com.booksmith.common.error.ApiException;
 import com.booksmith.manuscript.api.PageDesign;
 import com.booksmith.manuscript.events.ChapterSaved;
@@ -34,7 +35,7 @@ public class ChapterService {
     private final JsonMapper jsonMapper;
     private final ApplicationEventPublisher events;
     private final Clock clock;
-    private final jakarta.persistence.EntityManager entityManager;
+    private final EntityManager entityManager;
 
     @Transactional
     public ChapterWithBook create(UUID ownerId, UUID bookId, String title) {
