@@ -187,6 +187,22 @@ public interface IdeaModel {
     record WorldList(List<FoundWorldItem> items) {
     }
 
+    /** Os acontecimentos do livro para a linha do tempo (saída estruturada). Falha → {@code ApiException} 503. */
+    List<FoundEvent> timeline(Prompt prompt);
+
+    /**
+     * @param chapter    o número do capítulo (como no material: "Capítulo N")
+     * @param when       quando acontece, como o texto diz ("na manhã seguinte", "Ano 312"); vazio se não diz
+     * @param characters os nomes (da lista de personagens) de quem participa
+     * @param place      o nome do lugar (da lista de lugares) ou vazio
+     */
+    record FoundEvent(int chapter, String title, String when, String description, List<String> characters,
+                      String place) {
+    }
+
+    record TimelineList(List<FoundEvent> events) {
+    }
+
     /**
      * Instrução fixa ({@code system}), o pedido com os dados do autor ({@code user}) e a temperatura para o
      * modelo local (baixa na revisão, para não inventar; o Claude usa a dele).

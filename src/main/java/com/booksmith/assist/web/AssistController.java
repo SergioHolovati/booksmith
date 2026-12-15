@@ -5,6 +5,8 @@ import com.booksmith.assist.internal.AssistService;
 import com.booksmith.assist.internal.BookTextsService;
 import com.booksmith.assist.internal.CharacterSuggestionService;
 import com.booksmith.assist.internal.CoverIdeasService;
+import com.booksmith.assist.internal.PunctuationService;
+import com.booksmith.assist.internal.TimelineSuggestionService;
 import com.booksmith.assist.internal.ReviewService;
 import com.booksmith.identity.api.CurrentUser;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +32,8 @@ class AssistController {
     private final BookTextsService bookTextsService;
     private final CharacterSuggestionService characterSuggestions;
     private final CoverIdeasService coverIdeas;
+    private final TimelineSuggestionService timelineSuggestions;
+    private final PunctuationService punctuation;
     private final CurrentUser currentUser;
 
     @GetMapping("/status")
@@ -107,5 +111,24 @@ class AssistController {
     @PostMapping("/characters")
     CharacterSuggestionService.Result characters(@RequestBody CharactersRequest request) {
         return characterSuggestions.suggest(currentUser.id(), request.bookId());
+    }
+
+    /** {@code characterId}: só a linha do tempo desse personagem; sem ele, a do livro todo. */
+    record TimelineRequest(UUID bookId, UUID characterId) {
+    }
+
+    /** Acontecimentos do livro para a linha do tempo (sem repetir os que já estão lá): um uso de IA. */
+    @PostMapping("/timeline")
+    TimelineSuggestionService.Result timeline(@RequestBody TimelineRequest request) {
+        return timelineSuggestions.suggest(currentUser.id(), request.bookId(), request.characterId());
+    }
+
+    record PunctuateRequest(@jakarta.validation.constraints.Size(max = 200) List<String> paragraphs) {
+    }
+
+    /** Pontuar o trecho ditado (só pontuação e maiúsculas): um uso de IA. */
+    @PostMapping("/punctuate")
+    PunctuationService.Result punctuate(@RequestBody @jakarta.validation.Valid PunctuateRequest request) {
+        return punctuation.punctuate(currentUser.id(), request.paragraphs());
     }
 }

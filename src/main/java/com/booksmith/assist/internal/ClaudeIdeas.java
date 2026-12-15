@@ -178,6 +178,13 @@ class ClaudeIdeas implements IdeaModel {
     }
 
     @Override
+    public List<FoundEvent> timeline(Prompt prompt) {
+        List<FoundEvent> events = new ArrayList<>();
+        ask(prompt, TimelineList.class).forEach(t -> events.addAll(t.events()));
+        return events;
+    }
+
+    @Override
     public Answer answer(Prompt prompt) {
         return ask(prompt, Answer.class).stream().findFirst().orElse(new Answer("", List.of()));
     }
@@ -246,6 +253,7 @@ class ClaudeIdeas implements IdeaModel {
             case "Screenplay" -> "screenplay";
             case "MomentList" -> "moments";
             case "WorldList" -> "world";
+            case "TimelineList" -> "timeline";
             case "Answer" -> "ask";
             default -> type.getSimpleName();
         };
