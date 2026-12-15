@@ -318,6 +318,20 @@ public class ChapterService {
         return new ChapterWithBook(result, bookService.require(ownerId, result.getBookId()));
     }
 
+    /**
+     * Grava o texto trocado pelo "Buscar e trocar" (ReplaceService): guarda antes o estado atual como versão com
+     * nome (para desfazer pelo histórico) e não conta as palavras na meta do dia (não foram escritas agora).
+     */
+    @Transactional
+    Chapter applyReplacement(UUID ownerId, Chapter chapter, JsonNode content, String versionLabel) {
+        ManuscriptDocument document = ManuscriptDocument.parse(content, jsonMapper);
+        if (document.hash().equals(chapter.getContentHash())) {
+            return chapter;
+        }
+        history.snapshot(chapter, ChapterVersion.Reason.MANUAL, versionLabel);
+        return applyAndPublish(ownerId, chapter, document);
+    }
+
     // ===== Internos =====
 
     private Chapter applyAndPublish(UUID ownerId, Chapter chapter, ManuscriptDocument document) {
