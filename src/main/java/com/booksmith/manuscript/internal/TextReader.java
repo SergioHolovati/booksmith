@@ -162,14 +162,45 @@ final class TextReader {
 
     // ===== Markdown =====
 
+    /**
+     * Poesia em texto puro: cada bloco entre linhas em branco é uma estrofe, e cada linha do bloco, um verso (a quebra
+     * de linha fica). Nada é juntado nem tratado como texto quebrado numa largura fixa.
+     */
+    static Result poems(String text) {
+        List<Paragraph> paragraphs = new ArrayList<>();
+        List<Segment> stanza = new ArrayList<>();
+        for (String line : text.split("\n", -1)) {
+            if (line.isBlank()) {
+                if (!stanza.isEmpty()) {
+                    paragraphs.add(new Paragraph(0, false, false, false, List.copyOf(stanza)));
+                    stanza = new ArrayList<>();
+                }
+                continue;
+            }
+            if (!stanza.isEmpty()) {
+                stanza.add(Segment.lineBreak());
+            }
+            stanza.add(new Segment(clean(line), Set.of()));
+        }
+        if (!stanza.isEmpty()) {
+            paragraphs.add(new Paragraph(0, false, false, false, List.copyOf(stanza)));
+        }
+        return new Result(List.copyOf(paragraphs), 0, 0, 0);
+    }
+
     static Result markdown(String text) {
+        return markdown(text, false);
+    }
+
+    /** {@code poetry}: a quebra de linha simples dentro do parágrafo vira quebra de verso (no Markdown, ela some). */
+    static Result markdown(String text, boolean poetry) {
         Parser parser = Parser.builder()
                 .extensions(List.of(StrikethroughExtension.create()))
                 .enabledBlockTypes(Set.<Class<? extends Block>>of(Heading.class, HtmlBlock.class, ThematicBreak.class,
                         FencedCodeBlock.class, BlockQuote.class, ListBlock.class))
                 .includeSourceSpans(IncludeSourceSpans.BLOCKS)
                 .build();
-        MarkdownWalker walker = new MarkdownWalker(text.split("\n", -1));
+        MarkdownWalker walker = new MarkdownWalker(text.split("\n", -1), poetry);
         walker.blocks(parser.parse(text));
         return new Result(walker.titled(), walker.images, 0, 0);
     }
@@ -184,8 +215,11 @@ final class TextReader {
         private final List<Paragraph> paragraphs = new ArrayList<>();
         private int images;
 
-        MarkdownWalker(String[] lines) {
+        private final boolean poetry;
+
+        MarkdownWalker(String[] lines, boolean poetry) {
             this.lines = lines;
+            this.poetry = poetry;
         }
 
         void blocks(Node parent) {
@@ -266,7 +300,7 @@ final class TextReader {
 
                 @Override
                 public void visit(SoftLineBreak softLineBreak) {
-                    segments.add(new Segment(" ", Set.copyOf(marks)));
+                    segments.add(poetry ? Segment.lineBreak() : new Segment(" ", Set.copyOf(marks)));
                 }
 
                 @Override

@@ -93,7 +93,17 @@ public interface Manuscripts {
     record BookSummary(UUID bookId, String title, String synopsis) {
     }
 
-    record BookText(UUID bookId, String title, UUID universeId, List<ChapterText> chapters) {
+    /** {@code genre}: o tipo do livro (FICTION, POETRY…), para a IA saber como ler o texto. */
+    record BookText(UUID bookId, String title, UUID universeId, List<ChapterText> chapters, String genre) {
+
+        public BookText(UUID bookId, String title, UUID universeId, List<ChapterText> chapters) {
+            this(bookId, title, universeId, chapters, "FICTION");
+        }
+
+        /** Livro de poesia: cada capítulo é um poema, cada parágrafo uma estrofe. */
+        public boolean poetry() {
+            return "POETRY".equals(genre);
+        }
     }
 
     /**

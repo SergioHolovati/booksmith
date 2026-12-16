@@ -4,6 +4,8 @@ import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.JsonValue;
 import com.anthropic.errors.AnthropicException;
+import com.anthropic.models.messages.Base64ImageSource;
+import com.anthropic.models.messages.ContentBlockParam;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.OutputConfig;
 import com.anthropic.models.messages.StructuredOutputConfig;
@@ -185,6 +187,12 @@ class ClaudeIdeas implements IdeaModel {
     }
 
     @Override
+    public Transcript transcribe(Prompt prompt, List<Photo> photos) {
+        return ask(prompt, Transcript.class, model, 16_000L, null, photos).stream().findFirst()
+                .orElse(new Transcript("", List.of()));
+    }
+
+    @Override
     public Answer answer(Prompt prompt) {
         return ask(prompt, Answer.class).stream().findFirst().orElse(new Answer("", List.of()));
     }
@@ -203,11 +211,29 @@ class ClaudeIdeas implements IdeaModel {
     }
 
     private <T> List<T> ask(Prompt prompt, Class<T> type, String modelName, long maxTokens, OutputConfig.Effort effort) {
+        return ask(prompt, type, modelName, maxTokens, effort, List.of());
+    }
+
+    /** {@code photos}: imagens que vão antes do pedido, na mesma mensagem (vazio = só texto). */
+    private <T> List<T> ask(Prompt prompt, Class<T> type, String modelName, long maxTokens, OutputConfig.Effort effort,
+                            List<Photo> photos) {
         var builder = MessageCreateParams.builder()
                 .model(modelName)
                 .maxTokens(maxTokens)
-                .system(AnswerLanguage.adapt(prompt.system()))
-                .addUserMessage(prompt.user());
+                .system(AnswerLanguage.adapt(prompt.system()));
+        if (photos.isEmpty()) {
+            builder.addUserMessage(prompt.user());
+        } else {
+            List<ContentBlockParam> blocks = new java.util.ArrayList<>();
+            for (Photo photo : photos) {
+                blocks.add(ContentBlockParam.ofImage(Base64ImageSource.builder()
+                        .data(java.util.Base64.getEncoder().encodeToString(photo.data()))
+                        .mediaType(Base64ImageSource.MediaType.of(photo.mediaType()))
+                        .build()));
+            }
+            blocks.add(ContentBlockParam.ofText(prompt.user()));
+            builder.addUserMessageOfContentBlockParams(blocks);
+        }
         if (supportsFallback(modelName)) {
             builder.putAdditionalHeader("anthropic-beta", FALLBACK_BETA)
                     .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"));
@@ -254,6 +280,7 @@ class ClaudeIdeas implements IdeaModel {
             case "MomentList" -> "moments";
             case "WorldList" -> "world";
             case "TimelineList" -> "timeline";
+            case "Transcript" -> "transcribe";
             case "Answer" -> "ask";
             default -> type.getSimpleName();
         };

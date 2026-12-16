@@ -437,6 +437,7 @@ final class EpubWriter {
             body { margin: 0; padding: 0; }
             p { margin: 0; text-indent: 0; line-height: 1.5; text-align: justify; }
             p.indent { text-indent: 1.5em; }
+            p.stanza { text-align: left; text-indent: 0; margin: 0 0 1em; hyphens: manual; }
             .align-left { text-align: left !important; }
             .align-center { text-align: center !important; text-indent: 0 !important; }
             .align-right { text-align: right !important; text-indent: 0 !important; }

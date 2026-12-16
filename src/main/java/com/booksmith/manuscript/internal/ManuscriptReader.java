@@ -37,7 +37,7 @@ class ManuscriptReader implements Manuscripts {
                     blocks(jsonMapper.readTree(chapter.getContent()))));
         }
         Book book = detail.book();
-        return new BookText(book.getId(), book.getTitle(), book.getUniverseId(), chapters);
+        return new BookText(book.getId(), book.getTitle(), book.getUniverseId(), chapters, book.getGenre().name());
     }
 
     @Override

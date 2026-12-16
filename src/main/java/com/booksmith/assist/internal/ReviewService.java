@@ -399,12 +399,13 @@ public class ReviewService {
 
     /** Ortografia: só os nomes próprios do universo, para a IA não marcar "Tomás" ou "Vel" como erro. */
     private List<Section> spellingMaterial(BookText book) {
-        if (book.universeId() == null) {
-            return List.of();
+        List<Section> material = new ArrayList<>(Prompts.poetry(book.poetry()));
+        if (book.universeId() != null) {
+            List<String> names = new ArrayList<>(universes.vocabulary(book.universeId()));
+            names.sort(String.CASE_INSENSITIVE_ORDER);
+            material.add(Section.of("Nomes próprios do universo (não são erro)", String.join(", ", names)));
         }
-        List<String> names = new ArrayList<>(universes.vocabulary(book.universeId()));
-        names.sort(String.CASE_INSENSITIVE_ORDER);
-        return List.of(Section.of("Nomes próprios do universo (não são erro)", String.join(", ", names)));
+        return material;
     }
 
     /**
@@ -413,7 +414,7 @@ public class ReviewService {
      */
     private List<Section> storyMaterial(UUID ownerId, UUID bookId, BookText book, ChapterText chapter) {
         var content = manuscripts.bookContent(ownerId, bookId);
-        List<Section> material = new ArrayList<>();
+        List<Section> material = new ArrayList<>(Prompts.poetry(book.poetry()));
         material.add(Section.of("Sinopse do livro", content.synopsis()));
         material.add(Section.list("Notas do autor (planos e lembretes)", manuscripts.openNotes(ownerId, bookId)));
         if (book.universeId() != null) {

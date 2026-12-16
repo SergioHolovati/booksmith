@@ -54,6 +54,22 @@ final class Prompts {
     private Prompts() {
     }
 
+    /**
+     * Livro de poesia: a IA lê poemas, não prosa. O texto chega com os versos de cada estrofe juntos numa linha;
+     * verso curto, pontuação livre, maiúscula no começo do verso, repetição e quebra da sintaxe são escolhas do
+     * poeta, não erros.
+     */
+    static List<Section> poetry(boolean poetry) {
+        return poetry ? List.of(Section.of("Tipo do livro", POETRY)) : List.of();
+    }
+
+    static final String POETRY = """
+            Livro de POESIA: cada capítulo é um poema e cada parágrafo, uma estrofe. No texto que você recebe, os \
+            versos de uma estrofe aparecem juntos, separados por espaço. Respeite a licença poética: verso sem \
+            pontuação, maiúscula no começo do verso, repetição, rima, ritmo, inversões e frases partidas são \
+            escolhas do poeta, não erros. Só aponte o que é claramente um engano (palavra digitada errado, \
+            concordância que o poeta não quis quebrar). Ao sugerir uma troca, mantenha a métrica e a rima.""";
+
     static String system(String mode) {
         return "questions".equals(mode) ? QUESTIONS : IDEAS;
     }

@@ -9,7 +9,7 @@ import tools.jackson.databind.JsonNode;
 class WebReadingHtml implements ReadingHtml {
 
     @Override
-    public String chapter(JsonNode document, java.util.function.Function<String, String> imageSrc) {
-        return BookHtml.webBody(document, imageSrc);
+    public String chapter(JsonNode document, java.util.function.Function<String, String> imageSrc, boolean poetry) {
+        return BookHtml.webBody(poetry ? Stanzas.mark(document) : document, imageSrc);
     }
 }

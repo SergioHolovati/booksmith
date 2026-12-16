@@ -17,5 +17,10 @@ public interface ReadingHtml {
      * Idem, com a imagem de cada ilustração: {@code imageSrc(imageId)} devolve o endereço público, ou null para sair
      * só a legenda (imagem que não existe mais ou de outra pessoa).
      */
-    String chapter(JsonNode document, java.util.function.Function<String, String> imageSrc);
+    default String chapter(JsonNode document, java.util.function.Function<String, String> imageSrc) {
+        return chapter(document, imageSrc, false);
+    }
+
+    /** Idem; no livro de poesia ({@code poetry}), cada parágrafo sai como estrofe ({@code <p class="stanza">}). */
+    String chapter(JsonNode document, java.util.function.Function<String, String> imageSrc, boolean poetry);
 }

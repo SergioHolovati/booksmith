@@ -161,7 +161,7 @@ public class ShelfPublishing {
         Set<UUID> before = new HashSet<>(publishedSources(workId));
         java.util.function.Function<String, String> images = imageSource(book.universeId());
         for (Manuscripts.ChapterContent chapter : chosen) {
-            String html = publishChapter(workId, chapter, now, images);
+            String html = publishChapter(workId, chapter, now, images, "POETRY".equals(book.genre()));
             checkPlagiarism(ownerId, workId, chapter, html);
         }
         glossary.rebuild(workId, book.universeId());
@@ -362,8 +362,8 @@ public class ShelfPublishing {
     }
 
     private String publishChapter(UUID workId, Manuscripts.ChapterContent chapter, Instant now,
-                                  java.util.function.Function<String, String> images) {
-        String html = readingHtml.chapter(jsonMapper.readTree(chapter.document()), images);
+                                  java.util.function.Function<String, String> images, boolean poetry) {
+        String html = readingHtml.chapter(jsonMapper.readTree(chapter.document()), images, poetry);
         int words = ShelfRules.words(html);
         if (words == 0) {
             throw ApiException.unprocessable("shelf_empty_chapter",

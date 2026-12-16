@@ -298,7 +298,8 @@ final class BookHtml {
         boolean block = Boolean.TRUE.equals(BLOCK_IDS.get()) && id != null && BLOCK_ID.matcher(id).matches();
         // Na leitura web, o bloco vai na classe (o sanitizador do Angular tira id e data-*, mas mantém class)
         String align = alignClass(node);
-        String classes = (indent ? "indent " : "") + (align.isEmpty() ? "" : align + " ") + (block ? "blk blk-" + id : "");
+        String classes = (indent ? "indent " : "") + (Stanzas.is(node) ? "stanza " : "")
+                + (align.isEmpty() ? "" : align + " ") + (block ? "blk blk-" + id : "");
         html.append(classes.isBlank() ? "<p>" : "<p class=\"" + classes.strip() + "\">");
         inline(node, html);
         html.append("</p>\n");

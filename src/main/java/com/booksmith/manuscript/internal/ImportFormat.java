@@ -19,11 +19,16 @@ enum ImportFormat {
     private static final Set<String> MARKDOWN_EXTENSIONS = Set.of("md", "markdown");
 
     static ImportedText.Result read(byte[] file, String fileName) {
+        return read(file, fileName, false);
+    }
+
+    /** {@code poetry}: livro de poesia, as linhas viram versos e a linha em branco separa as estrofes. */
+    static ImportedText.Result read(byte[] file, String fileName, boolean poetry) {
         return switch (detect(file, fileName)) {
-            case DOCX -> DocxReader.read(file);
-            case ODT -> OdtReader.read(file);
-            case MARKDOWN -> TextReader.markdown(TextReader.decode(file));
-            case TEXT -> TextReader.plain(TextReader.decode(file));
+            case DOCX -> poetry ? Poems.stanzas(DocxReader.read(file)) : DocxReader.read(file);
+            case ODT -> poetry ? Poems.stanzas(OdtReader.read(file)) : OdtReader.read(file);
+            case MARKDOWN -> TextReader.markdown(TextReader.decode(file), poetry);
+            case TEXT -> poetry ? TextReader.poems(TextReader.decode(file)) : TextReader.plain(TextReader.decode(file));
         };
     }
 

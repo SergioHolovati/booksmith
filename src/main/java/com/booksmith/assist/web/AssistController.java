@@ -7,6 +7,7 @@ import com.booksmith.assist.internal.CharacterSuggestionService;
 import com.booksmith.assist.internal.CoverIdeasService;
 import com.booksmith.assist.internal.PunctuationService;
 import com.booksmith.assist.internal.TimelineSuggestionService;
+import com.booksmith.assist.internal.TranscriptionService;
 import com.booksmith.assist.internal.ReviewService;
 import com.booksmith.identity.api.CurrentUser;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,7 @@ class AssistController {
     private final CoverIdeasService coverIdeas;
     private final TimelineSuggestionService timelineSuggestions;
     private final PunctuationService punctuation;
+    private final TranscriptionService transcription;
     private final CurrentUser currentUser;
 
     @GetMapping("/status")
@@ -130,5 +132,29 @@ class AssistController {
     @PostMapping("/punctuate")
     PunctuationService.Result punctuate(@RequestBody @jakarta.validation.Valid PunctuateRequest request) {
         return punctuation.punctuate(currentUser.id(), request.paragraphs());
+    }
+
+    /**
+     * O texto de fotos (caderno, folhas impressas) para importar no livro: um uso de IA por envio, até 6 fotos. Nada
+     * é guardado; o app mostra o texto para o autor conferir antes de importar.
+     */
+    @PostMapping(path = "/transcribe", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    TranscriptionService.Result transcribe(@RequestParam UUID bookId,
+                                           @org.springframework.web.bind.annotation.RequestPart("photos")
+                                           List<org.springframework.web.multipart.MultipartFile> photos) {
+        List<byte[]> files = new java.util.ArrayList<>();
+        for (var photo : photos) {
+            if (photo.getSize() > 8L * 1024 * 1024) {
+                throw com.booksmith.common.error.ApiException.unprocessable("transcribe_photo_too_large",
+                        "Uma das fotos é grande demais.");
+            }
+            try {
+                files.add(photo.getBytes());
+            } catch (java.io.IOException e) {
+                throw com.booksmith.common.error.ApiException.unprocessable("import_failed",
+                        "Não conseguimos receber o arquivo. Tente de novo.").causedBy(e);
+            }
+        }
+        return transcription.transcribe(currentUser.id(), bookId, files);
     }
 }

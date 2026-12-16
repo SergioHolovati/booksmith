@@ -66,9 +66,8 @@ public class ChapterService {
                 .id(clientId)
                 .bookId(bookId)
                 .position(position)
-                // No livro ilustrado, cada capítulo é uma página
-                .title(title == null || title.isBlank()
-                        ? (book.getGenre() == BookGenre.CHILDREN ? "Página " : "Capítulo ") + position : title.trim())
+                // No livro ilustrado, cada capítulo é uma página; no de poesia, um poema
+                .title(title == null || title.isBlank() ? defaultTitle(book.getGenre()) + position : title.trim())
                 .build();
         chapter.applyDocument(ManuscriptDocument.empty(jsonMapper));
         if (clientId == null) {
@@ -373,5 +372,13 @@ public class ChapterService {
 
     private static ApiException notFound() {
         return ApiException.notFound("chapter_not_found", "Capítulo não encontrado.");
+    }
+
+    private static String defaultTitle(BookGenre genre) {
+        return switch (genre) {
+            case CHILDREN -> "Página ";
+            case POETRY -> "Poema ";
+            default -> "Capítulo ";
+        };
     }
 }

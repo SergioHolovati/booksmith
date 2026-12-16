@@ -112,6 +112,11 @@ class IdeaModelConfig {
             throw disabled();
         }
 
+        @Override
+        public Transcript transcribe(Prompt prompt, List<Photo> photos) {
+            throw disabled();
+        }
+
         private static ApiException disabled() {
             return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "ai_disabled",
                     "As sugestões de IA estão desligadas neste servidor.");

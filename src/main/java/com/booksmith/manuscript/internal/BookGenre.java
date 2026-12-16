@@ -12,5 +12,7 @@ public enum BookGenre {
     SPIRITUAL,
     EDUCATIONAL,
     CHILDREN,
+    /** Poesia: cada capítulo é um poema, cada parágrafo uma estrofe e cada quebra de linha um verso. */
+    POETRY,
     OTHER
 }

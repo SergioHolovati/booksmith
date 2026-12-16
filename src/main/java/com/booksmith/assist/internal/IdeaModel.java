@@ -204,6 +204,24 @@ public interface IdeaModel {
     }
 
     /**
+     * O texto das fotos (páginas de caderno, folhas impressas), na ordem das fotos (saída estruturada). Falha →
+     * {@code ApiException} 503.
+     */
+    Transcript transcribe(Prompt prompt, List<Photo> photos);
+
+    /** Uma foto: JPEG ou PNG ({@code mediaType} image/jpeg ou image/png), já reduzida pelo app. */
+    record Photo(byte[] data, String mediaType) {
+    }
+
+    /**
+     * @param text   o texto em Markdown: {@code #} para o título de cada poema ou capítulo, uma linha por verso e linha
+     *               em branco entre estrofes ou parágrafos
+     * @param doubts trechos que a IA não conseguiu ler com certeza (como aparecem no texto)
+     */
+    record Transcript(String text, List<String> doubts) {
+    }
+
+    /**
      * Instrução fixa ({@code system}), o pedido com os dados do autor ({@code user}) e a temperatura para o
      * modelo local (baixa na revisão, para não inventar; o Claude usa a dele).
      */

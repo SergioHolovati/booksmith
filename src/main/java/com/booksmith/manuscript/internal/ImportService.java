@@ -36,14 +36,14 @@ public class ImportService {
 
     @Transactional(readOnly = true)
     public ImportPlan preview(UUID ownerId, UUID bookId, byte[] file, String fileName, boolean single) {
-        bookService.require(ownerId, bookId);
-        return ImportPlan.of(plan(file, fileName, single), List.of());
+        Book book = bookService.require(ownerId, bookId);
+        return ImportPlan.of(plan(file, fileName, single, poetry(book)), List.of());
     }
 
     @Transactional
     public ImportPlan importFile(UUID ownerId, UUID bookId, byte[] file, String fileName, boolean single) {
         Book book = bookService.require(ownerId, bookId);
-        ChapterSplitter.Plan plan = plan(file, fileName, single);
+        ChapterSplitter.Plan plan = plan(file, fileName, single, poetry(book));
         List<Chapter> created = createChapters(book, ownerId, plan.chapters());
         log.info("Importação de arquivo: {} capítulos, {} palavras no livro {}", created.size(), plan.totalWords(), bookId);
         return ImportPlan.of(plan, created.stream().map(Chapter::getId).toList());
@@ -54,8 +54,8 @@ public class ImportService {
     /** A estrutura proposta, para o escritor revisar. Não grava nada. */
     @Transactional(readOnly = true)
     public StructureView analyze(UUID ownerId, UUID bookId, byte[] file, String fileName) {
-        bookService.require(ownerId, bookId);
-        ImportedText.Result text = read(file, fileName);
+        Book book = bookService.require(ownerId, bookId);
+        ImportedText.Result text = read(file, fileName, poetry(book));
         StructureAnalyzer.Analysis analysis = StructureAnalyzer.analyze(text);
         return StructureView.of(analysis, ChapterSplitter.warnings(text));
     }
@@ -68,7 +68,7 @@ public class ImportService {
     @Transactional
     public ImportPlan importStructured(UUID ownerId, UUID bookId, byte[] file, String fileName, StructureRequest request) {
         Book book = bookService.require(ownerId, bookId);
-        ImportedText.Result text = read(file, fileName);
+        ImportedText.Result text = read(file, fileName, poetry(book));
         StructureAnalyzer.Analysis analysis = StructureAnalyzer.analyze(text);
         StructureBuilder.Result result = StructureBuilder.build(analysis, request.divisions(), request.useOutline(),
                 request.outline(), analysis.documentTitle(), jsonMapper);
@@ -194,11 +194,16 @@ public class ImportService {
         return new ImportPlan(rule, documentTitle, words, List.copyOf(warnings), chapters);
     }
 
-    private static ImportedText.Result read(byte[] file, String fileName) {
+    /** Livro de poesia: na importação, as linhas viram versos e a linha em branco separa as estrofes. */
+    private static boolean poetry(Book book) {
+        return book.getGenre() == BookGenre.POETRY;
+    }
+
+    private static ImportedText.Result read(byte[] file, String fileName, boolean poetry) {
         if (file == null || file.length == 0) {
             throw ApiException.unprocessable("import_empty", "O arquivo está vazio. Escolha outro para importar.");
         }
-        return ImportFormat.read(file, fileName);
+        return ImportFormat.read(file, fileName, poetry);
     }
 
     /** A estrutura aprovada: as divisões (parágrafo, tipo, título) e, opcionalmente, o sumário como esqueleto. */
@@ -248,11 +253,11 @@ public class ImportService {
         }
     }
 
-    private ChapterSplitter.Plan plan(byte[] file, String fileName, boolean single) {
+    private ChapterSplitter.Plan plan(byte[] file, String fileName, boolean single, boolean poetry) {
         if (file == null || file.length == 0) {
             throw ApiException.unprocessable("import_empty", "O arquivo está vazio. Escolha outro para importar.");
         }
-        ImportedText.Result text = ImportFormat.read(file, fileName);
+        ImportedText.Result text = ImportFormat.read(file, fileName, poetry);
         return ChapterSplitter.plan(text, single ? ChapterSplitter.Mode.SINGLE : ChapterSplitter.Mode.AUTO, fileName, jsonMapper);
     }
 

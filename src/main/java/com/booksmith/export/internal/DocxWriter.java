@@ -292,8 +292,11 @@ final class DocxWriter {
                     String align = BookHtml.textAlign(child);
                     // Centralizado ou à direita não tem recuo da primeira linha (como no PDF e no EPUB)
                     boolean firstLine = indent(child) && (align == null || "left".equals(align));
-                    String props = (firstLine ? "<w:ind w:firstLine=\"%d\"/>".formatted(FIRST_LINE_INDENT) : "")
-                            + justification(align);
+                    // Estrofe (livro de poesia): espaço depois, sem recuo e à esquerda, a não ser que o autor escolha
+                    boolean stanza = Stanzas.is(child);
+                    String props = (stanza ? "<w:spacing w:after=\"240\"/>" : "")
+                            + (firstLine ? "<w:ind w:firstLine=\"%d\"/>".formatted(FIRST_LINE_INDENT) : "")
+                            + justification(stanza && align == null ? "left" : align);
                     body.append(paragraph(style, props.isEmpty() ? null : props, runs(child)));
                 }
                 case "heading" -> {

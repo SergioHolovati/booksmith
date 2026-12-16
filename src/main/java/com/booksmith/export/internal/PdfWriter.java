@@ -586,6 +586,7 @@ final class PdfWriter {
             h3, h4 { font-size: 11.5pt; margin: 5mm 0 2mm; }
             p { margin: 0; text-align: justify; orphans: 2; widows: 2; }
             p.indent { text-indent: 1.5em; }
+            p.stanza { text-align: left; text-indent: 0; margin: 0 0 1em; hyphens: manual; orphans: 1; widows: 1; }
             .align-left { text-align: left !important; }
             .align-center { text-align: center !important; text-indent: 0 !important; }
             .align-right { text-align: right !important; text-indent: 0 !important; }
