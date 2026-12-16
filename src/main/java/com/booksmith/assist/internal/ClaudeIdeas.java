@@ -224,7 +224,7 @@ class ClaudeIdeas implements IdeaModel {
         if (photos.isEmpty()) {
             builder.addUserMessage(prompt.user());
         } else {
-            List<ContentBlockParam> blocks = new java.util.ArrayList<>();
+            List<ContentBlockParam> blocks = new ArrayList<>();
             for (Photo photo : photos) {
                 blocks.add(ContentBlockParam.ofImage(Base64ImageSource.builder()
                         .data(java.util.Base64.getEncoder().encodeToString(photo.data()))
