@@ -61,6 +61,16 @@ class BookTypeCatalogTest {
     }
 
     @Test
+    void springBuildsTheCatalogWithTheJsonMapper() {
+        try (var context = new org.springframework.context.annotation.AnnotationConfigApplicationContext()) {
+            context.registerBean(JsonMapper.class, () -> JsonMapper.builder().build());
+            context.register(BookTypeCatalog.class);
+            context.refresh();
+            assertThat(context.getBean(BookTypeCatalog.class).all()).hasSize(19);
+        }
+    }
+
+    @Test
     void aMissingTypeOrABadReviewStopsTheApi() {
         List<BookTypes.BookType> some = new ArrayList<>(catalog.all());
         some.removeIf(t -> t.id().equals("DIARY"));

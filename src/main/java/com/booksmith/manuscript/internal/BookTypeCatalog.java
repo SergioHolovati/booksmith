@@ -1,6 +1,7 @@
 package com.booksmith.manuscript.internal;
 
 import com.booksmith.manuscript.api.BookTypes;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Component;
@@ -41,6 +42,7 @@ public class BookTypeCatalog implements BookTypes {
     private final List<BookType> types;
     private final Map<String, BookType> byId = new LinkedHashMap<>();
 
+    @Autowired
     public BookTypeCatalog(JsonMapper jsonMapper) {
         this(load(jsonMapper));
     }
