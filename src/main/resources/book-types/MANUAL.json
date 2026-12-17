@@ -1,0 +1,80 @@
+{
+  "id": "MANUAL",
+  "family": "ensino",
+  "order": 170,
+  "label": {
+    "pt": "Manual ou guia",
+    "en": "Manual or guide"
+  },
+  "description": {
+    "pt": "Passos numerados, avisos e o que é preciso antes de começar.",
+    "en": "Numbered steps, warnings and what you need first."
+  },
+  "unit": {
+    "pt": "Capítulo",
+    "en": "Chapter"
+  },
+  "datedUnit": false,
+  "verse": false,
+  "pictureBook": false,
+  "tools": {
+    "cast": false,
+    "places": false,
+    "timeline": false
+  },
+  "names": {},
+  "groups": [
+    "collection",
+    "series"
+  ],
+  "note": "MANUAL ou GUIA: texto instrucional. O leitor precisa conseguir fazer o que está escrito, na ordem, com o que foi pedido antes. Não é ficção.",
+  "reviews": [
+    {
+      "id": "spelling"
+    },
+    {
+      "id": "style"
+    },
+    {
+      "id": "steps",
+      "label": {
+        "pt": "Passos",
+        "en": "Steps"
+      },
+      "task": "Tarefa: passos. Siga o procedimento como um leitor que nunca fez aquilo e aponte passos que faltam, passos fora de ordem, o que é preciso ter antes e não foi dito (ferramenta, material, acesso), resultados que o leitor não tem como conferir e instruções com dois sentidos. problem: onde o leitor trava. suggestion: o que acrescentar ou trocar de lugar.",
+      "book": false,
+      "max": 8
+    },
+    {
+      "id": "warnings",
+      "label": {
+        "pt": "Avisos de segurança",
+        "en": "Safety warnings"
+      },
+      "task": "Tarefa: avisos. Aponte passos com risco (eletricidade, calor, produto químico, faca, altura, dados que se perdem, dinheiro) sem o aviso antes do passo. problem: o risco. suggestion: o aviso que falta e onde.",
+      "book": false,
+      "max": 6
+    },
+    {
+      "id": "terms",
+      "label": {
+        "pt": "Termo sem explicação",
+        "en": "Unexplained terms"
+      },
+      "task": "Tarefa: termos. Aponte palavras técnicas, siglas, nomes de conceitos e expressões de dentro da área que aparecem neste trecho sem explicação para o leitor do livro, considerando o que já foi explicado antes. problem: o termo e por que o leitor pode não entender. suggestion: onde e como explicar (entre parênteses, numa nota, no glossário).",
+      "book": false,
+      "max": 8
+    }
+  ],
+  "ideas": [
+    {
+      "id": "faq",
+      "label": {
+        "pt": "Perguntas frequentes",
+        "en": "Frequently asked questions"
+      },
+      "mode": "questions",
+      "request": "que um leitor iniciante faria sobre o capítulo mais recente"
+    }
+  ]
+}

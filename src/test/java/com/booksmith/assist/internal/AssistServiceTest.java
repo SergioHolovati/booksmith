@@ -40,7 +40,7 @@ class AssistServiceTest {
     private final com.booksmith.manuscript.api.BookNotes notes = org.mockito.Mockito.mock(com.booksmith.manuscript.api.BookNotes.class);
     private final AssistService service = new AssistService(
             new AiUsage(model, properties, repository, runs, Clock.fixed(NOW, ZoneOffset.UTC)), universes, manuscripts,
-            notes);
+            notes, ReviewServiceTest.TYPES);
 
     private final UUID owner = UUID.randomUUID();
     private final UUID universe = UUID.randomUUID();
@@ -136,6 +136,29 @@ class AssistServiceTest {
                 .contains("Final do capítulo 1 (o mais recente com texto):\nLia abriu o café.")
                 .contains("Personagens:\n- Lia (protagonista)\n- Tomás")
                 .contains("Relações entre personagens:\n- Lia é irmã/irmão de Tomás");
+    }
+
+    @Test
+    void aBiographyAsksInterviewQuestionsFromItsTypeAndRefusesPlotIdeas() {
+        when(manuscripts.bookContent(owner, book)).thenReturn(new Manuscripts.BookContent(book, "Dona Zica",
+                "A vida da minha avó, costureira em Vel.", "pt-BR", false, null, null, universe, List.of()));
+        when(manuscripts.bookText(owner, book)).thenReturn(new Manuscripts.BookText(book, "Dona Zica", universe,
+                List.of(new Manuscripts.ChapterText(UUID.randomUUID(), 1, "Infância",
+                        List.of(new Manuscripts.Block("b1", "Zica nasceu em 1931.")))), "BIOGRAPHY"));
+
+        service.suggest(owner, new Request("book", null, null, book, "interviews", "Perguntas para entrevistas", null,
+                null, null));
+
+        ArgumentCaptor<IdeaModel.Prompt> prompt = ArgumentCaptor.forClass(IdeaModel.Prompt.class);
+        verify(model).ideas(prompt.capture());
+        assertThat(prompt.getValue().system()).contains("Faça exatamente 4 perguntas");
+        assertThat(prompt.getValue().user())
+                .startsWith("Pedido: perguntas para entrevistar quem conviveu com a pessoa biografada")
+                .contains("Tipo do livro:\nBIOGRAFIA")
+                .contains("Final do capítulo 1 (o mais recente com texto):\nZica nasceu em 1931.");
+
+        assertThatThrownBy(() -> service.suggest(owner, new Request("book", null, null, book, "twist", null, null,
+                null, null))).isInstanceOf(ApiException.class).hasMessageContaining("Ideia desconhecida");
     }
 
     @Test

@@ -39,7 +39,7 @@ class ChapterServiceTest {
     private final WritingStatsService writingStats = mock(WritingStatsService.class);
     private final jakarta.persistence.EntityManager entityManager = mock(jakarta.persistence.EntityManager.class);
     private final ChapterService service = new ChapterService(bookService, chapterRepository, versionRepository,
-            history, writingStats, mapper, events, clock, entityManager);
+            history, writingStats, mapper, events, clock, entityManager, new BookTypeCatalog(mapper));
 
     private final UUID ownerId = UUID.randomUUID();
     private final UUID bookId = UUID.randomUUID();

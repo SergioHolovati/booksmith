@@ -1,0 +1,75 @@
+{
+  "id": "CORDEL",
+  "family": "poesia",
+  "order": 50,
+  "label": {
+    "pt": "Cordel",
+    "en": "Cordel"
+  },
+  "description": {
+    "pt": "Literatura de cordel: sextilhas, septilhas ou décimas de sete sílabas.",
+    "en": "Brazilian cordel: six, seven or ten-line stanzas of seven syllables."
+  },
+  "unit": {
+    "pt": "Cordel",
+    "en": "Cordel"
+  },
+  "datedUnit": false,
+  "verse": true,
+  "pictureBook": false,
+  "tools": {
+    "cast": true,
+    "places": false,
+    "timeline": false
+  },
+  "names": {},
+  "groups": [
+    "collection"
+  ],
+  "note": "CORDEL: poesia narrativa popular do Nordeste. Estrofes de 6 (sextilha), 7 (septilha) ou 10 versos (décima), quase sempre de sete sílabas poéticas, com rima soante nos versos pares (sextilha ABCBDB) e oração: cada estrofe com sentido completo. A linguagem é oral e regional de propósito: não corrija \"pra\", \"tá\", \"home\", \"muié\" nem a fala do sertão. No texto que você recebe, os versos de uma estrofe aparecem juntos, separados por espaço.",
+  "reviews": [
+    {
+      "id": "spelling"
+    },
+    {
+      "id": "cordel_form",
+      "label": {
+        "pt": "Métrica e rima",
+        "en": "Meter and rhyme"
+      },
+      "task": "Tarefa: métrica e rima do cordel. Descubra a estrofe usada (sextilha ABCBDB, septilha ABCBDDB ou décima ABBAACCDDC) e confira cada estrofe: o número de versos, as sete sílabas poéticas (contadas até a última tônica, com elisão entre vogais: \"de amor\" = \"da-mor\") e as rimas nos versos certos. Rima de cordel é soante (igual da vogal tônica em diante): \"amor/dor\" rima; \"amor/maior\" não. problem: a estrofe, o verso e a regra (diga a contagem que você fez). suggestion: o que ajustar, mantendo o sentido.",
+      "book": false,
+      "max": 10
+    },
+    {
+      "id": "cordel_oracao",
+      "label": {
+        "pt": "Oração e história",
+        "en": "Sense and story"
+      },
+      "task": "Tarefa: oração. No cordel, cada estrofe precisa ter sentido completo e a história precisa seguir clara do começo ao fim. Aponte estrofes que dependem da seguinte para fazer sentido, versos que só estão ali para rimar, saltos na história, personagens que somem e o fechamento sem a despedida ou a moral que o leitor de cordel espera. problem: o que quebra. suggestion: o que o poeta pode ajustar.",
+      "book": true,
+      "max": 8
+    }
+  ],
+  "ideas": [
+    {
+      "id": "mote",
+      "label": {
+        "pt": "Mote e glosa",
+        "en": "Theme and gloss"
+      },
+      "mode": "ideas",
+      "request": "de motes para glosar e de assuntos para o próximo folheto"
+    },
+    {
+      "id": "rhymes",
+      "label": {
+        "pt": "Rimas",
+        "en": "Rhymes"
+      },
+      "mode": "ideas",
+      "request": "de rimas soantes para as palavras finais dos versos pares do capítulo mais recente"
+    }
+  ]
+}

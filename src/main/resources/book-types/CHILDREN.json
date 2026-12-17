@@ -1,0 +1,72 @@
+{
+  "id": "CHILDREN",
+  "family": "ficcao",
+  "order": 30,
+  "label": {
+    "pt": "Infantil ilustrado",
+    "en": "Illustrated children's book"
+  },
+  "description": {
+    "pt": "Uma página por capítulo, com ilustração e pouco texto.",
+    "en": "One page per chapter, with an illustration and little text."
+  },
+  "unit": {
+    "pt": "Página",
+    "en": "Page"
+  },
+  "datedUnit": false,
+  "verse": false,
+  "pictureBook": true,
+  "tools": {
+    "cast": true,
+    "places": true,
+    "timeline": false
+  },
+  "names": {},
+  "groups": [
+    "series",
+    "collection"
+  ],
+  "note": "",
+  "reviews": [
+    {
+      "id": "spelling"
+    },
+    {
+      "id": "style"
+    },
+    {
+      "id": "age_language",
+      "label": {
+        "pt": "Linguagem para a idade",
+        "en": "Language for the age"
+      },
+      "task": "Tarefa: linguagem para a idade. Pela classificação e pelo público do livro, aponte frases longas, palavras difíceis ou abstratas, ironias que a criança não pega e trechos que pedem leitura de adulto. Em livro para os menores, prefira frases curtas, concretas, com som e repetição. problem: o que fica difícil para a idade. suggestion: uma troca simples ou como dividir a frase.",
+      "book": false,
+      "max": 8
+    },
+    {
+      "id": "continuity"
+    }
+  ],
+  "ideas": [
+    {
+      "id": "page_ideas",
+      "label": {
+        "pt": "Ideias para a próxima página",
+        "en": "Ideas for the next page"
+      },
+      "mode": "ideas",
+      "request": "para a próxima página, com o que o personagem faz e o que a ilustração mostra"
+    },
+    {
+      "id": "message",
+      "label": {
+        "pt": "A mensagem do livro",
+        "en": "The book's message"
+      },
+      "mode": "questions",
+      "request": "sobre a mensagem do livro e como a criança vai senti-la sem que ela seja dita"
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "id": "SHORT_STORIES",
+  "family": "ficcao",
+  "order": 20,
+  "label": {
+    "pt": "Contos ou crônicas",
+    "en": "Short stories or chronicles"
+  },
+  "description": {
+    "pt": "Coletânea: cada texto se sustenta sozinho.",
+    "en": "A collection: each piece stands on its own."
+  },
+  "unit": {
+    "pt": "Conto",
+    "en": "Story"
+  },
+  "datedUnit": false,
+  "verse": false,
+  "pictureBook": false,
+  "tools": {
+    "cast": true,
+    "places": true,
+    "timeline": false
+  },
+  "names": {},
+  "groups": [
+    "collection",
+    "series"
+  ],
+  "note": "Coletânea de CONTOS OU CRÔNICAS: cada capítulo é um texto independente, com começo, meio e fim. Não trate o capítulo como continuação dos outros nem aponte como furo o que outro texto não retoma. Conto tem unidade de efeito, poucos personagens e um conflito; crônica parte do cotidiano, é curta, em tom de conversa.",
+  "reviews": [
+    {
+      "id": "spelling"
+    },
+    {
+      "id": "style"
+    },
+    {
+      "id": "unity",
+      "label": {
+        "pt": "Unidade e final",
+        "en": "Unity and ending"
+      },
+      "task": "Tarefa: unidade do texto. Este capítulo é um conto ou uma crônica que precisa se sustentar sozinho. Aponte o que dispersa o efeito: personagens ou fios que não levam a nada, cenas que não servem ao conflito central, explicações que esfriam o final, um final que não fecha ou não ecoa o começo. Numa crônica, aponte quando o fato do dia a dia não chega a uma reflexão ou a um achado. problem: o que dispersa e por quê. suggestion: o que cortar, juntar ou firmar, sem escrever o texto por ele.",
+      "book": false,
+      "max": 6
+    },
+    {
+      "id": "opening",
+      "label": {
+        "pt": "Abertura",
+        "en": "Opening"
+      },
+      "task": "Tarefa: abertura. Leia o primeiro parágrafo e o começo do texto: em poucas linhas o leitor sabe quem, onde e o que está em jogo, ou é fisgado por uma imagem, uma voz ou uma pergunta? Aponte começos lentos, que explicam antes de mostrar, ou que só esquentam depois. problem: o que segura o leitor fora. suggestion: onde o texto realmente começa ou o que trazer para a frente.",
+      "book": false,
+      "max": 3
+    }
+  ],
+  "ideas": [
+    {
+      "id": "next",
+      "label": {
+        "pt": "Tema para o próximo texto",
+        "en": "Theme for the next piece"
+      },
+      "mode": "ideas",
+      "request": "de temas para o próximo conto ou crônica, ligados ao que a coletânea já tem"
+    },
+    {
+      "id": "titles",
+      "label": {
+        "pt": "Títulos",
+        "en": "Titles"
+      },
+      "mode": "ideas",
+      "request": "de títulos para o texto mais recente e para a coletânea"
+    },
+    {
+      "id": "order",
+      "label": {
+        "pt": "Ordem da coletânea",
+        "en": "Collection order"
+      },
+      "mode": "questions",
+      "request": "sobre a ordem dos textos na coletânea (abertura, fechamento, ritmo)"
+    }
+  ]
+}

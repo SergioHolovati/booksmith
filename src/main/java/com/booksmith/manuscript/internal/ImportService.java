@@ -196,7 +196,7 @@ public class ImportService {
 
     /** Livro de poesia: na importação, as linhas viram versos e a linha em branco separa as estrofes. */
     private static boolean poetry(Book book) {
-        return book.getGenre() == BookGenre.POETRY;
+        return book.getGenre().verse();
     }
 
     private static ImportedText.Result read(byte[] file, String fileName, boolean poetry) {

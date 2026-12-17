@@ -1,0 +1,114 @@
+{
+  "id": "AUTOBIOGRAPHY",
+  "family": "vida-real",
+  "order": 70,
+  "label": {
+    "pt": "Autobiografia",
+    "en": "Autobiography"
+  },
+  "description": {
+    "pt": "A sua vida, contada por você, em primeira pessoa.",
+    "en": "Your own life, told by you, in the first person."
+  },
+  "unit": {
+    "pt": "Capítulo",
+    "en": "Chapter"
+  },
+  "datedUnit": false,
+  "verse": false,
+  "pictureBook": false,
+  "tools": {
+    "cast": true,
+    "places": true,
+    "timeline": true
+  },
+  "names": {
+    "characters": {
+      "pt": "Pessoas",
+      "en": "People"
+    },
+    "timeline": {
+      "pt": "Cronologia",
+      "en": "Chronology"
+    }
+  },
+  "groups": [
+    "series"
+  ],
+  "note": "AUTOBIOGRAFIA: o autor conta a própria vida, em primeira pessoa. As pessoas do livro são reais e as datas são do calendário real. A voz é do autor: não corrija o jeito dele de falar nem troque as lembranças. Não invente fatos.",
+  "reviews": [
+    {
+      "id": "spelling"
+    },
+    {
+      "id": "style"
+    },
+    {
+      "id": "chronology",
+      "label": {
+        "pt": "Cronologia, datas e idades",
+        "en": "Chronology, dates and ages"
+      },
+      "task": "Tarefa: cronologia. Confira datas, anos, idades e a ordem dos acontecimentos neste capítulo contra o resto do livro, as fichas das pessoas e a cronologia: alguém com uma idade que não bate com o ano de nascimento, um fato antes da causa, duas datas para o mesmo acontecimento, um \"dois anos depois\" que contradiz as datas. Faça as contas quando houver números. problem: o que não bate com o quê, citando os dois lugares. suggestion: o que o autor deve conferir (documento, entrevista, certidão).",
+      "book": true,
+      "max": 8,
+      "hint": {
+        "pt": "Datas, idades e a ordem dos fatos que não batem.",
+        "en": "Dates, ages and order of events that do not add up."
+      }
+    },
+    {
+      "id": "repetition",
+      "label": {
+        "pt": "Episódios e reflexões repetidos",
+        "en": "Repeated episodes and reflections"
+      },
+      "task": "Tarefa: repetição. Compare este capítulo com o resto do livro e aponte episódios, lembranças, frases marcantes ou reflexões que já foram contados antes, quase do mesmo jeito. Não aponte a retomada proposital, quando o texto deixa claro que volta a um assunto. problem: o que se repete e onde aparece antes. suggestion: o que manter, cortar ou aprofundar.",
+      "book": true,
+      "max": 6
+    },
+    {
+      "id": "real_people",
+      "label": {
+        "pt": "Pessoas reais citadas",
+        "en": "Real people mentioned"
+      },
+      "task": "Tarefa: pessoas reais. Aponte trechos em que uma pessoa real, identificada pelo nome ou por detalhes que a identificam, aparece ligada a algo que pode ferir a honra, a imagem ou a intimidade dela: crime, doença, vida sexual, dívida, traição, vício, afirmação ofensiva. Não julgue se o fato é verdadeiro e não dê parecer jurídico: só marque para o autor conferir se tem como sustentar (documento, testemunho, autorização) ou se prefere trocar o nome. problem: o que pode expor quem. suggestion: o que conferir ou como proteger a pessoa (trocar o nome, tirar o detalhe, pedir autorização).",
+      "book": false,
+      "max": 6,
+      "hint": {
+        "pt": "Trechos que podem expor alguém (não é parecer jurídico).",
+        "en": "Passages that may expose someone (not legal advice)."
+      }
+    }
+  ],
+  "ideas": [
+    {
+      "id": "memories",
+      "label": {
+        "pt": "Lembranças para explorar",
+        "en": "Memories to explore"
+      },
+      "mode": "questions",
+      "request": "que ajudem o autor a lembrar e contar mais (a escola, a casa, o primeiro emprego, as pessoas daquela fase), a partir do capítulo mais recente"
+    },
+    {
+      "id": "scene",
+      "label": {
+        "pt": "Transformar em cena",
+        "en": "Turn into a scene"
+      },
+      "mode": "questions",
+      "request": "para o autor transformar um resumo do capítulo mais recente em cena: o lugar, o cheiro, o que se disse"
+    },
+    {
+      "id": "phases",
+      "label": {
+        "pt": "Fases da vida",
+        "en": "Life stages"
+      },
+      "mode": "ideas",
+      "request": "de como dividir a vida do autor em capítulos (fases, viradas, temas)"
+    }
+  ]
+}

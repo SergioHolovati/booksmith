@@ -1,0 +1,83 @@
+{
+  "id": "SPIRITUAL",
+  "family": "religioso",
+  "order": 140,
+  "label": {
+    "pt": "Espiritualidade",
+    "en": "Spirituality"
+  },
+  "description": {
+    "pt": "Reflexões e práticas espirituais.",
+    "en": "Spiritual reflections and practices."
+  },
+  "unit": {
+    "pt": "Capítulo",
+    "en": "Chapter"
+  },
+  "datedUnit": false,
+  "verse": false,
+  "pictureBook": false,
+  "tools": {
+    "cast": false,
+    "places": false,
+    "timeline": false
+  },
+  "names": {},
+  "groups": [
+    "series",
+    "collection"
+  ],
+  "note": "ESPIRITUALIDADE: reflexões e práticas espirituais. Respeite a crença do autor e não discuta doutrina. Não é ficção.",
+  "reviews": [
+    {
+      "id": "spelling"
+    },
+    {
+      "id": "style"
+    },
+    {
+      "id": "practice",
+      "label": {
+        "pt": "Prática",
+        "en": "Practice"
+      },
+      "task": "Tarefa: prática. Aponte práticas, meditações e exercícios que o leitor não conseguiria seguir só com o texto: sem o passo a passo, sem o tempo, sem o que fazer se algo der errado. Não discuta a crença do autor. problem: o que falta para seguir. suggestion: o que acrescentar.",
+      "book": false,
+      "max": 5
+    },
+    {
+      "id": "claims",
+      "label": {
+        "pt": "Saúde, dinheiro e promessas",
+        "en": "Health, money and promises"
+      },
+      "task": "Tarefa: afirmações de risco. Aponte promessas de resultado garantido e afirmações sobre saúde, cura, alimentação, remédios, dinheiro, investimento ou lei que são apresentadas sem base ou como certeza (\"cura a ansiedade\", \"você vai ficar rico\", \"substitui o tratamento\"). problem: por que pode enganar ou prejudicar o leitor. suggestion: como suavizar, citar a fonte ou recomendar um profissional.",
+      "book": false,
+      "max": 6,
+      "hint": {
+        "pt": "Promessas e afirmações que podem prejudicar o leitor.",
+        "en": "Promises and claims that may harm the reader."
+      }
+    }
+  ],
+  "ideas": [
+    {
+      "id": "practices",
+      "label": {
+        "pt": "Práticas",
+        "en": "Practices"
+      },
+      "mode": "ideas",
+      "request": "de práticas e exercícios para o capítulo mais recente"
+    },
+    {
+      "id": "reflection",
+      "label": {
+        "pt": "Perguntas de reflexão",
+        "en": "Reflection questions"
+      },
+      "mode": "questions",
+      "request": "de reflexão para o leitor no fim do capítulo mais recente"
+    }
+  ]
+}

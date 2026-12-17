@@ -4,6 +4,7 @@ import com.booksmith.assist.internal.IdeaModel.Idea;
 import com.booksmith.assist.internal.Prompts.Section;
 import com.booksmith.common.error.ApiException;
 import com.booksmith.manuscript.api.BookNotes;
+import com.booksmith.manuscript.api.BookTypes;
 import com.booksmith.manuscript.api.Manuscripts;
 import com.booksmith.universe.api.Universes;
 import org.springframework.http.HttpStatus;
@@ -24,7 +25,8 @@ import java.util.UUID;
 @Service
 public class AssistService {
 
-    static final Set<String> KINDS = Set.of("universe", "character", "plot");
+    /** {@code book}: as ideias e perguntas do tipo do livro (catálogo), no lugar do enredo da ficção. */
+    static final Set<String> KINDS = Set.of("universe", "character", "plot", "book");
     static final Set<String> MODES = Set.of("ideas", "questions");
     /** Enredo: o que o autor pode pedir, com o texto do pedido. */
     static final Map<String, String> PLOT_FIELDS = Map.of(
@@ -52,9 +54,12 @@ public class AssistService {
     private final Universes universes;
     private final Manuscripts manuscripts;
     private final BookNotes notes;
+    private final BookTypes types;
 
-    public AssistService(AiUsage usage, Universes universes, Manuscripts manuscripts, BookNotes notes) {
+    public AssistService(AiUsage usage, Universes universes, Manuscripts manuscripts, BookNotes notes,
+                         BookTypes types) {
         this.notes = notes;
+        this.types = types;
         this.usage = usage;
         this.universes = universes;
         this.manuscripts = manuscripts;
@@ -117,7 +122,7 @@ public class AssistService {
 
     public Result suggest(UUID ownerId, Request request) {
         String kind = require(request.kind(), KINDS, "Tipo de sugestão desconhecido.");
-        String mode = request.mode() == null || request.mode().isBlank() ? "ideas"
+        String mode = request.mode() == null || request.mode().isBlank() ? null
                 : require(request.mode(), MODES, "Modo de sugestão desconhecido.");
         String field = text(request.field(), MAX_FIELD, "o campo");
         if (field.isEmpty()) {
@@ -127,13 +132,16 @@ public class AssistService {
         String current = text(request.current(), MAX_CURRENT, "o texto do campo");
         usage.requireAvailable(ownerId);
         IdeaModel.Prompt prompt = switch (kind) {
-            case "plot" -> plotPrompt(ownerId, request, mode, field, hint);
-            case "character" -> sheetPrompt(ownerId, request, mode, "do personagem", field, current, hint);
-            default -> sheetPrompt(ownerId, request, mode, "do universo", field, current, hint);
+            case "plot" -> plotPrompt(ownerId, request, mode == null ? "ideas" : mode, field, hint);
+            case "book" -> bookPrompt(ownerId, request, mode, field, hint);
+            case "character" -> sheetPrompt(ownerId, request, mode == null ? "ideas" : mode, "do personagem", field,
+                    current, hint);
+            default -> sheetPrompt(ownerId, request, mode == null ? "ideas" : mode, "do universo", field, current,
+                    hint);
         };
 
         IdeaModel model = usage.model();
-        List<Idea> ideas = usage.run(ownerId, kind, field, mode, () -> {
+        List<Idea> ideas = usage.run(ownerId, kind, field, mode == null ? "ideas" : mode, () -> {
             List<Idea> cleaned = clean(model.ideas(prompt));
             if (cleaned.isEmpty()) {
                 throw new ApiException(HttpStatus.BAD_GATEWAY, "ai_bad_answer",
@@ -141,7 +149,7 @@ public class AssistService {
             }
             return cleaned;
         }, List::size);
-        if ("plot".equals(kind) && request.bookId() != null) {
+        if (("plot".equals(kind) || "book".equals(kind)) && request.bookId() != null) {
             // Ideias para o livro: guardadas nas notas na hora, para não se perderem
             String label = request.fieldLabel() == null || request.fieldLabel().isBlank() ? field
                     : request.fieldLabel().strip();
@@ -218,6 +226,35 @@ public class AssistService {
         String asked = "questions".equals(mode) ? "sobre o enredo do livro, a respeito " + what
                 : "para o enredo do livro, " + what;
         return Prompts.build(mode, asked, hint, material);
+    }
+
+    /**
+     * As ideias do tipo do livro (biografia: perguntas para entrevistas; didático: exercícios…): o pedido vem do
+     * catálogo, o material é o do livro (nota do tipo, sinopse, notas, capítulos e o fim do mais recente).
+     */
+    private IdeaModel.Prompt bookPrompt(UUID ownerId, Request request, String mode, String field, String hint) {
+        if (request.bookId() == null) {
+            throw invalid("Diga de qual livro são as ideias.");
+        }
+        var text = manuscripts.bookText(ownerId, request.bookId());
+        BookTypes.Idea idea = types.of(text.genre()).idea(field)
+                .orElseThrow(() -> invalid("Ideia desconhecida para este tipo de livro."));
+        var content = manuscripts.bookContent(ownerId, request.bookId());
+        List<Section> material = new ArrayList<>(Prompts.typeNote(types.of(text.genre()).note()));
+        material.add(Section.of("Livro", "\"" + content.title() + "\""));
+        material.add(Section.of("Sinopse", content.synopsis()));
+        material.add(Section.list("Notas do autor (planos e lembretes)",
+                manuscripts.openNotes(ownerId, request.bookId()).stream().limit(MAX_NOTES).toList()));
+        material.add(Section.list("Capítulos até agora, com o começo de cada um", text.chapters().stream()
+                .map(AssistService::chapterLine).toList()));
+        latestTail(text).ifPresent(material::add);
+        if (content.universeId() != null && types.of(text.genre()).tools().cast()) {
+            Universes.Brief brief = universes.brief(content.universeId(), null);
+            material.add(Section.list("Pessoas e personagens", brief.characters()));
+            material.add(Section.list("Lugares", brief.places()));
+            material.add(Section.list("Linha do tempo", brief.timeline()));
+        }
+        return Prompts.build(mode == null ? idea.mode() : mode, idea.request(), hint, material);
     }
 
     /** "2. A carta — começa: Lia achou o bilhete…": o título e o começo do capítulo. */

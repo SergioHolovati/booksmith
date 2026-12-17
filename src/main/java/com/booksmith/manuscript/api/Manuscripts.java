@@ -102,7 +102,7 @@ public interface Manuscripts {
 
         /** Livro de poesia: cada capítulo é um poema, cada parágrafo uma estrofe. */
         public boolean poetry() {
-            return "POETRY".equals(genre);
+            return "POETRY".equals(genre) || "CORDEL".equals(genre);
         }
     }
 

@@ -1,0 +1,102 @@
+{
+  "id": "MEMOIR",
+  "family": "vida-real",
+  "order": 80,
+  "label": {
+    "pt": "Memórias",
+    "en": "Memoir"
+  },
+  "description": {
+    "pt": "Um período ou um tema da sua vida, com reflexão.",
+    "en": "A period or theme of your life, with reflection."
+  },
+  "unit": {
+    "pt": "Capítulo",
+    "en": "Chapter"
+  },
+  "datedUnit": false,
+  "verse": false,
+  "pictureBook": false,
+  "tools": {
+    "cast": true,
+    "places": true,
+    "timeline": true
+  },
+  "names": {
+    "characters": {
+      "pt": "Pessoas",
+      "en": "People"
+    },
+    "timeline": {
+      "pt": "Cronologia",
+      "en": "Chronology"
+    }
+  },
+  "groups": [
+    "series",
+    "collection"
+  ],
+  "note": "MEMÓRIAS: o autor conta, em primeira pessoa, um recorte da própria vida (um período, um lugar, um tema), com reflexão de hoje sobre o que viveu. A ordem pode não ser a dos fatos. As pessoas são reais. Não invente fatos.",
+  "reviews": [
+    {
+      "id": "spelling"
+    },
+    {
+      "id": "style"
+    },
+    {
+      "id": "repetition",
+      "label": {
+        "pt": "Episódios e reflexões repetidos",
+        "en": "Repeated episodes and reflections"
+      },
+      "task": "Tarefa: repetição. Compare este capítulo com o resto do livro e aponte episódios, lembranças, frases marcantes ou reflexões que já foram contados antes, quase do mesmo jeito. Não aponte a retomada proposital, quando o texto deixa claro que volta a um assunto. problem: o que se repete e onde aparece antes. suggestion: o que manter, cortar ou aprofundar.",
+      "book": true,
+      "max": 6
+    },
+    {
+      "id": "real_people",
+      "label": {
+        "pt": "Pessoas reais citadas",
+        "en": "Real people mentioned"
+      },
+      "task": "Tarefa: pessoas reais. Aponte trechos em que uma pessoa real, identificada pelo nome ou por detalhes que a identificam, aparece ligada a algo que pode ferir a honra, a imagem ou a intimidade dela: crime, doença, vida sexual, dívida, traição, vício, afirmação ofensiva. Não julgue se o fato é verdadeiro e não dê parecer jurídico: só marque para o autor conferir se tem como sustentar (documento, testemunho, autorização) ou se prefere trocar o nome. problem: o que pode expor quem. suggestion: o que conferir ou como proteger a pessoa (trocar o nome, tirar o detalhe, pedir autorização).",
+      "book": false,
+      "max": 6,
+      "hint": {
+        "pt": "Trechos que podem expor alguém (não é parecer jurídico).",
+        "en": "Passages that may expose someone (not legal advice)."
+      }
+    },
+    {
+      "id": "reflection",
+      "label": {
+        "pt": "Cena e reflexão",
+        "en": "Scene and reflection"
+      },
+      "task": "Tarefa: cena e reflexão. Memórias vivem do equilíbrio entre o que aconteceu (cena: lugar, gesto, fala) e o que o autor entende hoje (reflexão). Aponte trechos longos só de resumo, que pediriam uma cena, e reflexões soltas, sem a lembrança que as sustenta. problem: o que falta e onde. suggestion: o que o autor pode lembrar ou trazer, sem escrever por ele.",
+      "book": false,
+      "max": 5
+    }
+  ],
+  "ideas": [
+    {
+      "id": "memories",
+      "label": {
+        "pt": "Lembranças para explorar",
+        "en": "Memories to explore"
+      },
+      "mode": "questions",
+      "request": "que ajudem o autor a lembrar mais do período do capítulo mais recente"
+    },
+    {
+      "id": "meaning",
+      "label": {
+        "pt": "O que isso significou",
+        "en": "What it meant"
+      },
+      "mode": "questions",
+      "request": "sobre o que aquele período significou para o autor e o que mudou nele"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "id": "DIARY",
+  "family": "vida-real",
+  "order": 90,
+  "label": {
+    "pt": "Diário",
+    "en": "Diary"
+  },
+  "description": {
+    "pt": "Entradas com data, em tom íntimo.",
+    "en": "Dated entries, in an intimate tone."
+  },
+  "unit": {
+    "pt": "Entrada",
+    "en": "Entry"
+  },
+  "datedUnit": true,
+  "verse": false,
+  "pictureBook": false,
+  "tools": {
+    "cast": false,
+    "places": false,
+    "timeline": false
+  },
+  "names": {},
+  "groups": [
+    "series"
+  ],
+  "note": "DIÁRIO: cada capítulo é uma entrada, com a data no título. O tom é íntimo e a escrita pode ser solta: frases curtas, gírias e fragmentos são escolha, não erro.",
+  "reviews": [
+    {
+      "id": "spelling"
+    },
+    {
+      "id": "style"
+    }
+  ],
+  "ideas": [
+    {
+      "id": "prompts",
+      "label": {
+        "pt": "Para escrever hoje",
+        "en": "To write today"
+      },
+      "mode": "questions",
+      "request": "para o autor escrever a próxima entrada, a partir das últimas"
+    }
+  ]
+}

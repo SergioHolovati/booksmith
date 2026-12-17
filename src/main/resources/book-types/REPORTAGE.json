@@ -1,0 +1,93 @@
+{
+  "id": "REPORTAGE",
+  "family": "vida-real",
+  "order": 100,
+  "label": {
+    "pt": "Reportagem ou relato",
+    "en": "Reportage or nonfiction account"
+  },
+  "description": {
+    "pt": "Livro-reportagem, relato de viagem, testemunho.",
+    "en": "Long-form journalism, travel writing, testimony."
+  },
+  "unit": {
+    "pt": "Capítulo",
+    "en": "Chapter"
+  },
+  "datedUnit": false,
+  "verse": false,
+  "pictureBook": false,
+  "tools": {
+    "cast": true,
+    "places": true,
+    "timeline": true
+  },
+  "names": {
+    "characters": {
+      "pt": "Pessoas",
+      "en": "People"
+    },
+    "timeline": {
+      "pt": "Cronologia",
+      "en": "Chronology"
+    }
+  },
+  "groups": [
+    "series",
+    "collection"
+  ],
+  "note": "REPORTAGEM ou RELATO: não ficção apurada. Pessoas, lugares e datas são reais; falas precisam ser fiéis e ter origem. Não invente nada: aponte o que falta, não preencha.",
+  "reviews": [
+    {
+      "id": "spelling"
+    },
+    {
+      "id": "style"
+    },
+    {
+      "id": "attribution",
+      "label": {
+        "pt": "Atribuição",
+        "en": "Attribution"
+      },
+      "task": "Tarefa: atribuição. Aponte falas entre aspas sem quem disse, números, datas e dados sem a origem, e afirmações graves sobre pessoas ou empresas sem a fonte ou sem o outro lado. Fonte protegida é válida, mas o texto precisa dizer que é (\"um funcionário que pediu para não ser identificado\"). problem: o que está sem origem. suggestion: como atribuir ou o que apurar.",
+      "book": false,
+      "max": 8
+    },
+    {
+      "id": "chronology",
+      "label": {
+        "pt": "Cronologia, datas e idades",
+        "en": "Chronology, dates and ages"
+      },
+      "task": "Tarefa: cronologia. Confira datas, anos, idades e a ordem dos acontecimentos neste capítulo contra o resto do livro, as fichas das pessoas e a cronologia: alguém com uma idade que não bate com o ano de nascimento, um fato antes da causa, duas datas para o mesmo acontecimento, um \"dois anos depois\" que contradiz as datas. Faça as contas quando houver números. problem: o que não bate com o quê, citando os dois lugares. suggestion: o que o autor deve conferir (documento, entrevista, certidão).",
+      "book": true,
+      "max": 8,
+      "hint": {
+        "pt": "Datas, idades e a ordem dos fatos que não batem.",
+        "en": "Dates, ages and order of events that do not add up."
+      }
+    },
+    {
+      "id": "balance",
+      "label": {
+        "pt": "Os dois lados",
+        "en": "Both sides"
+      },
+      "task": "Tarefa: equilíbrio. Aponte trechos em que uma pessoa ou instituição é acusada ou criticada sem que o texto diga se ela foi procurada e o que respondeu, e adjetivos de julgamento que o repórter usa como fato (\"o corrupto\", \"a absurda decisão\"). problem: o que fica sem o outro lado ou opinativo. suggestion: o que apurar ou como descrever com fatos.",
+      "book": false,
+      "max": 6
+    }
+  ],
+  "ideas": [
+    {
+      "id": "reporting",
+      "label": {
+        "pt": "O que falta apurar",
+        "en": "What is left to report"
+      },
+      "mode": "questions",
+      "request": "sobre o que falta apurar no capítulo mais recente (quem ouvir, que documento buscar, que dado confirmar)"
+    }
+  ]
+}

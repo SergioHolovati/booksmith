@@ -36,6 +36,7 @@ public class ChapterService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final EntityManager entityManager;
+    private final com.booksmith.manuscript.api.BookTypes bookTypes;
 
     @Transactional
     public ChapterWithBook create(UUID ownerId, UUID bookId, String title) {
@@ -66,8 +67,8 @@ public class ChapterService {
                 .id(clientId)
                 .bookId(bookId)
                 .position(position)
-                // No livro ilustrado, cada capítulo é uma página; no de poesia, um poema
-                .title(title == null || title.isBlank() ? defaultTitle(book.getGenre()) + position : title.trim())
+                // A unidade do tipo: "Capítulo 3", "Página 3", "Poema 3"; no diário, a data de hoje
+                .title(title == null || title.isBlank() ? defaultTitle(book, position) : title.trim())
                 .build();
         chapter.applyDocument(ManuscriptDocument.empty(jsonMapper));
         if (clientId == null) {
@@ -374,11 +375,16 @@ public class ChapterService {
         return ApiException.notFound("chapter_not_found", "Capítulo não encontrado.");
     }
 
-    private static String defaultTitle(BookGenre genre) {
-        return switch (genre) {
-            case CHILDREN -> "Página ";
-            case POETRY -> "Poema ";
-            default -> "Capítulo ";
-        };
+    /** O título de um capítulo novo sem título: a unidade do tipo e a posição, ou a data de hoje no diário. */
+    String defaultTitle(Book book, int position) {
+        var type = bookTypes.of(book.getGenre().name());
+        String language = book.getLanguage() == null ? "pt-BR" : book.getLanguage().tag();
+        if (type.datedUnit()) {
+            java.time.LocalDate today = java.time.LocalDate.now(clock.withZone(java.time.ZoneId.of("America/Sao_Paulo")));
+            return language.startsWith("en")
+                    ? today.format(java.time.format.DateTimeFormatter.ofPattern("MMMM d, yyyy", java.util.Locale.ENGLISH))
+                    : today.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        }
+        return type.unitIn(language) + " " + position;
     }
 }

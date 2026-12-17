@@ -4,6 +4,7 @@ import com.booksmith.assist.internal.IdeaModel.Finding;
 import com.booksmith.assist.internal.Prompts.Section;
 import com.booksmith.common.error.ApiException;
 import com.booksmith.manuscript.api.BookNotes;
+import com.booksmith.manuscript.api.BookTypes;
 import com.booksmith.manuscript.api.Manuscripts;
 import com.booksmith.manuscript.api.Manuscripts.Block;
 import com.booksmith.manuscript.api.Manuscripts.BookText;
@@ -65,6 +66,8 @@ public class ReviewService {
     static final int STORY_PART = 30_000;
     /** Material de contexto em cada pedido (cabe com o trecho no contexto do modelo local). */
     static final int SPELLING_MATERIAL = 2_000;
+    /** As revisões do tipo que olham só o trecho: os nomes e a nota do tipo, com folga. */
+    static final int OWN_LOCAL_MATERIAL = 4_000;
     static final int STORY_MATERIAL = 200_000;
     /** O resto do livro no material: inteiro quando cabe; senão, o começo de cada capítulo. */
     static final int BOOK_CONTEXT = 160_000;
@@ -77,9 +80,12 @@ public class ReviewService {
     private final Manuscripts manuscripts;
     private final Universes universes;
     private final BookNotes notes;
+    private final BookTypes types;
 
-    public ReviewService(AiUsage usage, Manuscripts manuscripts, Universes universes, BookNotes notes) {
+    public ReviewService(AiUsage usage, Manuscripts manuscripts, Universes universes, BookNotes notes,
+                         BookTypes types) {
         this.notes = notes;
+        this.types = types;
         this.usage = usage;
         this.manuscripts = manuscripts;
         this.universes = universes;
@@ -173,6 +179,11 @@ public class ReviewService {
 
     /** "Revisão de ortografia: capítulo 3 (O farol), parte 1 de 2"; "Capítulo melhorado pela IA: capítulo 3…". */
     static String noteTitle(String check, ChapterText chapter, int index, int parts) {
+        return noteTitle(check, CHECKS.get(check), chapter, index, parts);
+    }
+
+    /** {@code label}: o nome da revisão em português (as do tipo vêm do catálogo). */
+    static String noteTitle(String check, String label, ChapterText chapter, int index, int parts) {
         boolean en = com.booksmith.common.i18n.AppLocale.EN.equals(com.booksmith.common.i18n.AppLocale.current());
         String name = chapter.title() == null || chapter.title().isBlank() ? "" : " (" + chapter.title().strip() + ")";
         String part = parts > 1 ? (en ? ", part " : ", parte ") + (index + 1) + (en ? " of " : " de ") + parts : "";
@@ -180,7 +191,7 @@ public class ReviewService {
                 ? (en ? "Improved by AI: chapter " : "Capítulo melhorado pela IA: capítulo ")
                 : CHAPTER.equals(check)
                 ? (en ? "Rewritten by AI: chapter " : "Capítulo reescrito pela IA: capítulo ")
-                : (en ? "Review (" + check + "): chapter " : "Revisão de " + CHECKS.get(check) + ": capítulo ");
+                : (en ? "Review (" + check + "): chapter " : "Revisão de " + label + ": capítulo ");
         return kind + chapter.position() + name + part;
     }
 
@@ -205,7 +216,7 @@ public class ReviewService {
 
     public Result review(UUID ownerId, Request request) {
         String check = request.check();
-        if (check == null || !CHECKS.containsKey(check)) {
+        if (check == null || check.isBlank()) {
             throw invalid("Tipo de revisão desconhecido.");
         }
         if (request.bookId() == null || request.chapterId() == null) {
@@ -213,11 +224,16 @@ public class ReviewService {
         }
         boolean rules = "format".equals(check);
         BookText book = manuscripts.bookText(ownerId, request.bookId());
+        BookTypes.BookType type = types.of(book.genre());
+        // As de código valem em qualquer tipo (o app antigo ainda pede); as próprias, só no tipo delas
+        BookTypes.Review own = CHECKS.containsKey(check) ? null : type.review(check)
+                .filter(r -> !r.builtIn())
+                .orElseThrow(() -> invalid("Tipo de revisão desconhecido."));
         ChapterText chapter = chapter(book, request.chapterId());
         if (CHAPTER.equals(check)) {
             return rewriteChapter(ownerId, request, book, chapter);
         }
-        List<List<Block>> parts = parts(chapter.blocks(), partSize(check));
+        List<List<Block>> parts = parts(chapter.blocks(), own == null ? partSize(check) : partSize(own));
         if (parts.isEmpty()) {
             throw ApiException.unprocessable("chapter_empty", "O capítulo ainda não tem texto para revisar.");
         }
@@ -243,20 +259,24 @@ public class ReviewService {
         if (REWRITE.equals(check)) {
             return rewrite(ownerId, request, book, chapter, parts, index, label);
         }
-        boolean local = "spelling".equals(check) || "style".equals(check);
-        IdeaModel.Prompt prompt = local
-                ? Prompts.review(check, label, spellingMaterial(book), SPELLING_MATERIAL, render(part))
-                : Prompts.review(check, label, storyMaterial(ownerId, request.bookId(), book, chapter),
-                STORY_MATERIAL, render(part));
+        boolean local = own == null ? "spelling".equals(check) || "style".equals(check) : !own.book();
+        List<Section> material = local ? spellingMaterial(book)
+                : storyMaterial(ownerId, request.bookId(), book, chapter);
+        int budget = local ? (own == null ? SPELLING_MATERIAL : OWN_LOCAL_MATERIAL) : STORY_MATERIAL;
+        IdeaModel.Prompt prompt = own == null
+                ? Prompts.review(check, label, material, budget, render(part))
+                : Prompts.reviewTask(own.task(), own.max(), label, material, budget, render(part));
 
         boolean precise = run != null && run.isPrecise() && "review".equals(run.getKind())
-                && PRECISE_CHECKS.contains(check);
+                && (PRECISE_CHECKS.contains(check) || own != null && own.book());
         IdeaModel model = precise ? usage.model().precise() : usage.model();
         List<Item> items = usage.run(ownerId, "review", check, "review",
                 () -> locate(model.findings(prompt), part, check), List::size);
         String next = index + 1 < parts.size() ? parts.get(index + 1).getFirst().blockId() : null;
         if (!items.isEmpty()) {
-            notes.saveAi(ownerId, request.bookId(), BookNotes.REVIEW, noteTitle(check, chapter, index, parts.size()),
+            notes.saveAi(ownerId, request.bookId(), BookNotes.REVIEW,
+                    noteTitle(check, own == null ? CHECKS.get(check) : own.label().get("pt"), chapter, index,
+                            parts.size()),
                     noteBody(items), chapter.chapterId());
         }
         return new Result(items, next, index + 1, parts.size(), usage.remaining(ownerId), model.provider(),
@@ -271,13 +291,15 @@ public class ReviewService {
         if (request.bookId() == null || request.chapterId() == null) {
             throw invalid("Diga qual capítulo revisar.");
         }
-        ChapterText chapter = chapter(manuscripts.bookText(ownerId, request.bookId()), request.chapterId());
+        BookText book = manuscripts.bookText(ownerId, request.bookId());
+        ChapterText chapter = chapter(book, request.chapterId());
         if (CHAPTER.equals(request.kind())) {
             return startChapter(ownerId, request.bookId(), chapter);
         }
         int calls = REWRITE.equals(request.kind())
                 ? parts(chapter.blocks(), REWRITE_PART).size()
-                : AI_CHECKS.stream().mapToInt(c -> parts(chapter.blocks(), partSize(c)).size()).sum();
+                : types.of(book.genre()).reviews().stream()
+                .mapToInt(r -> parts(chapter.blocks(), r.builtIn() ? partSize(r.id()) : partSize(r)).size()).sum();
         if (calls == 0) {
             throw ApiException.unprocessable("chapter_empty", "O capítulo ainda não tem texto para revisar.");
         }
@@ -399,7 +421,7 @@ public class ReviewService {
 
     /** Ortografia: só os nomes próprios do universo, para a IA não marcar "Tomás" ou "Vel" como erro. */
     private List<Section> spellingMaterial(BookText book) {
-        List<Section> material = new ArrayList<>(Prompts.poetry(book.poetry()));
+        List<Section> material = new ArrayList<>(Prompts.typeNote(types.of(book.genre()).note()));
         if (book.universeId() != null) {
             List<String> names = new ArrayList<>(universes.vocabulary(book.universeId()));
             names.sort(String.CASE_INSENSITIVE_ORDER);
@@ -414,7 +436,7 @@ public class ReviewService {
      */
     private List<Section> storyMaterial(UUID ownerId, UUID bookId, BookText book, ChapterText chapter) {
         var content = manuscripts.bookContent(ownerId, bookId);
-        List<Section> material = new ArrayList<>(Prompts.poetry(book.poetry()));
+        List<Section> material = new ArrayList<>(Prompts.typeNote(types.of(book.genre()).note()));
         material.add(Section.of("Sinopse do livro", content.synopsis()));
         material.add(Section.list("Notas do autor (planos e lembretes)", manuscripts.openNotes(ownerId, bookId)));
         if (book.universeId() != null) {
@@ -460,6 +482,11 @@ public class ReviewService {
             out.append(text.length() > share ? text.substring(0, share) + "…\n" : text).append('\n');
         }
         return out.toString();
+    }
+
+    /** As revisões do tipo: as que leem o livro vão numa parte grande; as outras, em partes como as frases. */
+    private static int partSize(BookTypes.Review review) {
+        return review.book() ? STORY_PART : STYLE_PART;
     }
 
     private static int partSize(String check) {

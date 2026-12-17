@@ -1,0 +1,125 @@
+{
+  "id": "BIOGRAPHY",
+  "family": "vida-real",
+  "order": 60,
+  "label": {
+    "pt": "Biografia",
+    "en": "Biography"
+  },
+  "description": {
+    "pt": "A vida de outra pessoa, contada com pesquisa e fontes.",
+    "en": "Another person's life, told with research and sources."
+  },
+  "unit": {
+    "pt": "Capítulo",
+    "en": "Chapter"
+  },
+  "datedUnit": false,
+  "verse": false,
+  "pictureBook": false,
+  "tools": {
+    "cast": true,
+    "places": true,
+    "timeline": true
+  },
+  "names": {
+    "characters": {
+      "pt": "Pessoas",
+      "en": "People"
+    },
+    "timeline": {
+      "pt": "Cronologia",
+      "en": "Chronology"
+    }
+  },
+  "groups": [
+    "series",
+    "collection"
+  ],
+  "note": "BIOGRAFIA: a vida de uma pessoa real, contada em terceira pessoa a partir de pesquisa (documentos, entrevistas, cartas). Os personagens são pessoas reais e a linha do tempo usa datas do calendário real. Separe fato de interpretação e cuide de afirmações sobre pessoas vivas. Não invente fatos, falas nem datas.",
+  "reviews": [
+    {
+      "id": "spelling"
+    },
+    {
+      "id": "style"
+    },
+    {
+      "id": "chronology",
+      "label": {
+        "pt": "Cronologia, datas e idades",
+        "en": "Chronology, dates and ages"
+      },
+      "task": "Tarefa: cronologia. Confira datas, anos, idades e a ordem dos acontecimentos neste capítulo contra o resto do livro, as fichas das pessoas e a cronologia: alguém com uma idade que não bate com o ano de nascimento, um fato antes da causa, duas datas para o mesmo acontecimento, um \"dois anos depois\" que contradiz as datas. Faça as contas quando houver números. problem: o que não bate com o quê, citando os dois lugares. suggestion: o que o autor deve conferir (documento, entrevista, certidão).",
+      "book": true,
+      "max": 8,
+      "hint": {
+        "pt": "Datas, idades e a ordem dos fatos que não batem.",
+        "en": "Dates, ages and order of events that do not add up."
+      }
+    },
+    {
+      "id": "sources",
+      "label": {
+        "pt": "Fato sem fonte",
+        "en": "Facts without a source"
+      },
+      "task": "Tarefa: fontes. Aponte afirmações de fato que um leitor pode querer conferir e que o texto não sustenta: números, datas, citações entre aspas, atribuição de falas, diagnósticos, acusações, \"segundo estudos\", \"todo mundo sabe\". Não aponte lembranças pessoais do narrador nem opiniões apresentadas como opinião. problem: o que precisa de fonte. suggestion: que tipo de fonte resolveria (documento, entrevista, jornal da época, nota de rodapé).",
+      "book": false,
+      "max": 8
+    },
+    {
+      "id": "fact_interpretation",
+      "label": {
+        "pt": "Fato ou interpretação",
+        "en": "Fact or interpretation"
+      },
+      "task": "Tarefa: fato e interpretação. Aponte frases que apresentam como fato o que é interpretação do autor: o que a pessoa sentia, pensava ou queria sem que haja carta, diário, entrevista ou testemunho; julgamentos de caráter; motivações atribuídas. problem: por que soa como certeza sem base. suggestion: como marcar a interpretação (\"é provável que\", \"segundo a irmã\") ou qual fonte sustentaria.",
+      "book": false,
+      "max": 6
+    },
+    {
+      "id": "real_people",
+      "label": {
+        "pt": "Pessoas reais citadas",
+        "en": "Real people mentioned"
+      },
+      "task": "Tarefa: pessoas reais. Aponte trechos em que uma pessoa real, identificada pelo nome ou por detalhes que a identificam, aparece ligada a algo que pode ferir a honra, a imagem ou a intimidade dela: crime, doença, vida sexual, dívida, traição, vício, afirmação ofensiva. Não julgue se o fato é verdadeiro e não dê parecer jurídico: só marque para o autor conferir se tem como sustentar (documento, testemunho, autorização) ou se prefere trocar o nome. problem: o que pode expor quem. suggestion: o que conferir ou como proteger a pessoa (trocar o nome, tirar o detalhe, pedir autorização).",
+      "book": false,
+      "max": 6,
+      "hint": {
+        "pt": "Trechos que podem expor alguém (não é parecer jurídico).",
+        "en": "Passages that may expose someone (not legal advice)."
+      }
+    }
+  ],
+  "ideas": [
+    {
+      "id": "interviews",
+      "label": {
+        "pt": "Perguntas para entrevistas",
+        "en": "Interview questions"
+      },
+      "mode": "questions",
+      "request": "para entrevistar quem conviveu com a pessoa biografada, sobre o período do capítulo mais recente"
+    },
+    {
+      "id": "research",
+      "label": {
+        "pt": "O que falta pesquisar",
+        "en": "What is left to research"
+      },
+      "mode": "questions",
+      "request": "sobre o que falta pesquisar ou confirmar no capítulo mais recente (documentos, datas, testemunhas)"
+    },
+    {
+      "id": "phases",
+      "label": {
+        "pt": "Fases da vida",
+        "en": "Life stages"
+      },
+      "mode": "ideas",
+      "request": "de como dividir a vida da pessoa em capítulos (fases, viradas, temas)"
+    }
+  ]
+}

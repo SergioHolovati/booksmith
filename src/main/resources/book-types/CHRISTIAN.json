@@ -1,0 +1,79 @@
+{
+  "id": "CHRISTIAN",
+  "family": "religioso",
+  "order": 130,
+  "label": {
+    "pt": "Cristão e devocional",
+    "en": "Christian and devotional"
+  },
+  "description": {
+    "pt": "Estudos, devocionais e reflexões cristãs.",
+    "en": "Bible studies, devotionals and Christian reflections."
+  },
+  "unit": {
+    "pt": "Capítulo",
+    "en": "Chapter"
+  },
+  "datedUnit": false,
+  "verse": false,
+  "pictureBook": false,
+  "tools": {
+    "cast": false,
+    "places": false,
+    "timeline": false
+  },
+  "names": {},
+  "groups": [
+    "series",
+    "collection"
+  ],
+  "note": "Livro CRISTÃO ou DEVOCIONAL: estudo, devocional ou reflexão a partir da Bíblia. Respeite a tradição e a doutrina do autor; não discuta teologia. Referências bíblicas no formato Livro capítulo:versículo.",
+  "reviews": [
+    {
+      "id": "spelling"
+    },
+    {
+      "id": "style"
+    },
+    {
+      "id": "bible_refs",
+      "label": {
+        "pt": "Referências bíblicas",
+        "en": "Bible references"
+      },
+      "task": "Tarefa: referências bíblicas. Aponte referências que não existem ou estão com capítulo ou versículo fora do livro citado (por exemplo, Judas 2:1, porque Judas tem um capítulo só), citações entre aspas atribuídas a um versículo que não dizem aquilo, e referências escritas de jeitos diferentes no mesmo livro (Jo 3:16, João 3.16). Se o texto diz a versão (ARA, NVI, NAA…), aponte citações que claramente não são dela. Não discuta doutrina. problem: a referência e o que está errado. suggestion: o que conferir.",
+      "book": false,
+      "max": 10
+    },
+    {
+      "id": "devotional",
+      "label": {
+        "pt": "Leitura, reflexão e aplicação",
+        "en": "Reading, reflection and application"
+      },
+      "task": "Tarefa: estrutura do devocional ou do estudo. Confira se o capítulo tem o que o leitor espera dele: a passagem ou o versículo-base, a explicação, a ligação com a vida de hoje e uma aplicação ou oração no fim. Aponte o que falta ou está solto, e aplicações vagas (\"confie em Deus\") sem o como. Não discuta doutrina. problem: o que falta. suggestion: o que acrescentar, sem escrever por ele.",
+      "book": false,
+      "max": 5
+    }
+  ],
+  "ideas": [
+    {
+      "id": "group",
+      "label": {
+        "pt": "Perguntas para grupos",
+        "en": "Questions for groups"
+      },
+      "mode": "questions",
+      "request": "para um pequeno grupo ou célula discutir o capítulo mais recente"
+    },
+    {
+      "id": "application",
+      "label": {
+        "pt": "Aplicação prática",
+        "en": "Practical application"
+      },
+      "mode": "ideas",
+      "request": "de aplicações práticas para a semana, a partir do capítulo mais recente"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "id": "OTHER",
+  "family": "outro",
+  "order": 990,
+  "label": {
+    "pt": "Outro",
+    "en": "Other"
+  },
+  "description": {
+    "pt": "Nenhum dos outros tipos.",
+    "en": "None of the other types."
+  },
+  "unit": {
+    "pt": "Capítulo",
+    "en": "Chapter"
+  },
+  "datedUnit": false,
+  "verse": false,
+  "pictureBook": false,
+  "tools": {
+    "cast": true,
+    "places": true,
+    "timeline": true
+  },
+  "names": {},
+  "groups": [
+    "series",
+    "collection",
+    "universe"
+  ],
+  "note": "",
+  "reviews": [
+    {
+      "id": "spelling"
+    },
+    {
+      "id": "style"
+    },
+    {
+      "id": "holes"
+    },
+    {
+      "id": "continuity"
+    },
+    {
+      "id": "improvements"
+    }
+  ],
+  "ideas": []
+}

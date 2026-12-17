@@ -271,7 +271,7 @@ public class ExportService {
             if (content.pictureBook()) {
                 // No livro ilustrado, o fundo da página entra como a primeira ilustração (o ePub e o Word mostram)
                 document = PictureBookHtml.withBackground(document, chapter.page());
-            } else if ("POETRY".equals(content.genre())) {
+            } else if ("POETRY".equals(content.genre()) || "CORDEL".equals(content.genre())) {
                 document = Stanzas.mark(document);
             }
             chapters.add(new ExportBook.Chapter(BookHtml.chapterTitle(chapter.title(), i + 1), document,

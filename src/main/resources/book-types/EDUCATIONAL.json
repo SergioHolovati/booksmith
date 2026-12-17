@@ -1,0 +1,98 @@
+{
+  "id": "EDUCATIONAL",
+  "family": "ensino",
+  "order": 150,
+  "label": {
+    "pt": "Didático ou apostila",
+    "en": "Textbook or study guide"
+  },
+  "description": {
+    "pt": "Unidades com objetivos, conteúdo, exercícios e gabarito.",
+    "en": "Units with objectives, content, exercises and answer key."
+  },
+  "unit": {
+    "pt": "Capítulo",
+    "en": "Chapter"
+  },
+  "datedUnit": false,
+  "verse": false,
+  "pictureBook": false,
+  "tools": {
+    "cast": false,
+    "places": false,
+    "timeline": false
+  },
+  "names": {},
+  "groups": [
+    "collection",
+    "series"
+  ],
+  "note": "Livro DIDÁTICO: ensina um conteúdo a um público e nível definidos. Cada capítulo costuma ter objetivos, explicação, exemplos, exercícios e gabarito. Não é ficção: não procure enredo nem personagens. Numa coleção (volume 1, 2, 3…), o que um volume ensina é base para o seguinte.",
+  "reviews": [
+    {
+      "id": "spelling"
+    },
+    {
+      "id": "style"
+    },
+    {
+      "id": "concept_order",
+      "label": {
+        "pt": "Conceito antes do uso",
+        "en": "Concept before use"
+      },
+      "task": "Tarefa: ordem dos conceitos. Aponte conceitos, termos, fórmulas e procedimentos usados neste capítulo antes de serem explicados (neste capítulo ou nos anteriores e, numa coleção, nos volumes anteriores que estiverem no material), e exemplos que dependem de algo que só vem depois. problem: o que é usado antes de ser ensinado. suggestion: onde explicar ou o que retomar.",
+      "book": true,
+      "max": 8
+    },
+    {
+      "id": "exercises",
+      "label": {
+        "pt": "Exercícios e gabarito",
+        "en": "Exercises and answer key"
+      },
+      "task": "Tarefa: exercícios. Aponte objetivos do capítulo sem nenhum exercício que os pratique, exercícios que cobram o que o capítulo não ensinou, enunciados ambíguos e respostas do gabarito que não batem com o enunciado (faça as contas). problem: o exercício e o problema. suggestion: o que ajustar.",
+      "book": false,
+      "max": 8
+    },
+    {
+      "id": "level",
+      "label": {
+        "pt": "Nível do leitor",
+        "en": "Reader level"
+      },
+      "task": "Tarefa: nível do leitor. Pelo público do livro (o que diz a sinopse e o próprio texto), aponte frases longas demais, palavras difíceis, saltos de raciocínio e explicações que pressupõem o que o leitor ainda não sabe. problem: o que fica difícil e para quem. suggestion: como deixar mais acessível, sem escrever o texto por ele.",
+      "book": false,
+      "max": 8
+    }
+  ],
+  "ideas": [
+    {
+      "id": "exercises",
+      "label": {
+        "pt": "Exercícios",
+        "en": "Exercises"
+      },
+      "mode": "ideas",
+      "request": "de exercícios para o capítulo mais recente, do mais fácil ao mais difícil"
+    },
+    {
+      "id": "review",
+      "label": {
+        "pt": "Perguntas de revisão",
+        "en": "Review questions"
+      },
+      "mode": "questions",
+      "request": "de revisão para o aluno no fim do capítulo mais recente"
+    },
+    {
+      "id": "summary",
+      "label": {
+        "pt": "Resumo",
+        "en": "Summary"
+      },
+      "mode": "ideas",
+      "request": "de pontos para o resumo do capítulo mais recente"
+    }
+  ]
+}

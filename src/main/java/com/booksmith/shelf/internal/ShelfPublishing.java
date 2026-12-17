@@ -161,7 +161,7 @@ public class ShelfPublishing {
         Set<UUID> before = new HashSet<>(publishedSources(workId));
         java.util.function.Function<String, String> images = imageSource(book.universeId());
         for (Manuscripts.ChapterContent chapter : chosen) {
-            String html = publishChapter(workId, chapter, now, images, "POETRY".equals(book.genre()));
+            String html = publishChapter(workId, chapter, now, images, ("POETRY".equals(book.genre()) || "CORDEL".equals(book.genre())));
             checkPlagiarism(ownerId, workId, chapter, html);
         }
         glossary.rebuild(workId, book.universeId());

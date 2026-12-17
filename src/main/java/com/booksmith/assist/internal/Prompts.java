@@ -54,21 +54,10 @@ final class Prompts {
     private Prompts() {
     }
 
-    /**
-     * Livro de poesia: a IA lê poemas, não prosa. O texto chega com os versos de cada estrofe juntos numa linha;
-     * verso curto, pontuação livre, maiúscula no começo do verso, repetição e quebra da sintaxe são escolhas do
-     * poeta, não erros.
-     */
-    static List<Section> poetry(boolean poetry) {
-        return poetry ? List.of(Section.of("Tipo do livro", POETRY)) : List.of();
+    /** O contexto do tipo do livro (do catálogo): como a IA deve ler o texto. Vazio, nada. */
+    static List<Section> typeNote(String note) {
+        return note == null || note.isBlank() ? List.of() : List.of(Section.of("Tipo do livro", note));
     }
-
-    static final String POETRY = """
-            Livro de POESIA: cada capítulo é um poema e cada parágrafo, uma estrofe. No texto que você recebe, os \
-            versos de uma estrofe aparecem juntos, separados por espaço. Respeite a licença poética: verso sem \
-            pontuação, maiúscula no começo do verso, repetição, rima, ritmo, inversões e frases partidas são \
-            escolhas do poeta, não erros. Só aponte o que é claramente um engano (palavra digitada errado, \
-            concordância que o poeta não quis quebrar). Ao sugerir uma troca, mantenha a métrica e a rima.""";
 
     static String system(String mode) {
         return "questions".equals(mode) ? QUESTIONS : IDEAS;
@@ -279,6 +268,14 @@ final class Prompts {
         String user = "Revise " + chapterLabel + ".\n\n" + material(material, materialBudget)
                 + "\n\n<capitulo>\n" + chapterText + "\n</capitulo>";
         return new Prompt(REVIEW_COMMON + REVIEW_TASKS.get(check), user, "improvements".equals(check) ? 0.5 : 0.2);
+    }
+
+    /** Uma revisão do tipo do livro (catálogo): a tarefa vem do arquivo do tipo, com o máximo de apontamentos. */
+    static Prompt reviewTask(String task, int max, String chapterLabel, List<Section> material, int materialBudget,
+                             String chapterText) {
+        String user = "Revise " + chapterLabel + ".\n\n" + material(material, materialBudget)
+                + "\n\n<capitulo>\n" + chapterText + "\n</capitulo>";
+        return new Prompt(REVIEW_COMMON + task.strip() + " No máximo " + max + ".", user, 0.2);
     }
 
     /**

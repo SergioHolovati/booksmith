@@ -1,0 +1,49 @@
+{
+  "id": "FICTION",
+  "family": "ficcao",
+  "order": 10,
+  "label": {
+    "pt": "Ficção (romance, novela, conto, fanfic)",
+    "en": "Fiction (novel, novella, short story, fanfic)"
+  },
+  "description": {
+    "pt": "História inventada, com personagens, lugares e enredo.",
+    "en": "An invented story, with characters, places and plot."
+  },
+  "unit": {
+    "pt": "Capítulo",
+    "en": "Chapter"
+  },
+  "datedUnit": false,
+  "verse": false,
+  "pictureBook": false,
+  "tools": {
+    "cast": true,
+    "places": true,
+    "timeline": true
+  },
+  "names": {},
+  "groups": [
+    "universe",
+    "series"
+  ],
+  "note": "",
+  "reviews": [
+    {
+      "id": "spelling"
+    },
+    {
+      "id": "style"
+    },
+    {
+      "id": "holes"
+    },
+    {
+      "id": "continuity"
+    },
+    {
+      "id": "improvements"
+    }
+  ],
+  "ideas": []
+}

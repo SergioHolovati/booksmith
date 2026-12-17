@@ -1,0 +1,76 @@
+{
+  "id": "RECIPES",
+  "family": "pratico",
+  "order": 180,
+  "label": {
+    "pt": "Receitas",
+    "en": "Recipes"
+  },
+  "description": {
+    "pt": "Ingredientes com quantidade, modo de preparo e rendimento.",
+    "en": "Ingredients with amounts, method and yield."
+  },
+  "unit": {
+    "pt": "Receita",
+    "en": "Recipe"
+  },
+  "datedUnit": false,
+  "verse": false,
+  "pictureBook": false,
+  "tools": {
+    "cast": false,
+    "places": false,
+    "timeline": false
+  },
+  "names": {},
+  "groups": [
+    "collection",
+    "series"
+  ],
+  "note": "Livro de RECEITAS: cada capítulo é uma receita, com título, rendimento, tempo, ingredientes com quantidade e unidade, modo de preparo em passos e dicas. Não é ficção.",
+  "reviews": [
+    {
+      "id": "spelling"
+    },
+    {
+      "id": "ingredients",
+      "label": {
+        "pt": "Ingredientes e preparo",
+        "en": "Ingredients and method"
+      },
+      "task": "Tarefa: ingredientes e preparo. Compare a lista de ingredientes com o modo de preparo e aponte: ingrediente usado no preparo que não está na lista, ingrediente da lista que nunca é usado, quantidade sem unidade (\"2 de farinha\"), unidade vaga (\"um pouco\") onde faz diferença, passo sem tempo ou sem ponto (\"asse até ficar bom\"), e receita sem rendimento ou sem tempo total. problem: o que falta. suggestion: o que o autor precisa informar.",
+      "book": false,
+      "max": 10
+    },
+    {
+      "id": "allergens",
+      "label": {
+        "pt": "Alergênicos e substituições",
+        "en": "Allergens and substitutions"
+      },
+      "task": "Tarefa: alergênicos. Aponte, por receita, os principais alergênicos presentes (glúten, leite, ovo, amendoim, castanhas, soja, peixe, crustáceos) que o texto não avisa, e ingredientes difíceis de achar sem sugestão de troca. problem: o que avisar. suggestion: o aviso ou a substituição.",
+      "book": false,
+      "max": 6
+    }
+  ],
+  "ideas": [
+    {
+      "id": "variations",
+      "label": {
+        "pt": "Variações",
+        "en": "Variations"
+      },
+      "mode": "ideas",
+      "request": "de variações da receita mais recente (sem glúten, vegana, mais barata, para festa)"
+    },
+    {
+      "id": "sides",
+      "label": {
+        "pt": "Acompanhamentos",
+        "en": "Side dishes"
+      },
+      "mode": "ideas",
+      "request": "de acompanhamentos e de como servir a receita mais recente"
+    }
+  ]
+}

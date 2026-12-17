@@ -1,0 +1,95 @@
+{
+  "id": "POETRY",
+  "family": "poesia",
+  "order": 40,
+  "label": {
+    "pt": "Poesia",
+    "en": "Poetry"
+  },
+  "description": {
+    "pt": "Coletânea de poemas: estrofes e versos.",
+    "en": "A collection of poems: stanzas and lines."
+  },
+  "unit": {
+    "pt": "Poema",
+    "en": "Poem"
+  },
+  "datedUnit": false,
+  "verse": true,
+  "pictureBook": false,
+  "tools": {
+    "cast": false,
+    "places": false,
+    "timeline": false
+  },
+  "names": {},
+  "groups": [
+    "collection",
+    "series"
+  ],
+  "note": "Livro de POESIA: cada capítulo é um poema e cada parágrafo, uma estrofe. No texto que você recebe, os versos de uma estrofe aparecem juntos, separados por espaço. Respeite a licença poética: verso sem pontuação, maiúscula no começo do verso, repetição, rima, ritmo, inversões e frases partidas são escolhas do poeta, não erros. Só aponte o que é claramente um engano (palavra digitada errado, concordância que o poeta não quis quebrar). Ao sugerir uma troca, mantenha a métrica e a rima.",
+  "reviews": [
+    {
+      "id": "spelling"
+    },
+    {
+      "id": "imagery",
+      "label": {
+        "pt": "Imagens e clichês",
+        "en": "Imagery and clichés"
+      },
+      "task": "Tarefa: imagens. Aponte imagens gastas e clichês (\"coração partido\", \"lágrimas de cristal\", \"mar de emoções\"), adjetivos que só enfeitam, abstrações onde uma imagem concreta diria mais e metáforas que se contradizem dentro da estrofe. Não aponte a repetição proposital nem a simplicidade escolhida. problem: por que a imagem enfraquece o verso. suggestion: o caminho (mais concreto, mais próprio do poema), sem reescrever o verso por ele.",
+      "book": false,
+      "max": 8
+    },
+    {
+      "id": "sound",
+      "label": {
+        "pt": "Ritmo, rima e repetição",
+        "en": "Rhythm, rhyme and repetition"
+      },
+      "task": "Tarefa: som. Leia o poema em voz alta na cabeça e aponte versos que tropeçam no ritmo do resto, rimas forçadas que torcem a frase só para rimar, rimas pobres repetidas, cacófatos (\"por cada\", \"vez passada\") e repetições que parecem descuido e não recurso. Respeite o verso livre: não cobre métrica nem rima de quem não usa. problem: o que soa estranho e onde. suggestion: o que o poeta pode tentar.",
+      "book": false,
+      "max": 8
+    },
+    {
+      "id": "form",
+      "label": {
+        "pt": "Forma",
+        "en": "Form"
+      },
+      "task": "Tarefa: forma. Use a forma do poema (se o material disser qual é) ou descubra pelo próprio texto (soneto, haicai, trova, quadras, verso livre, poema em prosa…). Se for forma fixa, confira o que ela pede: o número de versos e de estrofes, a métrica (sílabas poéticas contadas até a última tônica, com elisão entre vogais) e o esquema de rimas. Aponte só o que foge do padrão; em verso livre e poema em prosa, devolva a lista vazia. problem: qual regra, em qual verso (diga a contagem que você fez). suggestion: o que ajustar.",
+      "book": false,
+      "max": 6
+    }
+  ],
+  "ideas": [
+    {
+      "id": "images",
+      "label": {
+        "pt": "Imagens",
+        "en": "Images"
+      },
+      "mode": "ideas",
+      "request": "de imagens concretas para o poema mais recente, a partir do que ele já tem"
+    },
+    {
+      "id": "titles",
+      "label": {
+        "pt": "Títulos",
+        "en": "Titles"
+      },
+      "mode": "ideas",
+      "request": "de títulos para o poema mais recente"
+    },
+    {
+      "id": "order",
+      "label": {
+        "pt": "Ordem dos poemas",
+        "en": "Order of the poems"
+      },
+      "mode": "questions",
+      "request": "sobre a ordem e as seções da coletânea"
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "id": "ACADEMIC",
+  "family": "ensino",
+  "order": 160,
+  "label": {
+    "pt": "Acadêmico (TCC, dissertação, tese)",
+    "en": "Academic (thesis, dissertation)"
+  },
+  "description": {
+    "pt": "Trabalho acadêmico nas normas da ABNT.",
+    "en": "Academic work following ABNT (Brazilian) standards."
+  },
+  "unit": {
+    "pt": "Seção",
+    "en": "Section"
+  },
+  "datedUnit": false,
+  "verse": false,
+  "pictureBook": false,
+  "tools": {
+    "cast": false,
+    "places": false,
+    "timeline": false
+  },
+  "names": {},
+  "groups": [
+    "collection"
+  ],
+  "note": "Trabalho ACADÊMICO (TCC, dissertação, tese) nas normas da ABNT: seções numeradas, citações com autor, ano e página, referências no fim. A linguagem é impessoal ou na primeira pessoa do plural, com rigor. Não é ficção.",
+  "reviews": [
+    {
+      "id": "spelling"
+    },
+    {
+      "id": "citations",
+      "label": {
+        "pt": "Citações e referências",
+        "en": "Citations and references"
+      },
+      "task": "Tarefa: citações (ABNT NBR 10520 e 6023). Aponte citações diretas sem autor, ano e página; citações longas (mais de três linhas) que não estão em destaque; afirmações de outros autores sem citação; e chamadas fora do padrão: entre parênteses, o sobrenome vai em maiúsculas (SILVA, 2020); no corpo da frase, só a inicial maiúscula, Silva (2020). problem: o que falta ou está fora da norma. suggestion: como ficaria.",
+      "book": false,
+      "max": 10
+    },
+    {
+      "id": "academic_voice",
+      "label": {
+        "pt": "Linguagem acadêmica",
+        "en": "Academic language"
+      },
+      "task": "Tarefa: linguagem acadêmica. Aponte opinião apresentada sem base, generalizações (\"todos sabem\", \"é óbvio\"), adjetivos de julgamento, linguagem coloquial e afirmações categóricas que pedem atenuação ou fonte. Respeite a pessoa verbal que o trabalho escolheu (impessoal ou primeira pessoa do plural). problem: o que soa pouco acadêmico. suggestion: como dizer com rigor.",
+      "book": false,
+      "max": 8
+    },
+    {
+      "id": "structure",
+      "label": {
+        "pt": "Estrutura da seção",
+        "en": "Section structure"
+      },
+      "task": "Tarefa: estrutura. Pelo título da seção (introdução, referencial, metodologia, resultados, discussão, conclusão), aponte o que ela deveria ter e não tem (objetivo e justificativa na introdução, critérios na metodologia, retomada dos objetivos na conclusão) e o que está fora de lugar. problem: o que falta ou sobra. suggestion: onde colocar.",
+      "book": true,
+      "max": 5
+    }
+  ],
+  "ideas": [
+    {
+      "id": "keywords",
+      "label": {
+        "pt": "Palavras-chave e resumo",
+        "en": "Keywords and abstract"
+      },
+      "mode": "questions",
+      "request": "para o autor chegar ao resumo e às palavras-chave do trabalho"
+    },
+    {
+      "id": "method",
+      "label": {
+        "pt": "Metodologia",
+        "en": "Methodology"
+      },
+      "mode": "questions",
+      "request": "sobre a metodologia que o trabalho ainda precisa explicar"
+    }
+  ]
+}

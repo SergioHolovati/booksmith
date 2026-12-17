@@ -9,8 +9,9 @@ alter table universe.universes
 alter table universe.universes
     add constraint universes_kind_ck check (kind in ('book', 'universe', 'series', 'collection'));
 
--- O gênero da série deixa de ser obrigatório e de valer só para quem não é ficção (o tipo vem dos livros)
-update universe.universes set series_genre = null where kind <> 'series';
+-- As séries de antes (livros que não são ficção, sem personagens) são o que agora se chama coleção. O gênero da
+-- série deixa de ser obrigatório (o tipo vem dos livros).
+update universe.universes set kind = 'collection', series_genre = null where kind = 'series';
 
 -- Os universos que nasceram com um livro e nunca foram usados como mundo (construtor vazio, sem mapa) viram o
 -- caderno desse livro. Os que têm mais de um livro, os criados à parte (sem livro) e as séries ficam como estão.

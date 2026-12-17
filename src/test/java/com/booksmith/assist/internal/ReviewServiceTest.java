@@ -37,7 +37,10 @@ class ReviewServiceTest {
     private final com.booksmith.manuscript.api.BookNotes notes = org.mockito.Mockito.mock(com.booksmith.manuscript.api.BookNotes.class);
     private final ReviewService service = new ReviewService(
             new AiUsage(model, properties, repository, runs, Clock.fixed(Instant.parse("2026-11-11T12:00:00Z"), ZoneOffset.UTC)),
-            manuscripts, universes, notes);
+            manuscripts, universes, notes, TYPES);
+
+    static final com.booksmith.manuscript.api.BookTypes TYPES =
+            new com.booksmith.manuscript.internal.BookTypeCatalog(tools.jackson.databind.json.JsonMapper.builder().build());
 
     private final UUID owner = UUID.randomUUID();
     private final UUID book = UUID.randomUUID();
@@ -242,6 +245,52 @@ class ReviewServiceTest {
     }
 
     @Test
+    void aBiographyRunsItsOwnChecksWithTheTaskFromTheCatalog() {
+        biography();
+        when(model.findings(any())).thenReturn(List.of(
+                new Finding("Tomás tinha olhos azuis", "Em 1950 ele teria 3 anos, não 30.", "Confira a certidão.")));
+
+        var result = service.review(owner, new ReviewService.Request(book, chapter2, "chronology", null, run));
+
+        assertThat(result.findings()).containsExactly(new Item("b3", "Tomás tinha olhos azuis",
+                "Em 1950 ele teria 3 anos, não 30.", "Confira a certidão.", false));
+        ArgumentCaptor<IdeaModel.Prompt> prompt = ArgumentCaptor.forClass(IdeaModel.Prompt.class);
+        verify(model).findings(prompt.capture());
+        assertThat(prompt.getValue().system()).contains("Tarefa: cronologia").endsWith("No máximo 8.")
+                .contains("Nunca reescreva");
+        assertThat(prompt.getValue().user()).contains("Tipo do livro:\nBIOGRAFIA")
+                .contains("Sinopse do livro:");
+        // A revisão da poesia não é do tipo; uma que não existe também não
+        assertThatThrownBy(() -> service.review(owner, new ReviewService.Request(book, chapter2, "imagery", null, run)))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("review_invalid"));
+    }
+
+    @Test
+    void aPoemOpensOnlyThePoetryChecks() {
+        when(manuscripts.bookText(owner, book)).thenReturn(new Manuscripts.BookText(book, "Mar de dentro", universe,
+                List.of(new Manuscripts.ChapterText(chapter2, 2, "Maré", List.of(new Block("b1", "Mar de dentro seu barco")))),
+                "POETRY"));
+        when(runs.save(any())).thenAnswer(call -> {
+            ReviewRun saved = call.getArgument(0);
+            return ReviewRun.builder().id(run).maxCalls(saved.getMaxCalls()).build();
+        });
+
+        service.start(owner, new ReviewService.StartRequest(book, chapter2));
+
+        ArgumentCaptor<ReviewRun> saved = ArgumentCaptor.forClass(ReviewRun.class);
+        verify(runs).save(saved.capture());
+        // ortografia, imagens, som e forma: sem furos, continuidade nem enredo
+        assertThat(saved.getValue().getMaxCalls()).isEqualTo(4 + ReviewService.RETRY_CALLS);
+    }
+
+    private void biography() {
+        when(manuscripts.bookText(owner, book)).thenReturn(new Manuscripts.BookText(book, "Vida de Tomás", universe,
+                List.of(new Manuscripts.ChapterText(chapter2, 2, "A carta",
+                        List.of(new Block("b1", "Lia abriu a porta do café."),
+                                new Block("b3", "Tomás tinha olhos azuis e mentia muito.")))), "BIOGRAPHY"));
+    }
+
+    @Test
     void anAiCheckNeedsAnOpenReview() {
         assertThatThrownBy(() -> service.review(owner, new ReviewService.Request(book, chapter2, "spelling", null)))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("review_run_invalid"));
@@ -398,7 +447,7 @@ class ReviewServiceTest {
         AiProperties unlimited = new AiProperties("anthropic", 10, 1,
                 new AiProperties.Anthropic("", "claude-opus-5-5", null, null), Set.of(owner));
         ReviewService owners = new ReviewService(new AiUsage(model, unlimited, repository, runs,
-                Clock.fixed(Instant.parse("2026-11-11T12:00:00Z"), ZoneOffset.UTC)), manuscripts, universes, notes);
+                Clock.fixed(Instant.parse("2026-11-11T12:00:00Z"), ZoneOffset.UTC)), manuscripts, universes, notes, TYPES);
         when(manuscripts.chapterBrief(owner, book, chapter2)).thenReturn(java.util.Optional.of(
                 new Manuscripts.ChapterBrief(chapter2, "A carta", "texto", 1500, false, 400)));
         assertThatThrownBy(() -> owners.start(owner, new ReviewService.StartRequest(book, chapter2, "chapter")))
