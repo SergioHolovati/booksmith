@@ -207,13 +207,7 @@ public class AssistService {
         var text = manuscripts.bookText(ownerId, request.bookId());
         // Em ordem de importância: se o material passar do limite, o que corta é o fim
         List<Section> material = new ArrayList<>();
-        material.add(Section.of("Livro", "\"" + content.title() + "\""));
-        material.add(Section.of("Sinopse", content.synopsis()));
-        material.add(Section.list("Notas do autor (planos e lembretes)",
-                manuscripts.openNotes(ownerId, request.bookId()).stream().limit(MAX_NOTES).toList()));
-        material.add(Section.list("Capítulos até agora, com o começo de cada um", text.chapters().stream()
-                .map(AssistService::chapterLine).toList()));
-        latestTail(text).ifPresent(material::add);
+        material.addAll(bookSections(ownerId, request.bookId(), content.title(), content.synopsis(), text));
         if (content.universeId() != null) {
             Universes.Brief brief = universes.brief(content.universeId(), null);
             material.add(Section.list("Personagens", brief.characters()));
@@ -241,13 +235,7 @@ public class AssistService {
                 .orElseThrow(() -> invalid("Ideia desconhecida para este tipo de livro."));
         var content = manuscripts.bookContent(ownerId, request.bookId());
         List<Section> material = new ArrayList<>(Prompts.typeNote(types.of(text.genre()).note()));
-        material.add(Section.of("Livro", "\"" + content.title() + "\""));
-        material.add(Section.of("Sinopse", content.synopsis()));
-        material.add(Section.list("Notas do autor (planos e lembretes)",
-                manuscripts.openNotes(ownerId, request.bookId()).stream().limit(MAX_NOTES).toList()));
-        material.add(Section.list("Capítulos até agora, com o começo de cada um", text.chapters().stream()
-                .map(AssistService::chapterLine).toList()));
-        latestTail(text).ifPresent(material::add);
+        material.addAll(bookSections(ownerId, request.bookId(), content.title(), content.synopsis(), text));
         if (content.universeId() != null && types.of(text.genre()).tools().cast()) {
             Universes.Brief brief = universes.brief(content.universeId(), null);
             material.add(Section.list("Pessoas e personagens", brief.characters()));
@@ -255,6 +243,20 @@ public class AssistService {
             material.add(Section.list("Linha do tempo", brief.timeline()));
         }
         return Prompts.build(mode == null ? idea.mode() : mode, idea.request(), hint, material);
+    }
+
+    /** O livro no material: título, sinopse, notas abertas, a linha de cada capítulo e o fim do mais recente. */
+    private List<Section> bookSections(UUID ownerId, UUID bookId, String title, String synopsis,
+                                       Manuscripts.BookText text) {
+        List<Section> sections = new ArrayList<>();
+        sections.add(Section.of("Livro", "\"" + title + "\""));
+        sections.add(Section.of("Sinopse", synopsis));
+        sections.add(Section.list("Notas do autor (planos e lembretes)",
+                manuscripts.openNotes(ownerId, bookId).stream().limit(MAX_NOTES).toList()));
+        sections.add(Section.list("Capítulos até agora, com o começo de cada um", text.chapters().stream()
+                .map(AssistService::chapterLine).toList()));
+        latestTail(text).ifPresent(sections::add);
+        return sections;
     }
 
     /** "2. A carta — começa: Lia achou o bilhete…": o título e o começo do capítulo. */
