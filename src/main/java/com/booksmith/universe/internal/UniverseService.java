@@ -49,10 +49,82 @@ public class UniverseService implements Universes {
     private final CharacterService characterService;
     private final GalleryService galleryService;
 
-    /** Quantos universos a pessoa tem (o limite do plano). */
+    /** Quantos agrupamentos a pessoa tem (o limite do plano); o caderno de um livro avulso não conta. */
     @Transactional(readOnly = true)
     public long count(UUID ownerId) {
-        return universeRepository.countByOwnerId(ownerId);
+        return universeRepository.countByOwnerIdAndKindNot(ownerId, BOOK);
+    }
+
+    @Override
+    @Transactional
+    public UUID createForBook(UUID ownerId, String title) {
+        Universe universe = universeRepository.save(Universe.builder()
+                .ownerId(ownerId)
+                .name(title == null || title.isBlank() ? "Meu livro" : limit(title.strip()))
+                .kind(BOOK)
+                .build());
+        return universe.getId();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public String kindOf(UUID ownerId, UUID universeId) {
+        return require(ownerId, universeId).getKind();
+    }
+
+    @Override
+    @Transactional
+    public void regroup(UUID ownerId, UUID universeId, String kind, String name) {
+        Universe universe = require(ownerId, universeId);
+        if (kind == null || !(KINDS.contains(kind) || BOOK.equals(kind))) {
+            throw invalidKind();
+        }
+        universe.setKind(kind);
+        universe.setSeriesGenre(null);
+        if (name != null && !name.isBlank()) {
+            universe.setName(EntityNames.require(name, "universe_invalid", "Dê um nome ao agrupamento."));
+        }
+    }
+
+    @Override
+    @Transactional
+    public Map<UUID, UUID> copyEntities(UUID ownerId, UUID from, UUID into, java.util.Collection<UUID> entityIds) {
+        require(ownerId, from);
+        require(ownerId, into);
+        Map<UUID, UUID> copies = new LinkedHashMap<>();
+        if (entityIds == null || entityIds.isEmpty()) {
+            return copies;
+        }
+        for (UUID id : new java.util.LinkedHashSet<>(entityIds)) {
+            entityRepository.findById(id)
+                    .filter(e -> e.getDeletedAt() == null && from.equals(e.getUniverseId()))
+                    .ifPresent(e -> copies.put(id, entityRepository.save(UniverseEntity.builder()
+                            .universeId(into)
+                            .kind(e.getKind())
+                            .name(e.getName())
+                            .aliases(e.getAliases().clone())
+                            .attributes(e.getAttributes())
+                            .appearance(e.getAppearance())
+                            .custom(e.getCustom())
+                            .appearanceFormVersion(e.getAppearanceFormVersion())
+                            .portraitId(e.getPortraitId())
+                            .build()).getId()));
+        }
+        // As relações entre as fichas copiadas vêm junto (sem os eventos da linha do tempo, que ficam no grupo)
+        for (Relation relation : relationRepository.findAllByUniverseIdAndDeletedAtIsNull(from)) {
+            UUID a = copies.get(relation.getFromId());
+            UUID b = copies.get(relation.getToId());
+            if (a != null && b != null) {
+                relationRepository.save(Relation.builder().universeId(into).fromId(a).toId(b)
+                        .kind(relation.getKind()).description(relation.getDescription()).build());
+            }
+        }
+        // Os campos próprios do autor também, para as fichas copiadas continuarem com os mesmos campos
+        Universe source = require(ownerId, from);
+        Universe target = require(ownerId, into);
+        target.setCustomFields(jsonMapper.writeValueAsString(customFields.merge(
+                jsonMapper.readTree(target.getCustomFields()), jsonMapper.readTree(source.getCustomFields()), jsonMapper)));
+        return copies;
     }
 
     @Override
@@ -150,7 +222,7 @@ public class UniverseService implements Universes {
     @Transactional(readOnly = true)
     public java.util.Optional<String> imageReference(UUID universeId, UUID imageId) {
         return imageRepository.findByIdAndDeletedAtIsNull(imageId)
-                .filter(image -> universeId.equals(image.getUniverseId()))
+                .filter(image -> sameOwner(universeId, image.getUniverseId()))
                 .flatMap(image -> reference(image.getUrl()));
     }
 
@@ -224,7 +296,7 @@ public class UniverseService implements Universes {
     @Transactional(readOnly = true)
     public java.util.Optional<String> imageUrl(UUID universeId, UUID imageId) {
         return imageRepository.findByIdAndDeletedAtIsNull(imageId)
-                .filter(image -> image.getUniverseId().equals(universeId))
+                .filter(image -> sameOwner(universeId, image.getUniverseId()))
                 .map(UniverseImage::getUrl);
     }
 
@@ -399,28 +471,44 @@ public class UniverseService implements Universes {
         return universe;
     }
 
-    /** Os gêneros que uma série pode ter: os livros que não são ficção. */
-    public static final Set<String> SERIES_GENRES =
-            Set.of("CHRISTIAN", "SPIRITUAL", "SELF_HELP", "EDUCATIONAL", "OTHER");
+    /** O caderno de um livro avulso (não aparece na lista de agrupamentos). */
+    public static final String BOOK = "book";
+    /** Os jeitos de juntar livros: mundo inventado, sequência com as mesmas pessoas, mesmo tema. */
+    public static final Set<String> KINDS = Set.of("universe", "series", "collection");
 
     /**
-     * Universo (ficção) vira série (livro que não é ficção) ou volta a ser universo. Só muda o nome e as ferramentas
-     * na tela: personagens, lugares e linha do tempo ficam guardados.
+     * Troca o jeito do agrupamento (universo, série ou coleção). Só muda o nome e as ferramentas na tela: personagens,
+     * lugares e linha do tempo ficam guardados e voltam se o tipo voltar. O caderno de um livro avulso não muda por
+     * aqui: o livro vira grupo pela tela do livro ({@code PUT /books/{id}/group}).
      */
     @Transactional
-    public Universe setKind(UUID ownerId, UUID universeId, String kind, String seriesGenre) {
+    public Universe setKind(UUID ownerId, UUID universeId, String kind) {
         Universe universe = require(ownerId, universeId);
-        if ("universe".equals(kind)) {
-            universe.setKind("universe");
-            universe.setSeriesGenre(null);
-        } else if ("series".equals(kind) && seriesGenre != null && SERIES_GENRES.contains(seriesGenre)) {
-            universe.setKind("series");
-            universe.setSeriesGenre(seriesGenre);
-        } else {
-            throw ApiException.unprocessable("universe_kind_invalid",
-                    "Escolha universo ou série, e o gênero da série.");
+        if (kind == null || !KINDS.contains(kind) || BOOK.equals(universe.getKind())) {
+            throw invalidKind();
         }
+        universe.setKind(kind);
+        universe.setSeriesGenre(null);
         return universe;
+    }
+
+    /**
+     * A imagem é do universo pedido ou de outro do mesmo dono. O livro que sai de um grupo continua mostrando as
+     * imagens que já usava (capa, páginas, ilustrações), que ficaram na biblioteca do grupo.
+     */
+    private boolean sameOwner(UUID universeId, UUID imageUniverseId) {
+        if (universeId == null || imageUniverseId == null) {
+            return false;
+        }
+        if (universeId.equals(imageUniverseId)) {
+            return true;
+        }
+        UUID owner = universeRepository.findById(universeId).map(Universe::getOwnerId).orElse(null);
+        return owner != null && universeRepository.findByIdAndOwnerId(imageUniverseId, owner).isPresent();
+    }
+
+    private static ApiException invalidKind() {
+        return ApiException.unprocessable("universe_kind_invalid", "Escolha universo, série ou coleção.");
     }
 
     private Universe require(UUID ownerId, UUID universeId) {

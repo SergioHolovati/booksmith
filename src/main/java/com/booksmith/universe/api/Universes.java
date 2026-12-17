@@ -14,6 +14,24 @@ public interface Universes {
     /** Cria um universo vazio para o usuário e devolve o id. */
     UUID create(UUID ownerId, String name);
 
+    /** Cria o caderno de um livro avulso (fichas, notas e imagens dele) e devolve o id. */
+    UUID createForBook(UUID ownerId, String title);
+
+    /** {@code book} (caderno de livro avulso), {@code universe}, {@code series} ou {@code collection}. */
+    String kindOf(UUID ownerId, UUID universeId);
+
+    /**
+     * Muda o jeito do agrupamento ({@code book}, {@code universe}, {@code series} ou {@code collection}) e, se vier, o
+     * nome. Quem chama conferiu que o caderno só tem esse livro quando vira {@code book}.
+     */
+    void regroup(UUID ownerId, UUID universeId, String kind, String name);
+
+    /**
+     * Copia fichas (personagens, lugares, fichas do mundo) de {@code from} para {@code into}, com as relações entre
+     * elas. Devolve id antigo → id novo. Ids que não são de {@code from} são ignorados.
+     */
+    Map<UUID, UUID> copyEntities(UUID ownerId, UUID from, UUID into, java.util.Collection<UUID> entityIds);
+
     /** Confere que o universo existe e é do usuário; senão, 404 {@code universe_not_found}. */
     void requireOwned(UUID ownerId, UUID universeId);
 

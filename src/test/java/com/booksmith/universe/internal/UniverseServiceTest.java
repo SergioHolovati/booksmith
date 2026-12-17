@@ -129,32 +129,95 @@ class UniverseServiceTest {
     }
 
     @Test
-    void aUniverseBecomesAReligiousSeriesAndBackKeepingItsData() {
+    void aUniverseBecomesASeriesOrACollectionAndBackKeepingItsData() {
         Universe universe = owned(series);
         universe.setDetails("{\"premise\":\"Cartas a uma igreja\"}");
 
-        service.setKind(owner, series, "series", "CHRISTIAN");
+        service.setKind(owner, series, "series");
         assertThat(universe.getKind()).isEqualTo("series");
-        assertThat(universe.getSeriesGenre()).isEqualTo("CHRISTIAN");
-
-        service.setKind(owner, series, "universe", "CHRISTIAN");
+        service.setKind(owner, series, "collection");
+        assertThat(universe.getKind()).isEqualTo("collection");
+        service.setKind(owner, series, "universe");
         assertThat(universe.getKind()).isEqualTo("universe");
         assertThat(universe.getSeriesGenre()).isNull();
         assertThat(universe.getDetails()).contains("Cartas a uma igreja");
     }
 
     @Test
-    void aSeriesNeedsAKnownGenreAndOnlyTheOwnerChangesIt() {
-        owned(series);
+    void onlyKnownKindsAndOnlyTheOwnerChangeIt() {
+        Universe universe = owned(series);
 
-        for (String genre : new String[]{null, "FICTION", "CHILDREN", "qualquer"}) {
-            assertThatThrownBy(() -> service.setKind(owner, series, "series", genre))
-                    .isInstanceOf(ApiException.class).hasMessageContaining("gênero da série");
+        for (String kind : new String[]{null, "saga", "book"}) {
+            assertThatThrownBy(() -> service.setKind(owner, series, kind))
+                    .isInstanceOfSatisfying(ApiException.class,
+                            e -> assertThat(e.getCode()).isEqualTo("universe_kind_invalid"));
         }
-        assertThatThrownBy(() -> service.setKind(owner, series, "saga", null))
-                .isInstanceOf(ApiException.class);
-        assertThatThrownBy(() -> service.setKind(UUID.randomUUID(), series, "series", "CHRISTIAN"))
+        assertThatThrownBy(() -> service.setKind(UUID.randomUUID(), series, "series"))
                 .isInstanceOf(ApiException.class).hasMessageContaining("não encontrado");
+        // O caderno de um livro avulso só vira grupo pela tela do livro
+        universe.setKind("book");
+        assertThatThrownBy(() -> service.setKind(owner, series, "collection")).isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void aBookNotebookBecomesACollectionWithItsNewName() {
+        Universe universe = owned(series);
+        universe.setKind("book");
+
+        service.regroup(owner, series, "collection", "Matemática");
+
+        assertThat(universe.getKind()).isEqualTo("collection");
+        assertThat(universe.getName()).isEqualTo("Matemática");
+        assertThatThrownBy(() -> service.regroup(owner, series, "saga", null)).isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void copiesOnlyTheChosenSheetsOfTheSourceWithTheRelationsBetweenThem() {
+        owned(series);
+        owned(sequel);
+        UniverseEntity lia = entity(series, "Lia");
+        UniverseEntity kael = entity(series, "Kael");
+        UniverseEntity stranger = entity(UUID.randomUUID(), "Outro");
+        when(entities.save(any(UniverseEntity.class))).thenAnswer(inv -> {
+            UniverseEntity copy = inv.getArgument(0);
+            copy.setId(UUID.randomUUID());
+            return copy;
+        });
+        when(relations.findAllByUniverseIdAndDeletedAtIsNull(series)).thenReturn(List.of(
+                Relation.builder().universeId(series).fromId(lia.getId()).toId(kael.getId()).kind("sibling").build()));
+
+        var copies = service.copyEntities(owner, series, sequel, List.of(lia.getId(), kael.getId(), stranger.getId()));
+
+        assertThat(copies).containsOnlyKeys(lia.getId(), kael.getId());
+        assertThat(copies.get(lia.getId())).isNotEqualTo(lia.getId());
+        verify(relations).save(any(Relation.class));
+    }
+
+    @Test
+    void anImageOfAnotherUniverseOfTheSameOwnerStillResolves() {
+        Universe group = owned(series);
+        Universe notebook = owned(sequel);
+        when(universes.findById(sequel)).thenReturn(Optional.of(notebook));
+        UUID imageId = UUID.randomUUID();
+        UniverseImage image = new UniverseImage();
+        image.setId(imageId);
+        image.setUniverseId(group.getId());
+        image.setUrl("/media/capa.png");
+        when(gallery.findByIdAndDeletedAtIsNull(imageId)).thenReturn(Optional.of(image));
+
+        assertThat(service.imageUrl(sequel, imageId)).contains("/media/capa.png");
+
+        // De outra pessoa, não
+        Universe stranger = Universe.builder().id(UUID.randomUUID()).ownerId(UUID.randomUUID()).name("X").build();
+        when(universes.findById(stranger.getId())).thenReturn(Optional.of(stranger));
+        assertThat(service.imageUrl(stranger.getId(), imageId)).isEmpty();
+    }
+
+    private UniverseEntity entity(UUID universeId, String name) {
+        UniverseEntity entity = UniverseEntity.builder().id(UUID.randomUUID()).universeId(universeId)
+                .kind(UniverseEntity.CHARACTER).name(name).build();
+        when(entities.findById(entity.getId())).thenReturn(Optional.of(entity));
+        return entity;
     }
 
     private Universe owned(UUID id) {

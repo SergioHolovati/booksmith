@@ -58,12 +58,15 @@ public class Universe {
     @ColumnTransformer(write = "?::jsonb")
     private String calendar;
 
-    /** {@code universe} (ficção) ou {@code series} (livros que não são ficção), V80. */
+    /**
+     * {@code book} (o caderno de um livro avulso, V87), {@code universe} (mundo inventado), {@code series} (sequência
+     * com as mesmas pessoas) ou {@code collection} (mesmo tema, sem enredo em comum).
+     */
     @Builder.Default
     @Column(nullable = false)
     private String kind = "universe";
 
-    /** O gênero da série (CHRISTIAN, SPIRITUAL, SELF_HELP, EDUCATIONAL, OTHER); null no universo. */
+    /** Legado da V80 (o gênero da série); a V87 deixou opcional. */
     private String seriesGenre;
 
     /** Campos próprios do autor por tipo de ficha ({@link CustomFields}). */

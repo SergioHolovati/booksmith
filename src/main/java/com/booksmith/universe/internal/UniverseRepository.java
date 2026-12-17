@@ -15,6 +15,9 @@ public interface UniverseRepository extends JpaRepository<Universe, UUID> {
     /** Universos fora da lixeira (o filtro da entidade esconde os excluídos). */
     long countByOwnerId(UUID ownerId);
 
+    /** Os agrupamentos (sem os cadernos dos livros avulsos), para o limite do plano. */
+    long countByOwnerIdAndKindNot(UUID ownerId, String kind);
+
     /** Tira da lixeira (o filtro da entidade esconde o excluído, então a restauração vai direto na tabela). */
     @org.springframework.data.jpa.repository.Modifying
     @org.springframework.data.jpa.repository.Query(value = "update universe.universes set deleted_at = null "

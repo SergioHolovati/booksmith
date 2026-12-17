@@ -79,10 +79,10 @@ class UniverseController {
         return summary(universeService.get(currentUser.id(), universeId));
     }
 
-    /** Universo de ficção ou série (livros que não são ficção, com o gênero: cristão, espiritual…). */
+    /** Universo (mundo inventado), série (mesmas pessoas) ou coleção (mesmo tema). */
     @PutMapping("/universes/{universeId}/kind")
     UniverseResponse setKind(@PathVariable UUID universeId, @RequestBody KindRequest request) {
-        universeService.setKind(currentUser.id(), universeId, request.kind(), request.seriesGenre());
+        universeService.setKind(currentUser.id(), universeId, request.kind());
         return response(universeService.get(currentUser.id(), universeId));
     }
 
@@ -134,7 +134,7 @@ class UniverseController {
                           JsonNode details) {
     }
 
-    /** @param seriesGenre só na série: CHRISTIAN, SPIRITUAL, SELF_HELP, EDUCATIONAL ou OTHER */
+    /** @param kind {@code universe}, {@code series} ou {@code collection}; {@code seriesGenre} é legado e ignorado */
     record KindRequest(String kind, String seriesGenre) {
     }
 

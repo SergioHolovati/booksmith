@@ -72,12 +72,13 @@ public class BookService {
         if (data.coverDataUrl() != null) {
             book.setCoverUrl(imageStorage.store(ImageCategory.BOOK_COVER, ownerId, data.coverDataUrl()).url());
         }
-        // Personagens e lugares do livro moram no universo dele: um novo, ou o de uma série que já existe
+        // Fichas, notas e imagens do livro moram no caderno dele (o livro nasce avulso), ou no agrupamento que o autor
+        // escolheu (universo, série ou coleção)
         if (data.universeId() != null) {
             universes.requireOwned(ownerId, data.universeId());
             book.setUniverseId(data.universeId());
         } else {
-            book.setUniverseId(universes.create(ownerId, book.getTitle()));
+            book.setUniverseId(universes.createForBook(ownerId, book.getTitle()));
         }
         return bookRepository.save(book);
     }
@@ -344,7 +345,7 @@ public class BookService {
     }
 
     /** {@code language} nulo: pt-BR na criação, sem alteração na edição. */
-    /** {@code universeId}: só na criação; nulo cria um universo novo para o livro. */
+    /** {@code universeId}: só na criação; nulo cria o caderno do livro (avulso). */
     /** {@code genre} nulo: ficção na criação, sem alteração na edição. */
     /** {@code ageRating}: obrigatória na criação; nula na edição, sem alteração. */
     /** {@code literaryGenres}: até 3 da lista; nulo na edição, sem alteração. */
