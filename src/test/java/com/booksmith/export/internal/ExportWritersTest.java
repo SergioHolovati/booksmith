@@ -683,6 +683,14 @@ class ExportWritersTest {
     }
 
     @Test
+    void anAcademicWordGetsTheAbntMarginsAndTheOthersKeepTwoAndAHalf() throws Exception {
+        assertThat(entry(DocxWriter.write(withParts(), true), "word/document.xml"))
+                .contains("<w:pgMar w:top=\"1701\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1701\"");
+        assertThat(entry(DocxWriter.write(withParts()), "word/document.xml"))
+                .contains("<w:pgMar w:top=\"1418\" w:right=\"1418\" w:bottom=\"1418\" w:left=\"1418\"");
+    }
+
+    @Test
     void wordPartComesBackAsAPartWhenImported() throws Exception {
         byte[] docx = DocxWriter.write(withParts());
         assertThat(entry(docx, "word/document.xml")).contains("<w:pStyle w:val=\"Parte\"/>");

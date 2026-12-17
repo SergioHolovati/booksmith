@@ -231,12 +231,14 @@ public class ExportService {
      * @throws ApiException 404 se o livro não é do usuário; 422 {@code book_empty} se não há capítulos
      */
     public ExportFile export(UUID ownerId, String author, UUID bookId, ExportFormat format) {
-        ExportBook book = prepare(manuscripts.bookContent(ownerId, bookId), author);
+        BookContent content = manuscripts.bookContent(ownerId, bookId);
+        ExportBook book = prepare(content, author);
+        boolean academic = "ACADEMIC".equals(content.genre());
         long start = System.nanoTime();
         byte[] bytes = BookWords.in(book.language(), () -> switch (format) {
             case EPUB -> EpubWriter.write(book);
             case PDF -> PdfWriter.write(book);
-            case DOCX -> DocxWriter.write(book);
+            case DOCX -> DocxWriter.write(book, academic);
         });
         log.info("Exportação {} do livro {}: {} capítulos, {} KB em {} ms", format, bookId, book.chapters().size(),
                 bytes.length / 1024, (System.nanoTime() - start) / 1_000_000);

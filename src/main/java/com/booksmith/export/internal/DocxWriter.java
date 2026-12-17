@@ -36,14 +36,24 @@ final class DocxWriter {
     private DocxWriter() {
     }
 
+    /** Margens normais: 2,5 cm em volta. */
+    static final String MARGINS = "w:top=\"1418\" w:right=\"1418\" w:bottom=\"1418\" w:left=\"1418\"";
+    /** Trabalho acadêmico (ABNT NBR 14724): 3 cm em cima e à esquerda, 2 cm embaixo e à direita. */
+    static final String ABNT_MARGINS = "w:top=\"1701\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1701\"";
+
     static byte[] write(ExportBook book) {
+        return write(book, false);
+    }
+
+    /** @param abnt livro acadêmico: as margens da ABNT (o resto, A4, Times 12 e espaço 1,5, já é o padrão) */
+    static byte[] write(ExportBook book, boolean abnt) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         Images images = new Images(book);
         IMAGES.set(images);
         List<String> notes = new java.util.ArrayList<>();
         NOTES.set(notes);
         try (ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
-            String document = document(book);
+            String document = document(book, abnt);
             entry(zip, "[Content_Types].xml", CONTENT_TYPES);
             entry(zip, "_rels/.rels", ROOT_RELS);
             entry(zip, "docProps/core.xml", core(book));
@@ -191,6 +201,10 @@ final class DocxWriter {
     }
 
     static String document(ExportBook book) {
+        return document(book, false);
+    }
+
+    static String document(ExportBook book, boolean abnt) {
         StringBuilder body = new StringBuilder();
         // Capa: título e autor. Tudo em "Subtítulo" logo abaixo do título é tratado como capa na importação
         body.append(paragraph("Title", null, escapedRun(book.title())));
@@ -238,12 +252,12 @@ final class DocxWriter {
                 %s<w:sectPr>
                 <w:footerReference w:type="default" r:id="rIdFooter"/>
                 <w:pgSz w:w="11906" w:h="16838"/>
-                <w:pgMar w:top="1418" w:right="1418" w:bottom="1418" w:left="1418" w:header="709" w:footer="709" w:gutter="0"/>
+                <w:pgMar %s w:header="709" w:footer="709" w:gutter="0"/>
                 <w:titlePg/>
                 </w:sectPr>
                 </w:body>
                 </w:document>
-                """.formatted(W, R, body);
+                """.formatted(W, R, body, abnt ? ABNT_MARGINS : MARGINS);
     }
 
     /**
