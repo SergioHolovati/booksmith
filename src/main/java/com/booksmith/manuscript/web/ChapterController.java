@@ -91,6 +91,12 @@ class ChapterController {
         return ResponseEntity.ok().eTag(etag(chapter)).body(ChapterSummary.from(chapter));
     }
 
+    /** A forma do poema (soneto, sextilha…, do catálogo do tipo); {@code form} vazio tira. Não muda a versão. */
+    @PutMapping("/chapters/{chapterId}/form")
+    ChapterSummary form(@PathVariable UUID chapterId, @RequestBody FormRequest request) {
+        return ChapterSummary.from(chapterService.setForm(currentUser.id(), chapterId, request.form()));
+    }
+
     /** O desenho da página no livro ilustrado (infantil). Campos soltos, conferidos no {@link PageDesign} (422). */
     @PutMapping("/chapters/{chapterId}/page")
     ResponseEntity<ChapterSummary> page(@PathVariable UUID chapterId, @RequestBody PageRequest request) {
@@ -122,6 +128,9 @@ class ChapterController {
     }
 
     record PartRequest(String title) {
+    }
+
+    record FormRequest(String form) {
     }
 
     /** Marca ou desmarca o capítulo como concluído. Não muda a versão do capítulo. */

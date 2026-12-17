@@ -32,14 +32,21 @@ class BookTypeController {
     record TypeView(String id, String family, Map<String, String> label, Map<String, String> description,
                     Map<String, String> unit, boolean datedUnit, boolean verse, boolean pictureBook,
                     BookTypes.Tools tools, Map<String, Map<String, String>> names, List<String> groups,
-                    List<Item> reviews, List<Item> ideas) {
+                    List<Item> reviews, List<Item> ideas, List<FormView> forms) {
 
         static TypeView of(BookTypes.BookType t) {
             return new TypeView(t.id(), t.family(), t.label(), t.description(), t.unit(), t.datedUnit(), t.verse(),
                     t.pictureBook(), t.tools(), t.names(), t.groups(),
                     t.reviews().stream().map(r -> new Item(r.id(), r.label(), r.hint(), null)).toList(),
-                    t.ideas().stream().map(i -> new Item(i.id(), i.label(), i.hint(), i.mode())).toList());
+                    t.ideas().stream().map(i -> new Item(i.id(), i.label(), i.hint(), i.mode())).toList(),
+                    t.forms().stream().map(f -> new FormView(f.id(), f.label(), f.description(), f.stanzas(),
+                            f.stanza(), f.meter(), f.rhyme())).toList());
         }
+    }
+
+    /** Uma forma de poema sem a regra para a IA: o app confere versos, estrofes, métrica e rimas sozinho. */
+    record FormView(String id, Map<String, String> label, Map<String, String> description, List<Integer> stanzas,
+                    int stanza, List<Integer> meter, List<String> rhyme) {
     }
 
     /** @param mode só nas ideias: ideas ou questions */

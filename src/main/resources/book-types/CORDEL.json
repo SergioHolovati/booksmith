@@ -71,5 +71,107 @@
       "mode": "ideas",
       "request": "de rimas soantes para as palavras finais dos versos pares do capítulo mais recente"
     }
+  ],
+  "forms": [
+    {
+      "id": "sextilha",
+      "label": {
+        "pt": "Sextilha",
+        "en": "Sextilha"
+      },
+      "description": {
+        "pt": "Estrofes de 6 versos de sete sílabas, rimando os pares (ABCBDB).",
+        "en": "Six-line stanzas of seven syllables, even lines rhyme (ABCBDB)."
+      },
+      "stanzas": [],
+      "stanza": 6,
+      "meter": [
+        7
+      ],
+      "rhyme": [
+        "xAxAxA"
+      ],
+      "rule": "Sextilha: estrofes de 6 versos de 7 sílabas poéticas (redondilha maior), com rima soante no 2º, 4º e 6º verso (ABCBDB)."
+    },
+    {
+      "id": "septilha",
+      "label": {
+        "pt": "Septilha",
+        "en": "Septilha"
+      },
+      "description": {
+        "pt": "Estrofes de 7 versos de sete sílabas (ABCBDDB).",
+        "en": "Seven-line stanzas of seven syllables (ABCBDDB)."
+      },
+      "stanzas": [],
+      "stanza": 7,
+      "meter": [
+        7
+      ],
+      "rhyme": [
+        "xAxABBA"
+      ],
+      "rule": "Septilha: estrofes de 7 versos de 7 sílabas poéticas, rimas ABCBDDB (o 2º, o 4º e o 7º rimam entre si; o 5º e o 6º, entre si)."
+    },
+    {
+      "id": "decima",
+      "label": {
+        "pt": "Décima",
+        "en": "Décima"
+      },
+      "description": {
+        "pt": "Estrofes de 10 versos de sete sílabas (ABBAACCDDC).",
+        "en": "Ten-line stanzas of seven syllables (ABBAACCDDC)."
+      },
+      "stanzas": [],
+      "stanza": 10,
+      "meter": [
+        7
+      ],
+      "rhyme": [
+        "ABBAACCDDC"
+      ],
+      "rule": "Décima (espinela): estrofes de 10 versos de 7 sílabas poéticas, rimas ABBAACCDDC. Na glosa, o mote fecha cada estrofe."
+    },
+    {
+      "id": "martelo",
+      "label": {
+        "pt": "Martelo agalopado",
+        "en": "Martelo agalopado"
+      },
+      "description": {
+        "pt": "Décimas de dez sílabas (ABBAACCDDC).",
+        "en": "Ten-line stanzas of ten syllables (ABBAACCDDC)."
+      },
+      "stanzas": [],
+      "stanza": 10,
+      "meter": [
+        10
+      ],
+      "rhyme": [
+        "ABBAACCDDC"
+      ],
+      "rule": "Martelo agalopado: décimas de 10 sílabas poéticas (tônicas na 3ª, 6ª e 10ª), rimas ABBAACCDDC."
+    },
+    {
+      "id": "galope",
+      "label": {
+        "pt": "Galope à beira-mar",
+        "en": "Galope à beira-mar"
+      },
+      "description": {
+        "pt": "Décimas de onze sílabas que fecham em \"mar\".",
+        "en": "Ten-line stanzas of eleven syllables ending in \"mar\"."
+      },
+      "stanzas": [],
+      "stanza": 10,
+      "meter": [
+        11
+      ],
+      "rhyme": [
+        "ABBAACCDDC"
+      ],
+      "rule": "Galope à beira-mar: décimas de 11 sílabas poéticas (tônicas na 2ª, 5ª, 8ª e 11ª), rimas ABBAACCDDC, e o último verso de cada estrofe termina em \"mar\" (o refrão \"…na beira do mar\")."
+    }
   ]
 }

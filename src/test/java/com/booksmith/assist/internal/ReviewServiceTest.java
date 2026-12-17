@@ -283,6 +283,22 @@ class ReviewServiceTest {
         assertThat(saved.getValue().getMaxCalls()).isEqualTo(4 + ReviewService.RETRY_CALLS);
     }
 
+    @Test
+    void aSonnetTellsTheAiItsFormBeforeTheVerses() {
+        when(manuscripts.bookText(owner, book)).thenReturn(new Manuscripts.BookText(book, "Mar de dentro", universe,
+                List.of(new Manuscripts.ChapterText(chapter2, 2, "Maré",
+                        List.of(new Block("b1", "Mar de dentro seu barco")), "soneto")), "POETRY"));
+        when(model.findings(any())).thenReturn(List.of());
+
+        service.review(owner, new ReviewService.Request(book, chapter2, "form", null, run));
+
+        ArgumentCaptor<IdeaModel.Prompt> prompt = ArgumentCaptor.forClass(IdeaModel.Prompt.class);
+        verify(model).findings(prompt.capture());
+        assertThat(prompt.getValue().user()).contains("Forma deste poema: Soneto:").contains("dois quartetos");
+        assertThat(prompt.getValue().user().indexOf("Forma deste poema"))
+                .isLessThan(prompt.getValue().user().indexOf("Mar de dentro seu barco"));
+    }
+
     private void biography() {
         when(manuscripts.bookText(owner, book)).thenReturn(new Manuscripts.BookText(book, "Vida de Tomás", universe,
                 List.of(new Manuscripts.ChapterText(chapter2, 2, "A carta",

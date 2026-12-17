@@ -37,10 +37,14 @@ public interface BookTypes {
     record BookType(String id, String family, int order, Map<String, String> label, Map<String, String> description,
                     Map<String, String> unit, boolean datedUnit, boolean verse, boolean pictureBook, Tools tools,
                     Map<String, Map<String, String>> names, List<String> groups, String note, List<Review> reviews,
-                    List<Idea> ideas) {
+                    List<Idea> ideas, List<Form> forms) {
 
         public Optional<Review> review(String id) {
             return reviews.stream().filter(r -> r.id().equals(id)).findFirst();
+        }
+
+        public Optional<Form> form(String id) {
+            return id == null ? Optional.empty() : forms.stream().filter(f -> f.id().equals(id)).findFirst();
         }
 
         public Optional<Idea> idea(String id) {
@@ -55,6 +59,20 @@ public interface BookTypes {
     }
 
     record Tools(boolean cast, boolean places, boolean timeline) {
+    }
+
+    /**
+     * Uma forma de poema (soneto, haicai, sextilha…) que o capítulo de um livro em verso pode seguir. O app confere
+     * sem IA o que dá para contar; a IA recebe {@code rule} no material da revisão.
+     *
+     * @param stanzas as estrofes fixas, em versos ({@code [4,4,3,3]} no soneto); vazio = livre
+     * @param stanza  todas as estrofes com este número de versos (6 na sextilha); 0 = livre
+     * @param meter   sílabas poéticas de cada verso da estrofe, repetindo ({@code [5,7,5]}); vazio = livre
+     * @param rhyme   esquemas aceitos por estrofe, um por tamanho ("xAxAxA"; x = sem rima); vazio = livre
+     * @param rule    a regra em português, para a IA
+     */
+    record Form(String id, Map<String, String> label, Map<String, String> description, List<Integer> stanzas,
+                int stanza, List<Integer> meter, List<String> rhyme, String rule) {
     }
 
     /**

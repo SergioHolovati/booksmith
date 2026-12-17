@@ -94,7 +94,14 @@ public class BookTypeCatalog implements BookTypes {
                 t.description() == null ? Map.of() : t.description(), t.unit(), t.datedUnit(), t.verse(),
                 t.pictureBook(), t.tools() == null ? new Tools(false, false, false) : t.tools(),
                 t.names() == null ? Map.of() : t.names(), t.groups() == null ? List.of() : t.groups(),
-                t.note() == null ? "" : t.note().strip(), reviews, t.ideas() == null ? List.of() : t.ideas());
+                t.note() == null ? "" : t.note().strip(), reviews, t.ideas() == null ? List.of() : t.ideas(),
+                t.forms() == null ? List.of() : t.forms().stream().map(BookTypeCatalog::complete).toList());
+    }
+
+    private static Form complete(Form f) {
+        return new Form(f.id(), f.label(), f.description() == null ? Map.of() : f.description(),
+                f.stanzas() == null ? List.of() : f.stanzas(), f.stanza(), f.meter() == null ? List.of() : f.meter(),
+                f.rhyme() == null ? List.of() : f.rhyme(), f.rule() == null ? "" : f.rule().strip());
     }
 
     static void validate(List<BookType> types) {
@@ -126,6 +133,18 @@ public class BookTypeCatalog implements BookTypes {
                 require(ideaIds.add(i.id()) && i.id().matches("[a-z][a-z_]{1,30}"), t.id() + ": ideia " + i.id());
                 require(hasBoth(i.label()) && i.request() != null && !i.request().isBlank()
                         && ("ideas".equals(i.mode()) || "questions".equals(i.mode())), t.id() + ": ideia " + i.id());
+            }
+            require(t.forms().isEmpty() || t.verse(), t.id() + ": forma de poema fora de livro em verso");
+            Set<String> formIds = new HashSet<>();
+            for (Form f : t.forms()) {
+                require(formIds.add(f.id()) && f.id().matches("[a-z][a-z_]{1,30}"), t.id() + ": forma " + f.id());
+                require(hasBoth(f.label()) && hasBoth(f.description()) && notBlank(f.rule()),
+                        t.id() + ": forma " + f.id() + " sem rótulo, descrição ou regra");
+                require(f.stanzas().stream().allMatch(n -> n > 0) && f.stanza() >= 0
+                        && f.meter().stream().allMatch(n -> n > 0 && n <= 16), t.id() + ": forma " + f.id());
+                for (String scheme : f.rhyme()) {
+                    require(scheme.matches("[A-Zx]+"), t.id() + ": rima " + scheme + " em " + f.id());
+                }
             }
             for (String g : t.groups()) {
                 require(Arrays.asList("universe", "series", "collection").contains(g), t.id() + ": grupo " + g);

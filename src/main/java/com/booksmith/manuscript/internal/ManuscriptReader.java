@@ -34,7 +34,7 @@ class ManuscriptReader implements Manuscripts {
         List<ChapterText> chapters = new ArrayList<>();
         for (Chapter chapter : detail.chapters()) {
             chapters.add(new ChapterText(chapter.getId(), chapter.getPosition(), chapter.getTitle(),
-                    blocks(jsonMapper.readTree(chapter.getContent()))));
+                    blocks(jsonMapper.readTree(chapter.getContent())), chapter.getForm()));
         }
         Book book = detail.book();
         return new BookText(book.getId(), book.getTitle(), book.getUniverseId(), chapters, book.getGenre().name());

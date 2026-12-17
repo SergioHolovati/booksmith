@@ -42,6 +42,9 @@ public class Chapter {
     @Column(name = "part_title")
     private String partTitle;
 
+    /** Forma do poema (V89), id do catálogo do tipo: "soneto", "sextilha"…; null = sem forma (verso livre). */
+    private String form;
+
     /** Desenho da página no livro ilustrado (V35), JSON de {@link com.booksmith.manuscript.api.PageDesign}; null = padrão. */
     @Column(columnDefinition = "jsonb")
     @ColumnTransformer(write = "?::jsonb")

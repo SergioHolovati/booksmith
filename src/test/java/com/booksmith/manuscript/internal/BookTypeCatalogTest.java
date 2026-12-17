@@ -72,8 +72,19 @@ class BookTypeCatalogTest {
                 diary.unit(), true, false, false, diary.tools(), Map.of(), List.of(), "",
                 List.of(new BookTypes.Review("spelling", Map.of(), Map.of(), null, false, 0),
                         new BookTypes.Review("mystery", Map.of("pt", "X", "en", "X"), Map.of(), "Confira tudo", false, 5)),
-                List.of()));
+                List.of(), List.of()));
         assertThatThrownBy(() -> BookTypeCatalog.validate(bad)).hasMessageContaining("mystery");
+    }
+
+    @Test
+    void onlyVerseBooksHavePoemFormsAndTheSonnetIsFourFourThreeThree() {
+        var sonnet = catalog.of("POETRY").form("soneto").orElseThrow();
+        assertThat(sonnet.stanzas()).containsExactly(4, 4, 3, 3);
+        assertThat(sonnet.meter()).containsExactly(10);
+        assertThat(catalog.of("CORDEL").form("sextilha").orElseThrow().rhyme()).containsExactly("xAxAxA");
+        assertThat(catalog.of("CORDEL").form("soneto")).isEmpty();
+        assertThat(catalog.of("POETRY").form(null)).isEmpty();
+        catalog.all().stream().filter(t -> !t.verse()).forEach(t -> assertThat(t.forms()).as(t.id()).isEmpty());
     }
 
     @Test

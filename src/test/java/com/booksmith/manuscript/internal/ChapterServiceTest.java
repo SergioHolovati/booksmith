@@ -176,6 +176,21 @@ class ChapterServiceTest {
     }
 
     @Test
+    void thePoemFormComesFromTheTypeOfTheBookAndDoesNotChangeTheVersion() {
+        when(bookService.require(ownerId, bookId))
+                .thenReturn(Book.builder().id(bookId).ownerId(ownerId).genre(BookGenre.CORDEL).build());
+
+        service.setForm(ownerId, chapter.getId(), " sextilha ");
+        verify(chapterRepository).setForm(chapter.getId(), "sextilha");
+        service.setForm(ownerId, chapter.getId(), "");
+        verify(chapterRepository).setForm(chapter.getId(), null);
+        // soneto é da poesia, não do cordel
+        assertThatThrownBy(() -> service.setForm(ownerId, chapter.getId(), "soneto"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("form_invalid"));
+        verify(chapterRepository, never()).saveAndFlush(any(Chapter.class));
+    }
+
+    @Test
     void partNameIsTrimmedEmptyRemovesItAndTooLongIsRefused() {
         assertThat(service.setPart(ownerId, chapter.getId(), "  Parte II  ").getPartTitle()).isEqualTo("Parte II");
         assertThat(service.setPart(ownerId, chapter.getId(), " ").getPartTitle()).isNull();

@@ -260,8 +260,11 @@ public class ReviewService {
             return rewrite(ownerId, request, book, chapter, parts, index, label);
         }
         boolean local = own == null ? "spelling".equals(check) || "style".equals(check) : !own.book();
-        List<Section> material = local ? spellingMaterial(book)
-                : storyMaterial(ownerId, request.bookId(), book, chapter);
+        List<Section> material = new ArrayList<>(local ? spellingMaterial(book)
+                : storyMaterial(ownerId, request.bookId(), book, chapter));
+        // A forma escolhida para o poema vem logo depois da nota do tipo: a IA confere por ela, não adivinha
+        type.form(chapter.form()).ifPresent(form -> material.add(Math.min(1, material.size()),
+                Section.of("Forma deste poema: " + form.label().get("pt"), form.rule())));
         int budget = local ? (own == null ? SPELLING_MATERIAL : OWN_LOCAL_MATERIAL) : STORY_MATERIAL;
         IdeaModel.Prompt prompt = own == null
                 ? Prompts.review(check, label, material, budget, render(part))

@@ -144,6 +144,24 @@ public class ChapterService {
         return require(ownerId, chapterId);
     }
 
+    /**
+     * A forma do poema deste capítulo (soneto, sextilha…), do catálogo do tipo do livro; null ou vazio tira a forma.
+     * Não muda a versão: o editor aberto continua salvando.
+     */
+    @Transactional
+    public Chapter setForm(UUID ownerId, UUID chapterId, String form) {
+        Chapter chapter = require(ownerId, chapterId);
+        String clean = form == null || form.isBlank() ? null : form.strip();
+        if (clean != null) {
+            Book book = bookService.require(ownerId, chapter.getBookId());
+            if (book.getGenre() == null || bookTypes.of(book.getGenre().name()).form(clean).isEmpty()) {
+                throw ApiException.unprocessable("form_invalid", "Essa forma não existe para o tipo deste livro.");
+            }
+        }
+        chapterRepository.setForm(chapter.getId(), clean);
+        return require(ownerId, chapterId);
+    }
+
     static final int MAX_PART_TITLE = 120;
 
     /** Começa (ou renomeia) uma parte neste capítulo; {@code title} vazio ou null tira a parte. */

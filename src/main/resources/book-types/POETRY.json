@@ -91,5 +91,168 @@
       "mode": "questions",
       "request": "sobre a ordem e as seções da coletânea"
     }
+  ],
+  "forms": [
+    {
+      "id": "livre",
+      "label": {
+        "pt": "Verso livre",
+        "en": "Free verse"
+      },
+      "description": {
+        "pt": "Sem métrica nem rima fixas.",
+        "en": "No fixed meter or rhyme."
+      },
+      "stanzas": [],
+      "stanza": 0,
+      "meter": [],
+      "rhyme": [],
+      "rule": "Verso livre: sem métrica, rima nem número de versos fixos. Não cobre forma; olhe o ritmo, as imagens e os cortes de verso."
+    },
+    {
+      "id": "soneto",
+      "label": {
+        "pt": "Soneto",
+        "en": "Sonnet"
+      },
+      "description": {
+        "pt": "14 versos: dois quartetos e dois tercetos, decassílabos.",
+        "en": "14 lines: two quatrains and two tercets, ten syllables each."
+      },
+      "stanzas": [
+        4,
+        4,
+        3,
+        3
+      ],
+      "stanza": 0,
+      "meter": [
+        10
+      ],
+      "rhyme": [
+        "ABBA",
+        "ABAB",
+        "xxx"
+      ],
+      "rule": "Soneto (italiano): 14 versos em dois quartetos e dois tercetos, decassílabos (10 sílabas poéticas, tônicas na 6ª e na 10ª, heroico, ou na 4ª, 8ª e 10ª, sáfico). Rimas nos quartetos ABBA ABBA (ou ABAB ABAB) e nos tercetos livres entre CDC DCD, CDE CDE, CCD EED. O último terceto fecha com a chave de ouro."
+    },
+    {
+      "id": "soneto_ingles",
+      "label": {
+        "pt": "Soneto inglês",
+        "en": "English sonnet"
+      },
+      "description": {
+        "pt": "14 versos: três quartetos e um dístico.",
+        "en": "14 lines: three quatrains and a couplet."
+      },
+      "stanzas": [
+        4,
+        4,
+        4,
+        2
+      ],
+      "stanza": 0,
+      "meter": [
+        10
+      ],
+      "rhyme": [
+        "ABAB",
+        "AA"
+      ],
+      "rule": "Soneto inglês (shakespeariano): três quartetos e um dístico, decassílabos, rimas ABAB CDCD EFEF GG. O dístico final fecha ou vira o poema."
+    },
+    {
+      "id": "haicai",
+      "label": {
+        "pt": "Haicai",
+        "en": "Haiku"
+      },
+      "description": {
+        "pt": "3 versos de 5, 7 e 5 sílabas, sem rima.",
+        "en": "3 lines of 5, 7 and 5 syllables, no rhyme."
+      },
+      "stanzas": [
+        3
+      ],
+      "stanza": 0,
+      "meter": [
+        5,
+        7,
+        5
+      ],
+      "rhyme": [],
+      "rule": "Haicai: um terceto de 5, 7 e 5 sílabas poéticas, sem rima obrigatória e sem título longo. Uma imagem concreta da natureza ou do instante (o kigo, a estação), no presente, sem explicar nem moralizar."
+    },
+    {
+      "id": "trova",
+      "label": {
+        "pt": "Trova",
+        "en": "Trova"
+      },
+      "description": {
+        "pt": "1 quadra de sete sílabas, rimando o 2º e o 4º verso.",
+        "en": "A single seven-syllable quatrain, lines 2 and 4 rhyme."
+      },
+      "stanzas": [
+        4
+      ],
+      "stanza": 0,
+      "meter": [
+        7
+      ],
+      "rhyme": [
+        "xAxA"
+      ],
+      "rule": "Trova: uma única quadra em redondilha maior (7 sílabas poéticas), com sentido completo e rima pelo menos entre o 2º e o 4º verso (ABAB ou ABCB)."
+    },
+    {
+      "id": "quadras",
+      "label": {
+        "pt": "Quadras",
+        "en": "Quatrains"
+      },
+      "description": {
+        "pt": "Estrofes de 4 versos, de rima livre.",
+        "en": "Four-line stanzas, any rhyme."
+      },
+      "stanzas": [],
+      "stanza": 4,
+      "meter": [],
+      "rhyme": [],
+      "rule": "Quadras: estrofes de 4 versos. Se o poeta usa métrica e rima, confira se mantém o mesmo padrão em todas as estrofes; se não usa, não cobre."
+    },
+    {
+      "id": "cancao",
+      "label": {
+        "pt": "Letra de canção",
+        "en": "Song lyrics"
+      },
+      "description": {
+        "pt": "Estrofes e refrão, para cantar.",
+        "en": "Verses and chorus, to be sung."
+      },
+      "stanzas": [],
+      "stanza": 0,
+      "meter": [],
+      "rhyme": [],
+      "rule": "Letra de canção: estrofes (verso) e refrão que volta igual ou quase. Cobre a cantabilidade: sílabas parecidas entre estrofes que caem na mesma melodia, palavras fáceis de cantar nas notas longas, refrão que se lembra. Não cobre métrica de poema impresso."
+    },
+    {
+      "id": "prosa",
+      "label": {
+        "pt": "Poema em prosa",
+        "en": "Prose poem"
+      },
+      "description": {
+        "pt": "Poema em parágrafos, sem versos.",
+        "en": "A poem in paragraphs, without lines."
+      },
+      "stanzas": [],
+      "stanza": 0,
+      "meter": [],
+      "rhyme": [],
+      "rule": "Poema em prosa: escrito em parágrafos, sem corte de verso. Não cobre métrica nem rima; olhe imagens, ritmo da frase e condensação."
+    }
   ]
 }

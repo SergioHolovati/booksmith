@@ -348,7 +348,12 @@ public interface Manuscripts {
         }
     }
 
-    record ChapterText(UUID chapterId, int position, String title, List<Block> blocks) {
+    /** {@code form}: a forma do poema (id do catálogo do tipo), null fora da poesia ou sem forma escolhida. */
+    record ChapterText(UUID chapterId, int position, String title, List<Block> blocks, String form) {
+
+        public ChapterText(UUID chapterId, int position, String title, List<Block> blocks) {
+            this(chapterId, position, title, blocks, null);
+        }
     }
 
     /** Um parágrafo ou título: o id estável do bloco e o texto puro (quebras de linha viram espaço). */
