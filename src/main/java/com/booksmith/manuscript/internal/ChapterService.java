@@ -398,7 +398,7 @@ public class ChapterService {
         var type = bookTypes.of(book.getGenre().name());
         String language = book.getLanguage() == null ? "pt-BR" : book.getLanguage().tag();
         if (type.datedUnit()) {
-            java.time.LocalDate today = java.time.LocalDate.now(clock.withZone(java.time.ZoneId.of("America/Sao_Paulo")));
+            java.time.LocalDate today = java.time.LocalDate.now(clock.withZone(ZoneId.of("America/Sao_Paulo")));
             return language.startsWith("en")
                     ? today.format(java.time.format.DateTimeFormatter.ofPattern("MMMM d, yyyy", java.util.Locale.ENGLISH))
                     : today.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
