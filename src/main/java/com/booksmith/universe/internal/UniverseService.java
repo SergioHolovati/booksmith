@@ -55,6 +55,11 @@ public class UniverseService implements Universes {
         return universeRepository.countByOwnerIdAndKindNot(ownerId, BOOK);
     }
 
+    /** Todos os cadernos do dono, inclusive os de livro avulso. */
+    public long countAll(UUID ownerId) {
+        return universeRepository.countByOwnerId(ownerId);
+    }
+
     @Override
     @Transactional
     public UUID createForBook(UUID ownerId, String title) {

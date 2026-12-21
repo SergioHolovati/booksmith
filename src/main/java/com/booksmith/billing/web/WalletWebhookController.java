@@ -27,7 +27,7 @@ import java.util.Set;
 class WalletWebhookController {
 
     private static final Set<String> PAID = Set.of("PAYMENT_RECEIVED", "PAYMENT_CONFIRMED");
-    private static final Set<String> GONE = Set.of("PAYMENT_OVERDUE", "PAYMENT_DELETED", "PAYMENT_REFUNDED");
+    private static final Set<String> GONE = Set.of("PAYMENT_OVERDUE", "PAYMENT_DELETED");
 
     private static final Set<String> TAKEN_BACK = Set.of("PAYMENT_REFUNDED", "PAYMENT_CHARGEBACK_REQUESTED");
 
@@ -75,6 +75,8 @@ class WalletWebhookController {
             credited.ifPresent(topups::notifyPaid);
             log.info("Webhook do Asaas: {} {} ({})", event.event(), event.payment().id(),
                     credited.isPresent() ? "creditado" : "já estava");
+        } else if (TAKEN_BACK.contains(event.event())) {
+            topups.refunded(event.payment().id());
         } else if (GONE.contains(event.event())) {
             topups.expired(event.payment().id());
         }
@@ -90,7 +92,8 @@ class WalletWebhookController {
             return false;
         }
         if (status != null) {
-            sales.webhook(payment.externalReference(), payment.id(), status);
+            sales.webhook(payment.externalReference(), payment.id(), status,
+                    payment.value() == null ? null : Math.round(payment.value() * 100));
             log.info("Webhook do Asaas: {} {} (venda)", type, payment.id());
         }
         return true;

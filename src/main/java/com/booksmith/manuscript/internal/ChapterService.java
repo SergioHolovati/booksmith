@@ -185,6 +185,10 @@ public class ChapterService {
     public Chapter setPage(UUID ownerId, UUID chapterId, PageDesign page) {
         Chapter chapter = require(ownerId, chapterId);
         PageDesign clean = page == null ? PageDesign.DEFAULT : page;
+        // Imagem nova precisa ser da biblioteca do dono; a que já estava (mesmo se foi para a lixeira) continua valendo
+        if (clean.imageId() != null && !clean.imageId().equals(pageOf(chapter).imageId())) {
+            bookService.requireLibraryImage(ownerId, chapter.getBookId(), clean.imageId());
+        }
         chapter.setPage(jsonMapper.writeValueAsString(clean));
         return chapterRepository.saveAndFlush(chapter);
     }

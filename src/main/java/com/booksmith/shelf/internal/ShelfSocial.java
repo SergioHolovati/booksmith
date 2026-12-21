@@ -134,11 +134,24 @@ public class ShelfSocial {
         return comment(userId, slug, number, body, null);
     }
 
+    /** Comentários por pessoa por minuto, somando todas as obras. */
+    static final int MAX_COMMENTS_PER_MINUTE = 10;
+
     /** {@code blockId}: o parágrafo comentado; precisa existir no capítulo publicado (422 {@code shelf_paragraph_not_found}). */
     @Transactional
     public Comment comment(UUID userId, String slug, int number, String body, String blockId) {
         UUID chapter = reading.chapterId(slug, number, userId);
         String text = ShelfRules.comment(body);
+        // Contra spam: até MAX_COMMENTS_PER_MINUTE por pessoa em qualquer obra
+        Integer recent = jdbc.sql("""
+                        select count(*) from shelf.comments where user_id = :user and created_at > :since
+                        """).param("user", userId)
+                .param("since", java.sql.Timestamp.from(Instant.now(clock).minusSeconds(60)))
+                .query(Integer.class).single();
+        if (recent >= MAX_COMMENTS_PER_MINUTE) {
+            throw new ApiException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "shelf_comment_too_fast",
+                    "Muitos comentários seguidos. Espere um minuto e tente de novo.");
+        }
         String block = blockId == null || blockId.isBlank() ? null : blockId.strip();
         if (block != null) {
             String html = jdbc.sql("select html from shelf.chapters where id = :id").param("id", chapter)

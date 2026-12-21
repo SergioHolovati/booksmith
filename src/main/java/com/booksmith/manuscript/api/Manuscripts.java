@@ -14,6 +14,9 @@ public interface Manuscripts {
      */
     BookText bookText(UUID ownerId, UUID bookId);
 
+    /** A classificação indicativa que o autor deu ao livro ("L", "10"… "18"); null se não deu. 404 como bookText. */
+    String ageRating(UUID ownerId, UUID bookId);
+
     /**
      * O livro completo para exportação: metadados e o documento ProseMirror (JSON) de cada capítulo, em ordem.
      *

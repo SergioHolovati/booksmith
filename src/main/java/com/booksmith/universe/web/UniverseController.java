@@ -61,8 +61,10 @@ class UniverseController {
     @ResponseStatus(HttpStatus.CREATED)
     UniverseResponse create(@RequestBody @Valid NameRequest request) {
         UUID userId = currentUser.id();
-        // O universo que nasce com um livro conta no limite de livros; este é o criado à parte
-        entitlements.requireRoom(userId, universeService.count(userId), entitlements.limits(userId).universes(),
+        // No plano com limite, o caderno do livro avulso já é o universo dele (como antes dos agrupamentos)
+        int limit = entitlements.limits(userId).universes();
+        long current = limit == PlanLimits.UNLIMITED ? universeService.count(userId) : universeService.countAll(userId);
+        entitlements.requireRoom(userId, current, limit,
                 PlanLimits.MAX_UNIVERSES, "universos");
         UUID id = universeService.create(userId, request.name());
         return response(universeService.get(currentUser.id(), id));

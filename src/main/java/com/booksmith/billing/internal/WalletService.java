@@ -185,6 +185,39 @@ public class WalletService implements Wallet {
         log.info("Créditos: +{} ({}) para userId {}", credits, reason, userId);
     }
 
+    /**
+     * Tira créditos de volta (estorno do pagamento): até o que ainda está na conta, nunca deixando o saldo negativo.
+     *
+     * @return quantos créditos saíram de fato
+     */
+    @Transactional
+    public long takeBack(UUID userId, long credits, String reason, UUID refId) {
+        if (credits <= 0) {
+            return 0;
+        }
+        Long taken = jdbc.sql("""
+                        update billing.wallets w set balance = w.balance - least(w.balance, :credits), updated_at = :now
+                          from billing.wallets old
+                         where w.user_id = :user and old.user_id = w.user_id
+                        returning least(old.balance, :credits)
+                        """)
+                .param("credits", credits).param("now", now()).param("user", userId)
+                .query(Long.class).optional().orElse(0L);
+        if (taken > 0) {
+            jdbc.sql("""
+                            insert into billing.wallet_entries (id, user_id, kind, status, credits, reason, ref_id, note,
+                                                                created_at, settled_at)
+                            values (:id, :user, 'refund', 'posted', :amount, :reason, :ref, :note, :now, :now)
+                            """)
+                    .param("id", UUID.randomUUID()).param("user", userId).param("amount", -taken)
+                    .param("reason", reason).param("ref", refId)
+                    .param("note", taken < credits ? "faltaram " + (credits - taken) + " créditos já usados" : null)
+                    .param("now", now()).update();
+        }
+        log.info("Créditos: -{} de {} ({}) para userId {}", taken, credits, reason, userId);
+        return taken;
+    }
+
     /** Créditos dados pela equipe (cortesia, compensação), até 5.000 por vez. */
     public void grant(UUID userId, long credits, String note, UUID staffId) {
         if (credits <= 0 || credits > MAX_GRANT) {

@@ -212,6 +212,31 @@ public class WalletTopups {
     }
 
     /** A cobrança venceu ou foi apagada no Asaas. */
+    /**
+     * Pix estornado ou contestado depois de pago: a compra vira 'refunded' e os créditos dela (com o bônus) saem da
+     * conta, até o que ainda resta. O que já foi gasto fica no log para a equipe.
+     */
+    @Transactional
+    public void refunded(String paymentId) {
+        record Paid(UUID id, UUID userId, long credits) {
+        }
+        Paid topup = jdbc.sql("""
+                        update billing.wallet_topups set status = 'refunded'
+                         where provider_payment_id = :payment and status = 'paid'
+                        returning id, user_id, credits + bonus_credits
+                        """)
+                .param("payment", paymentId)
+                .query((rs, i) -> new Paid(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getLong(3)))
+                .optional().orElse(null);
+        if (topup == null) {
+            return;
+        }
+        long taken = wallet.takeBack(topup.userId(), topup.credits(), "estorno", topup.id());
+        if (taken < topup.credits()) {
+            log.warn("Créditos: compra {} estornada com {} créditos já usados", topup.id(), topup.credits() - taken);
+        }
+    }
+
     public void expired(String paymentId) {
         jdbc.sql("update billing.wallet_topups set status = 'expired' where provider_payment_id = :payment and status = 'pending'")
                 .param("payment", paymentId).update();

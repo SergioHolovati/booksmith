@@ -82,10 +82,14 @@ class ShelfController {
     @GetMapping("/works/{slug}/chapters/{number}")
     ShelfReading.ChapterView chapter(@PathVariable String slug, @PathVariable int number) {
         UUID reader = reader();
-        ShelfReading.WorkCard card = reading.readableCard(slug, reader);
-        // Capítulo pago ou antecipado: só para quem comprou (402 shelf_purchase_required com os preços)
-        sales.requireReadable(card.id(), card.authorId(), reading.chapterId(slug, number, reader), number, reader);
+        requireReadable(slug, number, reader);
         return reading.chapter(slug, number, reader);
+    }
+
+    /** Capítulo pago ou antecipado: só para quem comprou (402 shelf_purchase_required com os preços). */
+    private void requireReadable(String slug, int number, UUID reader) {
+        ShelfReading.WorkCard card = reading.readableCard(slug, reader);
+        sales.requireReadable(card.id(), card.authorId(), reading.chapterId(slug, number, reader), number, reader);
     }
 
     /**
@@ -134,6 +138,7 @@ class ShelfController {
     @ResponseStatus(HttpStatus.CREATED)
     ShelfSocial.Comment comment(@PathVariable String slug, @PathVariable int number,
                                 @RequestBody @Valid CommentRequest request) {
+        requireReadable(slug, number, currentUser.id());
         return social.comment(currentUser.id(), slug, number, request.body(), request.blockId());
     }
 
@@ -146,6 +151,7 @@ class ShelfController {
     @PutMapping("/works/{slug}/chapters/{number}/like")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void like(@PathVariable String slug, @PathVariable int number) {
+        requireReadable(slug, number, currentUser.id());
         social.like(currentUser.id(), slug, number);
     }
 

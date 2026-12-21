@@ -29,6 +29,12 @@ class ManuscriptReader implements Manuscripts {
 
     @Override
     @Transactional(readOnly = true)
+    public String ageRating(UUID ownerId, UUID bookId) {
+        return bookService.ageRating(ownerId, bookId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public BookText bookText(UUID ownerId, UUID bookId) {
         BookService.BookDetail detail = bookService.get(ownerId, bookId);
         List<ChapterText> chapters = new ArrayList<>();

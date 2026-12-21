@@ -316,10 +316,13 @@ public class ShelfSales {
     public void on(SalePayments.SalePaymentUpdate update) {
         Timestamp now = Timestamp.from(clock.instant());
         int changed = switch (update.status()) {
+            // Pago a menos (o valor vem do Asaas) não libera: fica no log para a equipe conferir
             case PAID -> jdbc.sql("""
                             update shelf.purchases set status = 'paid', paid_at = :now
                              where id = :id and payment_id = :payment and status in ('pending', 'expired')
+                               and (cast(:paid as bigint) is null or :paid >= total_cents)
                             """).param("now", now).param("id", update.saleId()).param("payment", update.paymentId())
+                    .param("paid", update.paidCents(), java.sql.Types.BIGINT)
                     .update();
             case REFUNDED -> jdbc.sql("""
                             update shelf.purchases set status = 'refunded', refunded_at = coalesce(refunded_at, :now)

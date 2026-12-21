@@ -295,6 +295,28 @@ public class BookService {
         return linked;
     }
 
+    /** A ilustração precisa estar na biblioteca do dono do livro (422 {@code page_image_not_found}). */
+    void requireLibraryImage(UUID ownerId, UUID bookId, String imageId) {
+        if (imageId == null) {
+            return;
+        }
+        Book book = require(ownerId, bookId);
+        UUID id;
+        try {
+            id = UUID.fromString(imageId);
+        } catch (IllegalArgumentException e) {
+            throw ApiException.unprocessable("page_image_not_found", "A ilustração não está na sua biblioteca.");
+        }
+        if (book.getUniverseId() == null || universes.imageUrl(book.getUniverseId(), id).isEmpty()) {
+            throw ApiException.unprocessable("page_image_not_found", "A ilustração não está na sua biblioteca.");
+        }
+    }
+
+    /** A classificação indicativa que o autor deu ao livro ("L", "10"… "18"). */
+    String ageRating(UUID ownerId, UUID bookId) {
+        return require(ownerId, bookId).getAgeRating();
+    }
+
     Book require(UUID ownerId, UUID bookId) {
         // Livro de outra pessoa responde 404, não 403: não revela que o id existe
         return bookRepository.findByIdAndOwnerIdAndDeletedAtIsNull(bookId, ownerId)

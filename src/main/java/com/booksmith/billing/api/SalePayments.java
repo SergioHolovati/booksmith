@@ -48,7 +48,13 @@ public interface SalePayments {
     boolean refund(String paymentId);
 
     /** Publicado quando o Asaas avisa: pago, estornado ou vencido. */
-    record SalePaymentUpdate(UUID saleId, String paymentId, Status status) {
+    /** @param paidCents o valor que o Asaas diz que entrou (null se não veio): o pago confere com o total da venda */
+    record SalePaymentUpdate(UUID saleId, String paymentId, Status status, Long paidCents) {
+
+        public SalePaymentUpdate(UUID saleId, String paymentId, Status status) {
+            this(saleId, paymentId, status, null);
+        }
+
 
         public enum Status { PAID, REFUNDED, EXPIRED }
     }

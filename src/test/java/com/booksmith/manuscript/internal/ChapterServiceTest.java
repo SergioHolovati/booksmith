@@ -302,4 +302,18 @@ class ChapterServiceTest {
                 .containsExactly(java.util.List.of("Um"), java.util.List.of("Dois", "Três"));
         org.assertj.core.api.Assertions.assertThat(ChapterService.blocks(null)).containsExactly(java.util.List.of());
     }
+
+    @Test
+    void pageWithSomeoneElsesIllustrationIsRefusedBeforeSaving() {
+        String foreign = UUID.randomUUID().toString();
+        org.mockito.Mockito.doThrow(ApiException.unprocessable("page_image_not_found", "fora"))
+                .when(bookService).requireLibraryImage(ownerId, bookId, foreign);
+        com.booksmith.manuscript.api.PageDesign page = new com.booksmith.manuscript.api.PageDesign(foreign, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null);
+
+        assertThatThrownBy(() -> service.setPage(ownerId, chapter.getId(), page))
+                .isInstanceOf(ApiException.class).hasMessageContaining("fora");
+        verify(chapterRepository, never()).saveAndFlush(any());
+    }
 }

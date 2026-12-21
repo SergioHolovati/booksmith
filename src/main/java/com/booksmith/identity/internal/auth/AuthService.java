@@ -227,15 +227,24 @@ public class AuthService {
     @Transactional
     public void register(Registration registration) {
         termsService.requireAccepted(registration.acceptTerms());
-        if (userRepository.existsByEmailIgnoreCase(registration.email())) {
-            throw ApiException.conflict("email_in_use", "Já existe uma conta com este e-mail.", java.util.Map.of());
-        }
 
         LocalDate today = LocalDate.now(clock);
         if (Period.between(registration.birthDate(), today).getYears() < identityProperties.minimumAge()) {
             throw ApiException.unprocessable("age_below_minimum",
                     "É preciso ter pelo menos %d anos para criar uma conta.".formatted(identityProperties.minimumAge())).withMessageKey("age_below_minimum.1")
                     .withArgs(identityProperties.minimumAge());
+        }
+
+        // E-mail já cadastrado: a resposta é a mesma de um cadastro novo (não conta a ninguém quem tem conta aqui) e
+        // o dono do e-mail recebe um aviso para entrar ou trocar a senha.
+        var existing = userRepository.findByEmailIgnoreCase(registration.email().trim());
+        if (existing.isPresent()) {
+            User owner = existing.get();
+            emailSender.sendSecurityNotice(owner.getEmail(),
+                    com.booksmith.common.i18n.AppMessages.get(owner.getLocale(), "already_registered.title"),
+                    com.booksmith.common.i18n.AppMessages.get(owner.getLocale(), "already_registered.body"));
+            log.info("Cadastro com e-mail que já tem conta; aviso enviado a userId: {}", owner.getId());
+            return;
         }
 
         // Beta fechado: gasta um uso do convite (mesma transação: se o cadastro falhar, o uso volta)

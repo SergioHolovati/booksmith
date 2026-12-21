@@ -132,13 +132,14 @@ public class SaleCharges implements SalePayments {
      *
      * @return false se a referência não é de venda
      */
-    public boolean webhook(String externalReference, String paymentId, SalePaymentUpdate.Status status) {
+    public boolean webhook(String externalReference, String paymentId, SalePaymentUpdate.Status status,
+                           Long paidCents) {
         if (externalReference == null || !externalReference.startsWith(REFERENCE_PREFIX)) {
             return false;
         }
         try {
             UUID saleId = UUID.fromString(externalReference.substring(REFERENCE_PREFIX.length()));
-            events.publishEvent(new SalePaymentUpdate(saleId, paymentId, status));
+            events.publishEvent(new SalePaymentUpdate(saleId, paymentId, status, paidCents));
         } catch (IllegalArgumentException e) {
             log.warn("Webhook do Asaas com referência de venda inválida: {}", paymentId);
         }

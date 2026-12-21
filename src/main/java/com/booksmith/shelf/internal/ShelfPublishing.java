@@ -111,6 +111,11 @@ public class ShelfPublishing {
                     "Livros de páginas ilustradas (infantil ou PDF importado) ainda não podem ir para a Estante.");
         }
         String rating = ShelfRules.rating(request.rating());
+        String bookRating = manuscripts.ageRating(ownerId, bookId);
+        if (bookRating != null && ShelfRules.RATINGS.contains(bookRating) && !ShelfRules.allowed(bookRating, rating)) {
+            throw ApiException.unprocessable("shelf_rating_below_book",
+                    "A classificação na Estante não pode ser menor que a do livro (" + bookRating + ").");
+        }
         if ("18".equals(rating)) {
             requireVerifiedAdult(ownerId);
         }
