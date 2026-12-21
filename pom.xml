@@ -19,6 +19,8 @@
 		<commonmark.version>0.22.0</commonmark.version>
 		<lombok.version>1.18.42</lombok.version>
 		<spring-modulith.version>2.0.9</spring-modulith.version>
+		<!-- GHSA-hjgg-fgrg-v37h: Tomcat 11.0.29+ (Maven Central, 21/12/2026) -->
+		<tomcat.version>11.0.30</tomcat.version>
 		<!-- Saúde do código (scripts/saude.ps1). Versões conferidas no Maven Central em 2026-11-10 -->
 		<archunit.version>1.5.1</archunit.version>
 		<pmd-plugin.version>3.28.0</pmd-plugin.version>

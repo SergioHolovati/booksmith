@@ -301,13 +301,8 @@ public class BookService {
             return;
         }
         Book book = require(ownerId, bookId);
-        UUID id;
-        try {
-            id = UUID.fromString(imageId);
-        } catch (IllegalArgumentException e) {
-            throw ApiException.unprocessable("page_image_not_found", "A ilustração não está na sua biblioteca.");
-        }
-        if (book.getUniverseId() == null || universes.imageUrl(book.getUniverseId(), id).isEmpty()) {
+        UUID id = parseUuid(imageId);
+        if (id == null || book.getUniverseId() == null || universes.imageUrl(book.getUniverseId(), id).isEmpty()) {
             throw ApiException.unprocessable("page_image_not_found", "A ilustração não está na sua biblioteca.");
         }
     }
@@ -332,6 +327,14 @@ public class BookService {
         Book book = require(ownerId, bookId);
         book.setAgeRating(requireRating(ageRating));
         return book;
+    }
+
+    private static UUID parseUuid(String value) {
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static String requireRating(String ageRating) {
