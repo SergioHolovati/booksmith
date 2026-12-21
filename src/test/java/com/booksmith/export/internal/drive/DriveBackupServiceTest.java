@@ -135,4 +135,19 @@ class DriveBackupServiceTest {
         assertThat(service.status(UUID.randomUUID()).connected()).isFalse();
         verify(google).revoke("r");
     }
+
+    @Test
+    void nightlyBackupSkipsTheFreePlanButKeepsTheConnection() {
+        DriveConnection connection = DriveConnection.builder().userId(lia).refreshToken(box.seal("refresh-1"))
+                .folderId("pasta").connectedAt(NOW).build();
+        when(connections.findAll()).thenReturn(List.of(connection));
+        com.booksmith.billing.api.Entitlements entitlements = org.mockito.Mockito.mock(com.booksmith.billing.api.Entitlements.class);
+        when(entitlements.limits(lia)).thenReturn(com.booksmith.billing.api.Plan.GRATIS.limits());
+        service.setEntitlements(entitlements);
+
+        service.nightly();
+
+        verify(google, org.mockito.Mockito.never()).accessToken(anyString());
+        verify(connections, org.mockito.Mockito.never()).delete(any());
+    }
 }

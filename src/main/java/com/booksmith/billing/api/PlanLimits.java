@@ -17,10 +17,14 @@ import java.time.Duration;
  * @param preciseReviewsPerWeek revisões com IA nos últimos 7 dias em que furos e continuidade usam o modelo mais
  *                           preciso (Sonnet); 0 = sempre o do dia a dia (Haiku)
  * @param rewritesPerWeek    "Reescrever o capítulo inteiro" (Sonnet) nos últimos 7 dias; 0 = não tem
+ * @param writerTools        ferramentas dos planos pagos (21/12/2026): pontuar o ditado com IA, transcrever fotos do
+ *                           caderno, sugestões da IA na linha do tempo, agrupamentos (universo, série, coleção) e o
+ *                           backup automático no Google Drive
+ * @param aiCover            temas de capa pela IA a partir de um capítulo (só Autor)
  */
 public record PlanLimits(int books, int universes, int charactersPerUniverse, int aiUses, Duration aiWindow,
                          int illustrationsPerWeek, boolean epub, boolean print, int storageMb,
-                         int preciseReviewsPerWeek, int rewritesPerWeek) {
+                         int preciseReviewsPerWeek, int rewritesPerWeek, boolean writerTools, boolean aiCover) {
 
     public static final int UNLIMITED = Integer.MAX_VALUE;
 

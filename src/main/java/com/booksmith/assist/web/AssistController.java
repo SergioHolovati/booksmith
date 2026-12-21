@@ -9,6 +9,7 @@ import com.booksmith.assist.internal.PunctuationService;
 import com.booksmith.assist.internal.TimelineSuggestionService;
 import com.booksmith.assist.internal.TranscriptionService;
 import com.booksmith.assist.internal.ReviewService;
+import com.booksmith.billing.api.Entitlements;
 import com.booksmith.identity.api.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,10 +38,12 @@ class AssistController {
     private final PunctuationService punctuation;
     private final TranscriptionService transcription;
     private final CurrentUser currentUser;
+    private final Entitlements entitlements;
 
     @GetMapping("/status")
     AssistService.Status status() {
-        return assistService.status(currentUser.id());
+        var limits = entitlements.limits(currentUser.id());
+        return assistService.status(currentUser.id()).withPlan(limits.writerTools(), limits.aiCover());
     }
 
     @PostMapping("/suggestions")
@@ -103,6 +106,8 @@ class AssistController {
     /** Temas de capa a partir de um capítulo: um uso de IA; o autor escolhe um no Estúdio. */
     @PostMapping("/cover-ideas")
     CoverIdeasService.Result coverIdeas(@RequestBody CoverIdeasService.Request request) {
+        entitlements.requireFeature(currentUser.id(), entitlements.limits(currentUser.id()).aiCover(),
+                "A capa com IA a partir de um capítulo");
         return coverIdeas.suggest(currentUser.id(), request);
     }
 
@@ -122,6 +127,7 @@ class AssistController {
     /** Acontecimentos do livro para a linha do tempo (sem repetir os que já estão lá): um uso de IA. */
     @PostMapping("/timeline")
     TimelineSuggestionService.Result timeline(@RequestBody TimelineRequest request) {
+        requireWriterTools("As sugestões da IA na linha do tempo");
         return timelineSuggestions.suggest(currentUser.id(), request.bookId(), request.characterId());
     }
 
@@ -131,6 +137,7 @@ class AssistController {
     /** Pontuar o trecho ditado (só pontuação e maiúsculas): um uso de IA. */
     @PostMapping("/punctuate")
     PunctuationService.Result punctuate(@RequestBody @jakarta.validation.Valid PunctuateRequest request) {
+        requireWriterTools("Pontuar o ditado com IA");
         return punctuation.punctuate(currentUser.id(), request.paragraphs());
     }
 
@@ -142,6 +149,7 @@ class AssistController {
     TranscriptionService.Result transcribe(@RequestParam UUID bookId,
                                            @org.springframework.web.bind.annotation.RequestPart("photos")
                                            List<org.springframework.web.multipart.MultipartFile> photos) {
+        requireWriterTools("Transcrever fotos do caderno");
         List<byte[]> files = new java.util.ArrayList<>();
         for (var photo : photos) {
             if (photo.getSize() > 8L * 1024 * 1024) {
@@ -156,5 +164,10 @@ class AssistController {
             }
         }
         return transcription.transcribe(currentUser.id(), bookId, files);
+    }
+
+    /** Ferramentas dos planos pagos (402 {@code plan_feature} no Grátis). */
+    private void requireWriterTools(String feature) {
+        entitlements.requireFeature(currentUser.id(), entitlements.limits(currentUser.id()).writerTools(), feature);
     }
 }

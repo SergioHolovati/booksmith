@@ -33,11 +33,13 @@ class PlanController {
 
     /** {@code -1} nos limites = sem limite. */
     record LimitsView(int books, int universes, int charactersPerUniverse, int aiUses, long aiWindowHours,
-                      int illustrationsPerWeek, boolean epub, boolean print) {
+                      int illustrationsPerWeek, boolean epub, boolean print, boolean writerTools,
+                      boolean aiCover) {
 
         static LimitsView of(PlanLimits l) {
             return new LimitsView(open(l.books()), open(l.universes()), open(l.charactersPerUniverse()), l.aiUses(),
-                    l.aiWindow().toHours(), l.illustrationsPerWeek(), l.epub(), l.print());
+                    l.aiWindow().toHours(), l.illustrationsPerWeek(), l.epub(), l.print(), l.writerTools(),
+                    l.aiCover());
         }
 
         private static int open(int value) {

@@ -94,15 +94,20 @@ public class AssistService {
     }
 
     /** {@code dailyLimit}: os usos na janela do plano; {@code windowHours}: 24 nos planos pagos, 168 no Grátis. */
+    /** {@code writerTools} e {@code aiCover}: o que o plano libera (PlanLimits), para o app não oferecer o que recusaria. */
     public record Status(boolean enabled, String provider, String model, boolean local, int dailyLimit, int remaining,
-                         long windowHours) {
+                         long windowHours, boolean writerTools, boolean aiCover) {
+
+        public Status withPlan(boolean writerTools, boolean aiCover) {
+            return new Status(enabled, provider, model, local, dailyLimit, remaining, windowHours, writerTools, aiCover);
+        }
     }
 
     public Status status(UUID ownerId) {
         IdeaModel model = usage.model();
         boolean enabled = usage.enabled();
         return new Status(enabled, model.provider(), model.model(), model.local(), usage.limit(ownerId),
-                enabled ? usage.remaining(ownerId) : 0, usage.window(ownerId).toHours());
+                enabled ? usage.remaining(ownerId) : 0, usage.window(ownerId).toHours(), false, false);
     }
 
     /** Cada ideia: o título e o texto. */

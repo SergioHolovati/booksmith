@@ -1,5 +1,6 @@
 package com.booksmith.manuscript.web;
 
+import com.booksmith.billing.api.Entitlements;
 import com.booksmith.common.error.ApiException;
 import com.booksmith.identity.api.CurrentUser;
 import com.booksmith.manuscript.internal.BookGroupService;
@@ -25,6 +26,7 @@ class BookGroupController {
 
     private final BookGroupService groups;
     private final CurrentUser currentUser;
+    private final Entitlements entitlements;
 
     @GetMapping
     BookGroupService.Group get(@PathVariable UUID bookId) {
@@ -40,7 +42,11 @@ class BookGroupController {
     BookGroupService.Group change(@PathVariable UUID bookId, @RequestBody GroupRequest request) {
         UUID ownerId = currentUser.id();
         return switch (request.action() == null ? "" : request.action()) {
-            case "new" -> groups.makeGroup(ownerId, bookId, request.kind(), request.name(), request.copySheets());
+            case "new" -> {
+                entitlements.requireFeature(ownerId, entitlements.limits(ownerId).writerTools(),
+                        "Universos, séries e coleções");
+                yield groups.makeGroup(ownerId, bookId, request.kind(), request.name(), request.copySheets());
+            }
             case "join" -> {
                 if (request.groupId() == null) {
                     throw ApiException.unprocessable("group_required", "Escolha o agrupamento.");

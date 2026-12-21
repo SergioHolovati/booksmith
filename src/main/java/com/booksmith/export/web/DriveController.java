@@ -29,6 +29,7 @@ class DriveController {
 
     private final DriveBackupService drive;
     private final CurrentUser currentUser;
+    private final com.booksmith.billing.api.Entitlements entitlements;
 
     @Value("${booksmith.security.frontend-url}")
     private String frontendUrl;
@@ -41,11 +42,13 @@ class DriveController {
     /** Para onde o app manda a pessoa autorizar o Drive. */
     @PostMapping("/api/v1/me/drive/connect")
     ConnectUrl connect() {
+        requireWriterTools();
         return new ConnectUrl(drive.connectUrl(currentUser.id(), callbackUri()));
     }
 
     @PostMapping("/api/v1/me/drive/backup")
     DriveBackupService.BackupResult backup() {
+        requireWriterTools();
         return drive.backup(currentUser.id());
     }
 
@@ -78,5 +81,11 @@ class DriveController {
     }
 
     record ConnectUrl(String url) {
+    }
+
+    /** O backup automático no Drive é dos planos pagos; desligar e ver o estado valem em qualquer plano. */
+    private void requireWriterTools() {
+        entitlements.requireFeature(currentUser.id(), entitlements.limits(currentUser.id()).writerTools(),
+                "O backup automático no Google Drive");
     }
 }

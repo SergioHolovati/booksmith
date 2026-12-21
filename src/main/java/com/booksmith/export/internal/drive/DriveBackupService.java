@@ -45,6 +45,14 @@ public class DriveBackupService {
         this.runAlone = runAlone;
     }
 
+    /** O plano de cada pessoa: o backup noturno é dos planos pagos (null nos testes de unidade: faz de todos). */
+    private com.booksmith.billing.api.Entitlements entitlements;
+
+    @Autowired(required = false)
+    void setEntitlements(com.booksmith.billing.api.Entitlements entitlements) {
+        this.entitlements = entitlements;
+    }
+
     static final Duration STATE_TTL = Duration.ofMinutes(10);
     private static final String STATE_PREFIX = "drive:state:";
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -210,6 +218,10 @@ public class DriveBackupService {
 
     private void nightlyHere() {
         for (DriveConnection connection : connections.findAll()) {
+            // No Grátis a ligação fica guardada (volta a valer ao assinar), mas o backup automático para
+            if (entitlements != null && !entitlements.limits(connection.getUserId()).writerTools()) {
+                continue;
+            }
             try {
                 backup(connection.getUserId());
             } catch (RuntimeException e) {

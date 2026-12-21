@@ -40,6 +40,13 @@ class PlanServiceTest {
         assertThat(Plan.ESCRITOR.limits().print()).isFalse();
         assertThat(Plan.AUTOR.limits().print()).isTrue();
         assertThat(Plan.AUTOR.limits().aiUses()).isGreaterThan(Plan.ESCRITOR.limits().aiUses());
+        // 21/12/2026: ferramentas pagas a partir do Escritor; capa com IA por capítulo só no Autor
+        assertThat(free.writerTools()).isFalse();
+        assertThat(Plan.ESCRITOR.limits().writerTools()).isTrue();
+        assertThat(Plan.AUTOR.limits().writerTools()).isTrue();
+        assertThat(free.aiCover()).isFalse();
+        assertThat(Plan.ESCRITOR.limits().aiCover()).isFalse();
+        assertThat(Plan.AUTOR.limits().aiCover()).isTrue();
     }
 
     @Test
