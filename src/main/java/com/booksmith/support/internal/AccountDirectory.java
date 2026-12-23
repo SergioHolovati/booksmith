@@ -94,7 +94,7 @@ public class AccountDirectory {
                 .param("q", q).param("id", id).param("like", like(q)).param("plan", planFilter)
                 .param("default", defaultPlan)
                 .param("limit", pageSize).param("offset", (long) pageNumber * pageSize)
-                .query(AccountDirectory::row)
+                .query((rs, n) -> row(rs))
                 .list();
         return new Page(rows, total, pageNumber, pageSize);
     }
@@ -102,7 +102,7 @@ public class AccountDirectory {
     public Optional<Detail> detail(UUID userId) {
         return jdbc.sql(SELECT + " where u.id = :uid")
                 .param("uid", userId).param("default", defaultPlan)
-                .query(AccountDirectory::row)
+                .query((rs, n) -> row(rs))
                 .optional()
                 .map(row -> detail(row, userId));
     }
@@ -171,7 +171,7 @@ public class AccountDirectory {
               left join billing.subscriptions s on s.user_id = u.id
             """.formatted(PLAN_NOW);
 
-    private static Row row(ResultSet rs, int n) throws SQLException {
+    private static Row row(ResultSet rs) throws SQLException {
         java.sql.Date lastDay = rs.getDate("last_day");
         return new Row(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("username"),
                 rs.getString("email"), rs.getString("plan"), instant(rs, "plan_expires_at"),
