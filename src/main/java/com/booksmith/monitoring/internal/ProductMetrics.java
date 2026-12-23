@@ -64,13 +64,61 @@ public class ProductMetrics {
     public record PlanCount(String plan, String source, boolean founder, long accounts) {
     }
 
-    public record Report(Accounts accounts, List<Week> weeks, Retention retention, Activation activation,
-                         List<Usage> usage, Continuity continuity, AiUse ai, List<PlanCount> plans) {
+    /**
+     * Funil do começo por origem do link (utm_source; sem link, "direto"), sem as contas internas: cadastros,
+     * primeiro capítulo (300 palavras escritas pelo autor ou um capítulo importado) e retorno na semana 2 (100
+     * palavras escritas pelo autor entre o 7º e o 13º dia). O retorno só conta para quem já fechou 14 dias.
+     */
+    public record FunnelRow(String origin, long signups, long firstChapter, long week2Cohort, long week2Back) {
     }
+
+    public record Report(Accounts accounts, List<Week> weeks, Retention retention, Activation activation,
+                         List<Usage> usage, Continuity continuity, AiUse ai, List<PlanCount> plans,
+                         List<FunnelRow> funnel) {
+    }
+
+    /** Palavras escritas pelo autor na semana 2 para contar como retorno. */
+    static final int WEEK2_WORDS = 100;
 
     @Transactional(readOnly = true)
     public Report report() {
-        return new Report(accounts(), weeks(), retention(), activation(), usage(), continuity(), ai(), plans());
+        return new Report(accounts(), weeks(), retention(), activation(), usage(), continuity(), ai(), plans(),
+                funnel());
+    }
+
+    List<FunnelRow> funnel() {
+        return jdbc.sql("""
+                        with base as (
+                            select u.id,
+                                   (u.created_at at time zone 'America/Sao_Paulo')::date as day0,
+                                   (now() at time zone 'America/Sao_Paulo')::date as today,
+                                   coalesce(o.utm_source, 'direto') as origin
+                              from identity.users u
+                              left join identity.signup_origins o on o.user_id = u.id
+                             where not u.internal
+                        ), f as (
+                            select b.origin,
+                                   b.day0 + 14 <= b.today as closed_week2,
+                                   exists(select 1 from manuscript.milestones m
+                                           where m.owner_id = b.id and m.kind = 'first_chapter') as activated,
+                                   (select coalesce(sum(d.own_words), 0) from manuscript.writing_days d
+                                     where d.owner_id = b.id
+                                       and d.day between b.day0 + 7 and b.day0 + 13) >= :week2 as came_back
+                              from base b
+                        )
+                        select origin,
+                               count(*) as signups,
+                               count(*) filter (where activated) as first_chapter,
+                               count(*) filter (where closed_week2) as week2_cohort,
+                               count(*) filter (where closed_week2 and came_back) as week2_back
+                          from f
+                         group by origin
+                         order by count(*) desc, origin
+                        """)
+                .param("week2", WEEK2_WORDS)
+                .query((rs, n) -> new FunnelRow(rs.getString("origin"), rs.getLong("signups"),
+                        rs.getLong("first_chapter"), rs.getLong("week2_cohort"), rs.getLong("week2_back")))
+                .list();
     }
 
     Accounts accounts() {

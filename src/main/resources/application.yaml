@@ -84,6 +84,9 @@ booksmith:
       account-per-minute: ${RATE_LIMIT_ACCOUNT_PER_MINUTE:300}
   identity:
     minimum-age: 13
+  # Medição do começo (22/12/2026): contas da equipe e de teste fora do funil (ids separados por vírgula)
+  metrics:
+    internal-users: ${BOOKSMITH_INTERNAL_USERS:${UNLIMITED_USERS:}}
   # CPF obrigatório no cadastro (verificação de idade, 29/11/2026). serpro = Consulta CPF v3 (Receita, contrato com
   # e-CNPJ); off = só confere os dígitos (a idade fica sem confirmação e as obras 18+ fechadas); fake = desenvolvimento.
   cpf:
@@ -193,7 +196,7 @@ booksmith:
   # Versão em vigor dos termos de uso, termo de responsabilidade e política de privacidade (data da versão). Mudou o
   # texto? Troque a versão: quem já tem conta precisa aceitar de novo antes de seguir usando o app.
   terms:
-    version: ${TERMS_VERSION:2026-12-12}
+    version: ${TERMS_VERSION:2026-12-22}
   # Verificação em duas etapas obrigatória: sem um método ativo, a conta só consegue configurar o MFA (e ninguém desliga).
   mfa:
     required: ${MFA_REQUIRED:true}

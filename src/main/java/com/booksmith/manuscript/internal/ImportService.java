@@ -33,6 +33,7 @@ public class ImportService {
     private final JsonMapper jsonMapper;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final WritingStatsService writingStats;
 
     @Transactional(readOnly = true)
     public ImportPlan preview(UUID ownerId, UUID bookId, byte[] file, String fileName, boolean single) {
@@ -172,6 +173,10 @@ public class ImportService {
         }
         chapterRepository.flush();
         book.setUpdatedAt(Instant.now(clock));
+        // Capítulo importado com texto conta como primeiro capítulo (o "Criar pelo sumário" só cria vazios)
+        if (created.stream().anyMatch(c -> c.getWordCount() > 0)) {
+            writingStats.importedChapter(ownerId);
+        }
         // Mesmo evento do autosave: o agente de continuidade vai ler os capítulos importados como os escritos
         for (Chapter chapter : created) {
             events.publishEvent(new ChapterSaved(chapter.getId(), bookId, ownerId, chapter.getVersion(),

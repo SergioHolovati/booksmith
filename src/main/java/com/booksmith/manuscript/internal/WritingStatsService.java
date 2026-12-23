@@ -47,21 +47,56 @@ public class WritingStatsService {
         }
     }
 
+    /** Palavras escritas pelo próprio autor que contam como primeiro capítulo (medição do começo). */
+    static final int FIRST_CHAPTER_WORDS = 300;
+    static final String FIRST_CHAPTER = "first_chapter";
+
     /** Soma o saldo do salvamento ao dia de hoje (no fuso de quem escreve). */
     @Transactional
     public void record(UUID ownerId, int delta, ZoneId zone) {
-        if (delta == 0) {
+        record(ownerId, delta, 0, zone);
+    }
+
+    /**
+     * Como acima, e separa o que o autor escreveu: só o aumento, menos as palavras que entraram sem ele escrever
+     * (coladas, aceitas da IA). Ao passar de {@link #FIRST_CHAPTER_WORDS} escritas por ele, marca o primeiro capítulo.
+     */
+    @Transactional
+    public void record(UUID ownerId, int delta, int foreignWords, ZoneId zone) {
+        int own = Math.max(0, delta - Math.max(0, foreignWords));
+        if (delta == 0 && own == 0) {
             return;
         }
         jdbc.sql("""
-                        insert into manuscript.writing_days (owner_id, day, words) values (:owner, :day, :words)
+                        insert into manuscript.writing_days (owner_id, day, words, own_words)
+                        values (:owner, :day, :words, :own)
                         on conflict (owner_id, day) do update
-                        set words = manuscript.writing_days.words + excluded.words, updated_at = now()
+                        set words = manuscript.writing_days.words + excluded.words,
+                            own_words = manuscript.writing_days.own_words + excluded.own_words, updated_at = now()
                         """)
                 .param("owner", ownerId)
                 .param("day", today(zone))
                 .param("words", delta)
+                .param("own", own)
                 .update();
+        if (own > 0) {
+            jdbc.sql("""
+                            insert into manuscript.milestones (owner_id, kind)
+                            select :owner, :kind
+                             where (select coalesce(sum(own_words), 0) from manuscript.writing_days
+                                     where owner_id = :owner) >= :min
+                            on conflict do nothing
+                            """)
+                    .param("owner", ownerId).param("kind", FIRST_CHAPTER).param("min", FIRST_CHAPTER_WORDS)
+                    .update();
+        }
+    }
+
+    /** Um capítulo importado conta como primeiro capítulo (uma vez só). */
+    @Transactional
+    public void importedChapter(UUID ownerId) {
+        jdbc.sql("insert into manuscript.milestones (owner_id, kind) values (:owner, :kind) on conflict do nothing")
+                .param("owner", ownerId).param("kind", FIRST_CHAPTER).update();
     }
 
     @Transactional(readOnly = true)

@@ -211,7 +211,7 @@ class ChapterServiceTest {
         assertThat(saved.getContentText()).isEqualTo("Era uma vez");
         verify(events).publishEvent(any(ChapterSaved.class));
         // As 3 palavras novas entram na meta do dia
-        verify(writingStats).record(ownerId, 3, WritingStatsService.DEFAULT_ZONE);
+        verify(writingStats).record(ownerId, 3, 0, WritingStatsService.DEFAULT_ZONE);
     }
 
     @Test

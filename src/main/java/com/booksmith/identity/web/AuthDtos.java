@@ -36,7 +36,14 @@ final class AuthDtos {
             @NotNull(message = "Informe a data de nascimento.") @Past LocalDate birthDate,
             @Size(max = 40) String inviteCode,
             Boolean acceptTerms,
-            @NotBlank(message = "Informe o CPF.") @Size(max = 20) String cpf) {
+            @NotBlank(message = "Informe o CPF.") @Size(max = 20) String cpf,
+            @Size(max = 200) String utmSource, @Size(max = 200) String utmCampaign,
+            @Size(max = 200) String utmContent) {
+
+        /** De onde veio o cadastro (os parâmetros utm do link), para a medição do começo. */
+        com.booksmith.identity.internal.growth.SignupOrigins.Origin origin() {
+            return new com.booksmith.identity.internal.growth.SignupOrigins.Origin(utmSource, utmCampaign, utmContent);
+        }
 
         AuthService.Registration toRegistration() {
             String effectiveUsername = username == null || username.isBlank()
