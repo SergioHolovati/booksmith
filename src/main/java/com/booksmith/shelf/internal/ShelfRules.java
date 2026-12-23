@@ -55,7 +55,7 @@ public final class ShelfRules {
             "sexual_content", "strong_language", "suicide", "eating_disorder");
     public static final Set<String> AI_USES = Set.of("none", "assisted", "generated");
     public static final Set<String> STATUSES = Set.of("ongoing", "complete", "hiatus");
-    public static final Set<String> VISIBILITIES = Set.of("public", "unlisted");
+    public static final Set<String> VISIBILITIES = Set.of("public", "unlisted", "private");
     public static final Set<String> REPORT_REASONS = Set.of("plagiarism", "rating", "hate", "sexual", "minor_safety",
             "spam", "other");
 

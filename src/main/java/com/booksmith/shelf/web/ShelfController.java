@@ -5,6 +5,7 @@ import com.booksmith.identity.api.AuthenticatedUser;
 import com.booksmith.identity.api.CurrentUser;
 import com.booksmith.shelf.internal.ShelfReading;
 import com.booksmith.shelf.internal.ShelfSocial;
+import com.booksmith.shelf.internal.ShelfBeta;
 import com.booksmith.shelf.internal.ShelfStats;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -45,6 +46,7 @@ class ShelfController {
     private final CurrentUser currentUser;
     private final com.booksmith.shelf.internal.ShelfAccess access;
     private final ShelfStats stats;
+    private final ShelfBeta beta;
 
     /** Se a Estante aparece para quem pede (fechada ao público, só as contas da lista a veem). */
     record Status(boolean open) {
@@ -115,6 +117,21 @@ class ShelfController {
     @GetMapping("/works/{slug}/chapters/{number}/comments")
     List<ShelfSocial.Comment> comments(@PathVariable String slug, @PathVariable int number) {
         return social.comments(slug, number, reader());
+    }
+
+    /** O convite da leitura beta, antes de aceitar (público: quem não tem conta vê o título e o autor). */
+    @GetMapping("/invites/{token}")
+    ShelfBeta.Invite invite(@PathVariable String token) {
+        return beta.invite(token, reader());
+    }
+
+    record Accepted(String slug) {
+    }
+
+    /** Aceita o convite (precisa de conta) e devolve o endereço da obra. */
+    @PostMapping("/invites/{token}/accept")
+    Accepted acceptInvite(@PathVariable String token) {
+        return new Accepted(beta.accept(token, currentUser.id()));
     }
 
     @GetMapping("/authors/{authorId}")

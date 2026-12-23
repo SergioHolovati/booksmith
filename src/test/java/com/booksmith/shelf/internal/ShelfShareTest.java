@@ -43,6 +43,18 @@ class ShelfShareTest {
     }
 
     @Test
+    void theBetaReadingPreviewRevealsNothingOfTheWork() {
+        ShelfReading.WorkCard open = card("/media/covers/x.jpg", "Segredo da trama");
+        ShelfReading.WorkCard beta = new ShelfReading.WorkCard(open.id(), open.slug(), "O Farol", open.synopsis(),
+                open.coverUrl(), open.genre(), false, null, "12", List.of(), List.of(), "none", "ongoing",
+                UUID.randomUUID(), "Pena", 3, 1000, 0, Instant.now(), List.of(), true);
+        when(reading.visibleCard("o-farol-abc123")).thenReturn(beta);
+        String html = share.page("/estante/obra/o-farol-abc123/2");
+        assertThat(html).contains("Leitura beta no Booksmith").contains("noindex")
+                .doesNotContain("O Farol").doesNotContain("Segredo").doesNotContain("covers").doesNotContain("Pena");
+    }
+
+    @Test
     void onlyEstantePathsArePreviewed() {
         assertThatThrownBy(() -> share.page("/estante/../admin")).isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> share.page(null)).isInstanceOf(ApiException.class);

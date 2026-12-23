@@ -84,6 +84,10 @@ public class ShelfShare {
             throw ApiException.notFound("shelf_share_not_found", "Página não encontrada.");
         }
         ShelfReading.WorkCard work = reading.visibleCard(m.group(1));
+        if (work.beta()) {
+            // Leitura beta: a prévia não mostra título, sinopse nem capa (o link pode circular fora do grupo)
+            return betaPage(siteUrl + path);
+        }
         String title = work.title();
         String description = work.synopsis();
         boolean restricted = !ShelfRules.allowed(work.rating(), ShelfRules.ANONYMOUS_MAX);
@@ -120,6 +124,19 @@ public class ShelfShare {
                 .append("</p><p>").append(escape(text)).append("</p><p><a href=\"").append(escape(url))
                 .append("\">Ler na Estante</a></p></body></html>");
         return html.toString();
+    }
+
+    /** Prévia da leitura beta: só o convite genérico, sem nada da obra; nem os buscadores indexam. */
+    static String betaPage(String url) {
+        String title = "Leitura beta no Booksmith";
+        String text = "Um autor convidou você para ler a obra dele antes de todo mundo.";
+        return "<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><title>" + title + "</title>"
+                + meta("name", "robots", "noindex") + meta("name", "description", text)
+                + meta("property", "og:site_name", "Booksmith") + meta("property", "og:title", title)
+                + meta("property", "og:description", text) + meta("property", "og:url", url)
+                + meta("name", "twitter:card", "summary")
+                + "</head><body><h1>" + title + "</h1><p>" + text + "</p><p><a href=\"" + escape(url)
+                + "\">Abrir</a></p></body></html>";
     }
 
     static String shorten(String text) {

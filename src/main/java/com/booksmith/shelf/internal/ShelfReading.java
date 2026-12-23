@@ -31,7 +31,7 @@ public class ShelfReading {
     private static final String CARD_COLUMNS = """
             w.id, w.slug, w.title, w.synopsis, w.cover_url, w.genre, w.fanfic, w.fandom, w.literary_genres, w.rating,
             w.warnings, w.tags,
-            w.ai_use, w.status, w.owner_id, w.updated_at,
+            w.ai_use, w.status, w.owner_id, w.updated_at, w.visibility,
             (select count(*) from shelf.chapters c where c.work_id = w.id) as chapters,
             (select coalesce(sum(c.word_count), 0) from shelf.chapters c where c.work_id = w.id) as words,
             (select count(*) from shelf.likes l join shelf.chapters c on c.id = l.chapter_id where c.work_id = w.id) as likes
@@ -45,11 +45,19 @@ public class ShelfReading {
         this.users = users;
     }
 
-    /** A obra na vitrine e nas listas. */
+    /** A obra na vitrine e nas listas. {@code beta}: leitura beta, só para os convidados do autor. */
     public record WorkCard(UUID id, String slug, String title, String synopsis, String coverUrl, String genre,
                            boolean fanfic, String fandom, String rating, List<String> warnings, List<String> tags,
                            String aiUse, String status, UUID authorId, String authorName, long chapters, long words,
-                           long likes, Instant updatedAt, List<String> literaryGenres) {
+                           long likes, Instant updatedAt, List<String> literaryGenres, boolean beta) {
+
+        public WorkCard(UUID id, String slug, String title, String synopsis, String coverUrl, String genre,
+                        boolean fanfic, String fandom, String rating, List<String> warnings, List<String> tags,
+                        String aiUse, String status, UUID authorId, String authorName, long chapters, long words,
+                        long likes, Instant updatedAt, List<String> literaryGenres) {
+            this(id, slug, title, synopsis, coverUrl, genre, fanfic, fandom, rating, warnings, tags, aiUse, status,
+                    authorId, authorName, chapters, words, likes, updatedAt, literaryGenres, false);
+        }
 
         public WorkCard(UUID id, String slug, String title, String synopsis, String coverUrl, String genre,
                         boolean fanfic, String fandom, String rating, List<String> warnings, List<String> tags,
@@ -300,10 +308,20 @@ public class ShelfReading {
         return found.getFirst();
     }
 
-    /** A obra visível que {@code readerId} pode ler pela idade; o autor sempre lê a própria. */
+    /**
+     * A obra visível que {@code readerId} pode ler: leitura beta só para os convidados (403 {@code shelf_private}) e,
+     * depois, pela idade; o autor sempre lê a própria.
+     */
     @Transactional(readOnly = true)
     public WorkCard readableCard(String slug, UUID readerId) {
         WorkCard card = visibleCard(slug);
+        if (card.beta() && !card.authorId().equals(readerId) && !betaReader(card.id(), readerId)) {
+            throw new ApiException(org.springframework.http.HttpStatus.FORBIDDEN, "shelf_private",
+                    readerId == null
+                            ? "Esta obra está em leitura beta, só para convidados. Entre na conta com que você aceitou o convite."
+                            : "Esta obra está em leitura beta, só para convidados do autor. Peça o link de convite a ele.",
+                    Map.of("signedIn", readerId != null));
+        }
         String max = maxRating(readerId);
         if (!card.authorId().equals(readerId) && !ShelfRules.allowed(card.rating(), max)) {
             throw new ApiException(org.springframework.http.HttpStatus.FORBIDDEN, "shelf_age_restricted",
@@ -318,6 +336,12 @@ public class ShelfReading {
                             "needsDocument", readerId != null && !users.hasDocument(readerId)));
         }
         return card;
+    }
+
+    /** Se a pessoa aceitou o convite da leitura beta da obra. */
+    boolean betaReader(UUID workId, UUID readerId) {
+        return readerId != null && jdbc.sql("select exists (select 1 from shelf.beta_readers where work_id = :work and user_id = :user)")
+                .param("work", workId).param("user", readerId).query(Boolean.class).single();
     }
 
     /** Até que classificação a pessoa lê: sem conta, até 12; conta sem CPF, só Livre; com CPF, a faixa da idade. */
@@ -402,7 +426,8 @@ public class ShelfReading {
                             rs.getBoolean("fanfic"), rs.getString("fandom"), rs.getString("rating"),
                             strings(rs, "warnings"), strings(rs, "tags"), rs.getString("ai_use"), rs.getString("status"),
                             owner, author, rs.getLong("chapters"), rs.getLong("words"), rs.getLong("likes"),
-                            instant(rs, "updated_at"), strings(rs, "literary_genres"));
+                            instant(rs, "updated_at"), strings(rs, "literary_genres"),
+                            "private".equals(rs.getString("visibility")));
                 })
                 .list();
     }

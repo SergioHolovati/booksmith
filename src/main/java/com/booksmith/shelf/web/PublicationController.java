@@ -2,6 +2,7 @@ package com.booksmith.shelf.web;
 
 import com.booksmith.shelf.internal.ShelfGlossary;
 import com.booksmith.identity.api.CurrentUser;
+import com.booksmith.shelf.internal.ShelfBeta;
 import com.booksmith.shelf.internal.ShelfFeedback;
 import com.booksmith.shelf.internal.ShelfPublishing;
 import com.booksmith.shelf.internal.ShelfStats;
@@ -31,6 +32,7 @@ class PublicationController {
     private final ShelfPublishing publishing;
     private final ShelfFeedback feedback;
     private final ShelfStats stats;
+    private final ShelfBeta beta;
     private final CurrentUser currentUser;
 
     /** 204 quando o livro ainda não foi publicado. */
@@ -47,6 +49,29 @@ class PublicationController {
         return stats.of(currentUser.id(), bookId)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /** Leitura beta: o link de convite ativo e quem entrou. */
+    @GetMapping("/beta")
+    ShelfBeta.State beta(@PathVariable UUID bookId) {
+        return beta.state(currentUser.id(), bookId);
+    }
+
+    /** Gera um link de convite novo (o anterior para de funcionar). */
+    @PostMapping("/beta/link")
+    ShelfBeta.State newBetaLink(@PathVariable UUID bookId) {
+        return beta.newLink(currentUser.id(), bookId);
+    }
+
+    /** Desliga o link; quem já entrou continua lendo. */
+    @DeleteMapping("/beta/link")
+    ShelfBeta.State disableBetaLink(@PathVariable UUID bookId) {
+        return beta.disableLink(currentUser.id(), bookId);
+    }
+
+    @DeleteMapping("/beta/readers/{readerId}")
+    ShelfBeta.State removeBetaReader(@PathVariable UUID bookId, @PathVariable UUID readerId) {
+        return beta.removeReader(currentUser.id(), bookId, readerId);
     }
 
     /** Os comentários mais recentes dos leitores na obra inteira, ou só de um capítulo do editor ({@code chapter}). */
