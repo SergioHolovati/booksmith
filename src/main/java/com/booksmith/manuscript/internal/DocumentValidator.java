@@ -35,7 +35,7 @@ final class DocumentValidator {
     private static final Set<String> MARKS = Set.of("bold", "italic", "underline", "strike", COMMENT_ANCHOR,
             "proofreadOff");
     private static final Set<String> MENTION_KINDS = Set.of("character", "place", "lore");
-    private static final Set<String> MENTION_ATTRS = Set.of("id", "kind", "label");
+    private static final Set<String> MENTION_ATTRS = Set.of("id", "kind", "label", "first");
     private static final int MAX_MENTION_LABEL = 120;
 
     /** Atributos permitidos por tipo de bloco. Todo bloco tem {@code id}. */
@@ -271,6 +271,11 @@ final class DocumentValidator {
         JsonNode id = attrs.get("id");
         JsonNode kind = attrs.get("kind");
         JsonNode label = attrs.get("label");
+        // first: a menção está pelo primeiro nome ("Lia" ligada a "Lia Moreira"; 23/12/2026)
+        JsonNode first = attrs.get("first");
+        if (first != null && !first.isNull() && !first.isBoolean()) {
+            throw invalid("menção com marcação de primeiro nome inválida");
+        }
         if (id == null || !id.isString() || !UUID_TEXT.matcher(id.stringValue()).matches()) {
             throw invalid("menção com id inválido");
         }
