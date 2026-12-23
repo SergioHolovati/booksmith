@@ -67,6 +67,14 @@ class JpaUserDirectory implements UserDirectory {
 
     @Override
     @Transactional(readOnly = true)
+    public boolean hasDocument(UUID userId) {
+        return userRepository.findById(userId)
+                .map(user -> user.getDocument() != null && !user.getDocument().isBlank())
+                .orElse(false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean documentAccepted(UUID userId) {
         // Sem exigir a conferência (até a Serpro entrar): o CPF com os dígitos certos já vale
         return userRepository.findById(userId)

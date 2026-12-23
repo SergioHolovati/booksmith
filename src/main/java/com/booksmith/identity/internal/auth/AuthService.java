@@ -266,8 +266,10 @@ public class AuthService {
 
         String code = TokenHasher.randomCode(EMAIL_CODE_LENGTH);
         User draft = User.builder().birthDate(registration.birthDate()).build();
-        // Por último: é a única conferência que custa (consulta na Receita)
-        documents.attach(draft, registration.cpf());
+        // Por último: é a única conferência que custa (consulta na Receita). Opcional desde 23/12/2026
+        if (registration.cpf() != null && !registration.cpf().isBlank()) {
+            documents.attach(draft, registration.cpf());
+        }
         User user = userRepository.save(User.builder()
                 .inviteCodeId(invite)
                 .firstName(registration.firstName())

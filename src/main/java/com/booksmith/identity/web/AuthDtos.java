@@ -36,7 +36,8 @@ final class AuthDtos {
             @NotNull(message = "Informe a data de nascimento.") @Past LocalDate birthDate,
             @Size(max = 40) String inviteCode,
             Boolean acceptTerms,
-            @NotBlank(message = "Informe o CPF.") @Size(max = 20) String cpf,
+            // Opcional desde 23/12/2026: sem CPF, a Estante mostra só obras Livre; pagar pede o CPF na hora
+            @Size(max = 20) String cpf,
             @Size(max = 200) String utmSource, @Size(max = 200) String utmCampaign,
             @Size(max = 200) String utmContent) {
 
@@ -98,7 +99,7 @@ final class AuthDtos {
                     "Bearer",
                     session.token().expiresIn().toSeconds(),
                     new UserSummary(user.getId(), user.getUsername(), user.displayName(), user.isEmailVerified(),
-                            user.getBirthDate() == null, user.getBirthDate() != null && user.getDocument() == null,
+                            user.getBirthDate() == null, false,
                             session.termsPending(), session.mfaPending(), user.getLocale()));
         }
     }

@@ -309,18 +309,25 @@ public class ShelfReading {
             throw new ApiException(org.springframework.http.HttpStatus.FORBIDDEN, "shelf_age_restricted",
                     readerId == null
                             ? "Esta obra é para maiores de %s anos. Entre na sua conta para ler.".formatted(card.rating())
+                            : !users.hasDocument(readerId)
+                            ? "Sem CPF na conta, a Estante mostra só obras Livre. Informe o CPF no Perfil para ler esta."
                             : "18".equals(card.rating()) && users.age(readerId).orElse(0) >= 18
                             ? "Esta obra é para maiores de 18 anos. Para ler, sua idade precisa estar confirmada pelo CPF."
                             : "Esta obra é indicada para maiores de %s anos.".formatted(card.rating()),
-                    Map.of("rating", card.rating(), "signedIn", readerId != null));
+                    Map.of("rating", card.rating(), "signedIn", readerId != null,
+                            "needsDocument", readerId != null && !users.hasDocument(readerId)));
         }
         return card;
     }
 
-    /** Até que classificação a pessoa lê (sem conta ou sem data de nascimento: até 12). */
+    /** Até que classificação a pessoa lê: sem conta, até 12; conta sem CPF, só Livre; com CPF, a faixa da idade. */
     String maxRating(UUID readerId) {
-        return readerId == null ? ShelfRules.ANONYMOUS_MAX
-                : ShelfRules.maxRatingFor(users.age(readerId).orElse(null), users.ageVerified(readerId));
+        if (readerId == null) {
+            return ShelfRules.ANONYMOUS_MAX;
+        }
+        return users.hasDocument(readerId)
+                ? ShelfRules.maxRatingFor(users.age(readerId).orElse(null), users.ageVerified(readerId))
+                : ShelfRules.NO_DOCUMENT_MAX;
     }
 
     @Transactional(readOnly = true)
