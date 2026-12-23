@@ -13,3 +13,4 @@ npm glob@13.0.7 | ferramenta de build (Angular CLI); correção só na versão p
 npm esbuild@0.27.3 | compilador do build, versão fixada pelo @angular/build 21
 npm tar@7.5.22 | ferramenta de build (Angular CLI: pacote e node-gyp baixam pacotes do npm); não abre arquivo de usuário; correção só na versão principal 8 (02/12/2026)
 npm css-what@7.0.0 | ferramenta de build (beasties do @angular/build 21: CSS crítico); só lê o CSS do próprio app no build, nada de usuário; correção só na versão principal 8.1 (11/12/2026)
+npm domutils@3.2.2 | ferramenta de build (beasties do @angular/build 21: CSS crítico); só lê o HTML do próprio app no build, nada de usuário; correção só na versão principal 4 (22/12/2026)
