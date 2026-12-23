@@ -4,6 +4,7 @@ import com.booksmith.shelf.internal.ShelfGlossary;
 import com.booksmith.identity.api.CurrentUser;
 import com.booksmith.shelf.internal.ShelfFeedback;
 import com.booksmith.shelf.internal.ShelfPublishing;
+import com.booksmith.shelf.internal.ShelfStats;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -29,12 +30,21 @@ class PublicationController {
 
     private final ShelfPublishing publishing;
     private final ShelfFeedback feedback;
+    private final ShelfStats stats;
     private final CurrentUser currentUser;
 
     /** 204 quando o livro ainda não foi publicado. */
     @GetMapping
     ResponseEntity<ShelfPublishing.Publication> get(@PathVariable UUID bookId) {
         return publishing.publication(currentUser.id(), bookId)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /** Quantas pessoas leram cada capítulo e onde pararam; 204 quando o livro não está na Estante. */
+    @GetMapping("/stats")
+    ResponseEntity<ShelfStats.Stats> stats(@PathVariable UUID bookId) {
+        return stats.of(currentUser.id(), bookId)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }

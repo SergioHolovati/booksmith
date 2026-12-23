@@ -5,6 +5,8 @@ import com.booksmith.identity.api.AuthenticatedUser;
 import com.booksmith.identity.api.CurrentUser;
 import com.booksmith.shelf.internal.ShelfReading;
 import com.booksmith.shelf.internal.ShelfSocial;
+import com.booksmith.shelf.internal.ShelfStats;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -42,6 +44,7 @@ class ShelfController {
     private final ShelfSocial social;
     private final CurrentUser currentUser;
     private final com.booksmith.shelf.internal.ShelfAccess access;
+    private final ShelfStats stats;
 
     /** Se a Estante aparece para quem pede (fechada ao público, só as contas da lista a veem). */
     record Status(boolean open) {
@@ -80,10 +83,17 @@ class ShelfController {
     }
 
     @GetMapping("/works/{slug}/chapters/{number}")
-    ShelfReading.ChapterView chapter(@PathVariable String slug, @PathVariable int number) {
+    ShelfReading.ChapterView chapter(@PathVariable String slug, @PathVariable int number,
+                                     HttpServletRequest request) {
         UUID reader = reader();
-        requireReadable(slug, number, reader);
-        return reading.chapter(slug, number, reader);
+        ShelfReading.WorkCard card = reading.readableCard(slug, reader);
+        UUID chapterId = reading.chapterId(slug, number, reader);
+        // Capítulo pago ou antecipado: só para quem comprou (402 shelf_purchase_required com os preços)
+        sales.requireReadable(card.id(), card.authorId(), chapterId, number, reader);
+        ShelfReading.ChapterView view = reading.chapter(slug, number, reader);
+        stats.count(chapterId, card.authorId(),
+                new ShelfStats.Visit(reader, request.getRemoteAddr(), request.getHeader("User-Agent")));
+        return view;
     }
 
     /** Capítulo pago ou antecipado: só para quem comprou (402 shelf_purchase_required com os preços). */
