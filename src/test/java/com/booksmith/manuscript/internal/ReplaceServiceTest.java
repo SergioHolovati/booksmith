@@ -25,7 +25,11 @@ class ReplaceServiceTest {
     private final BookService bookService = mock(BookService.class);
     private final ChapterRepository chapterRepository = mock(ChapterRepository.class);
     private final ChapterService chapterService = mock(ChapterService.class);
-    private final ReplaceService service = new ReplaceService(bookService, chapterRepository, chapterService, mapper);
+    private final ChapterNoteRepository chapterNotes = mock(ChapterNoteRepository.class);
+    private final BookNoteService bookNotes = mock(BookNoteService.class);
+    private final com.booksmith.universe.api.Universes universes = mock(com.booksmith.universe.api.Universes.class);
+    private final ReplaceService service = new ReplaceService(bookService, chapterRepository, chapterService, mapper,
+            chapterNotes, bookNotes, universes);
     private final UUID owner = UUID.randomUUID();
     private final UUID bookId = UUID.randomUUID();
 
@@ -118,5 +122,93 @@ class ReplaceServiceTest {
         var pattern = ReplaceService.pattern(new ReplaceService.Query("(sic.)", false, false));
         assertThat(ReplaceService.replaceAll(pattern, "Disse (sic.) e $1.", "[sic]", false)).isEqualTo("Disse [sic] e $1.");
         assertThat(ReplaceService.followCase("Zé", "joão")).isEqualTo("João");
+    }
+
+    @Test
+    void withoutAccentsSergioFindsSergioWithAccentKeepingTheCase() {
+        var pattern = ReplaceService.pattern(new ReplaceService.Query("Sergio", false, true, true));
+        assertThat(ReplaceService.replaceAll(pattern, "Sérgio, SÉRGIO e sergio; Sergiozinho não.", "Rafael", false))
+                .isEqualTo("Rafael, RAFAEL e Rafael; Sergiozinho não.");
+        // Diferenciando maiúsculas, a caixa da busca vale, mas o acento continua livre
+        var exact = ReplaceService.pattern(new ReplaceService.Query("Sergio", true, true, true));
+        assertThat(ReplaceService.replaceAll(exact, "Sérgio e sérgio", "Rafael", true)).isEqualTo("Rafael e sérgio");
+    }
+
+    @Test
+    void theOverviewShowsEachFormAndWhatIsOutsideTheText() {
+        UUID universe = UUID.randomUUID();
+        Book book = Book.builder().id(bookId).ownerId(owner).universeId(universe)
+                .synopsis("Sérgio herda um café.").build();
+        when(bookService.require(owner, bookId)).thenReturn(book);
+        Chapter one = chapter("A volta de Sergio", 1, doc(text("Sérgio riu.")), "Sérgio riu. SERGIO! Sérgio.");
+        when(chapterRepository.findAllByBookIdAndDeletedAtIsNullOrderByPositionAsc(bookId)).thenReturn(List.of(one));
+        UUID noteId = UUID.randomUUID();
+        when(bookNotes.list(owner, bookId)).thenReturn(List.of(new BookNoteService.Note(noteId, bookId, "author",
+                "Plano", "Sérgio descobre a carta.", null, false, null, null, null)));
+        when(chapterNotes.findAllByChapterIdOrderByCreatedAtAsc(one.getId())).thenReturn(List.of());
+
+        var overview = service.overview(owner, bookId, new ReplaceService.Query("sergio", false, true, true), null);
+
+        assertThat(overview.forms()).extracting(ReplaceService.Form::text).containsExactly("Sérgio", "SERGIO", "Sergio");
+        assertThat(overview.forms().getFirst().count()).isEqualTo(4);
+        assertThat(overview.extras()).extracting(ReplaceService.Extra::kind).containsExactly("title", "synopsis", "note");
+    }
+
+    @Test
+    void replacingAlsoInTitlesSynopsisAndNotes() {
+        Book book = Book.builder().id(bookId).ownerId(owner).synopsis("Sérgio herda um café.").build();
+        when(bookService.require(owner, bookId)).thenReturn(book);
+        Chapter one = chapter("A volta de Sérgio", 1, doc(text("Sérgio riu.")), "");
+        when(chapterRepository.findAllByBookIdAndDeletedAtIsNullOrderByPositionAsc(bookId)).thenReturn(List.of(one));
+        when(chapterService.applyReplacement(any(), any(), any(), anyString())).thenAnswer(i -> i.getArgument(1));
+        UUID noteId = UUID.randomUUID();
+        when(bookNotes.list(owner, bookId)).thenReturn(List.of(new BookNoteService.Note(noteId, bookId, "author",
+                null, "Sergio descobre a carta.", null, false, null, null, null)));
+        ChapterNote note = ChapterNote.builder().id(UUID.randomUUID()).chapterId(one.getId()).body("Sérgio aqui?")
+                .quote("Sérgio riu.").build();
+        when(chapterNotes.findAllByChapterIdOrderByCreatedAtAsc(one.getId())).thenReturn(List.of(note));
+
+        service.replace(owner, bookId, new ReplaceService.Query("sergio", false, true, true), "Rafael", List.of(one.getId()), true, true, null);
+
+        verify(chapterService).rename(owner, one.getId(), "A volta de Rafael");
+        verify(bookService).replaceSynopsis(owner, bookId, "Rafael herda um café.");
+        verify(bookNotes).update(owner, noteId, null, "Rafael descobre a carta.", null);
+        assertThat(note.getBody()).isEqualTo("Rafael aqui?");
+        assertThat(note.getQuote()).isEqualTo("Rafael riu.");
+        verify(chapterNotes).save(note);
+    }
+
+    @Test
+    void linkingTurnsEachOccurrenceIntoAMentionOfTheSheetKeepingTheMarks() {
+        UUID universe = UUID.randomUUID();
+        UUID rafael = UUID.randomUUID();
+        when(bookService.require(owner, bookId)).thenReturn(Book.builder().id(bookId).ownerId(owner)
+                .universeId(universe).build());
+        when(universes.entities(universe)).thenReturn(List.of(new com.booksmith.universe.api.Universes.KnownEntity(
+                rafael, "character", "Rafael", List.of(), java.util.Map.of())));
+        String bold = "{\"type\":\"text\",\"marks\":[{\"type\":\"bold\"}],\"text\":\"Então Sérgio riu de Sergio.\"}";
+        Chapter one = chapter("Um", 1, doc(bold), "");
+        when(chapterRepository.findAllByBookIdAndDeletedAtIsNullOrderByPositionAsc(bookId)).thenReturn(List.of(one));
+        when(chapterService.applyReplacement(any(), any(), any(), anyString())).thenAnswer(i -> i.getArgument(1));
+
+        var done = service.replace(owner, bookId, new ReplaceService.Query("sergio", false, true, true), "", null,
+                false, false, new ReplaceService.Link(rafael, null));
+
+        assertThat(done).extracting(ReplaceService.Replaced::count).containsExactly(2);
+        ArgumentCaptor<JsonNode> saved = ArgumentCaptor.forClass(JsonNode.class);
+        verify(chapterService).applyReplacement(eq(owner), eq(one), saved.capture(), anyString());
+        JsonNode inline = saved.getValue().get("content").get(0).get("content");
+        assertThat(inline).hasSize(5);
+        assertThat(inline.get(0).get("text").asString()).isEqualTo("Então ");
+        assertThat(inline.get(0).get("marks").get(0).get("type").asString()).isEqualTo("bold");
+        assertThat(inline.get(1).get("type").asString()).isEqualTo("mention");
+        assertThat(inline.get(1).get("attrs").get("id").asString()).isEqualTo(rafael.toString());
+        assertThat(inline.get(1).get("attrs").get("label").asString()).isEqualTo("Rafael");
+        assertThat(inline.get(2).get("text").asString()).isEqualTo(" riu de ");
+        assertThat(inline.get(4).get("text").asString()).isEqualTo(".");
+        // Uma ficha de outro universo não vale
+        assertThatThrownBy(() -> service.replace(owner, bookId, new ReplaceService.Query("sergio", false, true, true),
+                "", null, false, false, new ReplaceService.Link(UUID.randomUUID(), null)))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("replace_link_invalid"));
     }
 }
