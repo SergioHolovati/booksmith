@@ -5,12 +5,15 @@ import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.JsonValue;
 import com.anthropic.errors.AnthropicException;
 import com.anthropic.models.messages.Base64ImageSource;
+import com.anthropic.models.messages.CacheControlEphemeral;
 import com.anthropic.models.messages.ContentBlockParam;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.OutputConfig;
 import com.anthropic.models.messages.StructuredOutputConfig;
 import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.StructuredMessageCreateParams;
+import com.anthropic.models.messages.TextBlockParam;
+import com.anthropic.models.messages.ThinkingConfigAdaptive;
 import com.booksmith.common.error.ApiException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -110,8 +113,16 @@ class ClaudeIdeas implements IdeaModel {
     @Override
     public List<Finding> findings(Prompt prompt) {
         List<Finding> findings = new ArrayList<>();
-        ask(prompt, FindingList.class).forEach(list -> findings.addAll(list.findings()));
+        // Pensando, a resposta precisa de espaço para o raciocínio e para a lista
+        boolean think = prompt.think() && supportsAdaptiveThinking(model);
+        ask(prompt, FindingList.class, model, think ? 32_000L : 16_000L, think ? OutputConfig.Effort.MEDIUM : null)
+                .forEach(list -> findings.addAll(list.findings()));
         return findings;
+    }
+
+    /** O raciocínio adaptativo é dos modelos novos; o Haiku segue sem ele. */
+    static boolean supportsAdaptiveThinking(String model) {
+        return !model.contains("haiku");
     }
 
     /**
@@ -221,8 +232,17 @@ class ClaudeIdeas implements IdeaModel {
                 .model(modelName)
                 .maxTokens(maxTokens)
                 .system(AnswerLanguage.adapt(prompt.system()));
-        if (photos.isEmpty()) {
-            builder.addUserMessage(prompt.user());
+        String user = prompt.user();
+        int cut = Math.min(prompt.cacheUpTo(), user.length());
+        if (photos.isEmpty() && cut > 0) {
+            // O começo (material e capítulo) se repete nas revisões do mesmo capítulo: vai para o cache, e só a
+            // tarefa, no fim, muda de um pedido para o outro
+            builder.addUserMessageOfContentBlockParams(List.of(
+                    ContentBlockParam.ofText(TextBlockParam.builder().text(user.substring(0, cut))
+                            .cacheControl(CacheControlEphemeral.builder().build()).build()),
+                    ContentBlockParam.ofText(TextBlockParam.builder().text(user.substring(cut)).build())));
+        } else if (photos.isEmpty()) {
+            builder.addUserMessage(user);
         } else {
             List<ContentBlockParam> blocks = new ArrayList<>();
             for (Photo photo : photos) {
@@ -237,6 +257,9 @@ class ClaudeIdeas implements IdeaModel {
         if (supportsFallback(modelName)) {
             builder.putAdditionalHeader("anthropic-beta", FALLBACK_BETA)
                     .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"));
+        }
+        if (prompt.think() && supportsAdaptiveThinking(modelName)) {
+            builder.thinking(ThinkingConfigAdaptive.builder().build());
         }
         var output = StructuredOutputConfig.<T>builder().format(type);
         if (effort != null) {

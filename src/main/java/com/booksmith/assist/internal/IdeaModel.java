@@ -225,10 +225,25 @@ public interface IdeaModel {
      * Instrução fixa ({@code system}), o pedido com os dados do autor ({@code user}) e a temperatura para o
      * modelo local (baixa na revisão, para não inventar; o Claude usa a dele).
      */
-    record Prompt(String system, String user, double temperature) {
+    /**
+     * @param cacheUpTo os primeiros caracteres de {@code user} que se repetem entre pedidos (o material do livro e o
+     *                  capítulo, iguais nas revisões de história): vão num bloco marcado para o cache do provedor.
+     *                  0 = sem cache
+     * @param think     pensar antes de responder (raciocínio adaptativo), nas revisões precisas
+     */
+    record Prompt(String system, String user, double temperature, int cacheUpTo, boolean think) {
+
+        public Prompt(String system, String user, double temperature) {
+            this(system, user, temperature, 0, false);
+        }
 
         public Prompt(String system, String user) {
             this(system, user, 0.6);
+        }
+
+        /** O mesmo pedido, pensando antes de responder. */
+        Prompt thinking() {
+            return new Prompt(system, user, temperature, cacheUpTo, true);
         }
     }
 
@@ -243,10 +258,17 @@ public interface IdeaModel {
      * Um apontamento da revisão.
      *
      * @param quote      o trecho exato do texto ao qual se refere (pode ficar vazio, no capítulo inteiro)
+     * @param evidence   nas revisões de história, o trecho exato do material (outro capítulo, ficha, nota) que
+     *                   sustenta o apontamento; vem antes do problema para a IA achar a prova antes de concluir. O
+     *                   servidor confere se ele existe; vazio nas outras revisões
      * @param problem    o que está errado ou poderia melhorar
      * @param suggestion na ortografia, como fica corrigido; nos outros, o que o autor pode conferir ou mudar
      */
-    record Finding(String quote, String problem, String suggestion) {
+    record Finding(String quote, String evidence, String problem, String suggestion) {
+
+        public Finding(String quote, String problem, String suggestion) {
+            this(quote, "", problem, suggestion);
+        }
     }
 
     /** Formato pedido ao modelo na revisão (saída estruturada). */

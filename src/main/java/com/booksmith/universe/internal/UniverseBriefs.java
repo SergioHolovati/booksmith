@@ -57,11 +57,25 @@ class UniverseBriefs {
     private final JsonMapper jsonMapper;
 
     Brief of(Universe universe, JsonNode details, UUID focusId) {
+        return of(universe, details, focusId, null);
+    }
+
+    /**
+     * Com {@code text} (o texto do livro), só entram os personagens e lugares citados nele, pelo nome, pelo primeiro
+     * nome ou por um apelido: a revisão não se distrai com fichas de quem não aparece no livro, e o limite de 30
+     * não corta quem aparece. As relações ficam só entre quem entrou.
+     */
+    Brief of(Universe universe, JsonNode details, UUID focusId, String text) {
         UUID universeId = universe.getId();
         List<UniverseEntity> people = entityRepository
                 .findAllByUniverseIdAndKindAndDeletedAtIsNullOrderByNameAsc(universeId, UniverseEntity.CHARACTER);
         List<UniverseEntity> places = entityRepository
                 .findAllByUniverseIdAndKindAndDeletedAtIsNullOrderByNameAsc(universeId, UniverseEntity.PLACE);
+        if (text != null) {
+            String plain = " " + plain(text) + " ";
+            people = people.stream().filter(p -> mentioned(plain, p)).toList();
+            places = places.stream().filter(p -> mentioned(plain, p)).toList();
+        }
         Map<UUID, String> names = new HashMap<>();
         people.forEach(p -> names.put(p.getId(), p.getName()));
         places.forEach(p -> names.put(p.getId(), p.getName()));
@@ -87,6 +101,9 @@ class UniverseBriefs {
             String role = ROLE_LABELS.get(sheet.path("role").stringValue(""));
             if (role != null) {
                 line.append(" (").append(role).append(')');
+            }
+            if (person.getAliases() != null && person.getAliases().length > 0) {
+                line.append(" [também chamado de: ").append(String.join(", ", person.getAliases())).append(']');
             }
             List<String> parts = new ArrayList<>();
             add(parts, "", sheet.path("occupation").stringValue(""));
@@ -204,6 +221,34 @@ class UniverseBriefs {
             result.add(line.toString());
         }
         return result;
+    }
+
+    /** O nome inteiro, o primeiro nome (3+ letras) ou um apelido aparece no texto como palavra inteira. */
+    static boolean mentioned(String plainText, UniverseEntity entity) {
+        List<String> forms = new ArrayList<>();
+        forms.add(entity.getName());
+        String first = entity.getName() == null ? "" : entity.getName().strip().split("\\s+")[0];
+        if (first.length() >= 3) {
+            forms.add(first);
+        }
+        if (entity.getAliases() != null) {
+            forms.addAll(List.of(entity.getAliases()));
+        }
+        for (String form : forms) {
+            String needle = form == null ? "" : plain(form);
+            if (needle.length() >= 2 && java.util.regex.Pattern
+                    .compile("(?<![\\p{L}\\p{N}])" + java.util.regex.Pattern.quote(needle) + "(?![\\p{L}\\p{N}])")
+                    .matcher(plainText).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Sem acento, em minúsculas: "Tomás" acha "tomas". */
+    static String plain(String text) {
+        return java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+                .toLowerCase(java.util.Locale.ROOT);
     }
 
     private static void add(List<String> parts, String prefix, String text) {

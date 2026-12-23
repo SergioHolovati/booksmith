@@ -391,6 +391,14 @@ public class UniverseService implements Universes {
         return briefs.of(universe, details(universe), focusId);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Brief briefFor(UUID universeId, String text) {
+        Universe universe = universeRepository.findById(universeId)
+                .orElseThrow(() -> ApiException.notFound("universe_not_found", "Universo não encontrado."));
+        return briefs.of(universe, details(universe), null, text == null ? "" : text);
+    }
+
     /** Universos do usuário, com quantos personagens, lugares e eventos cada um tem. */
     @Transactional(readOnly = true)
     public List<UniverseWithCounts> list(UUID ownerId) {

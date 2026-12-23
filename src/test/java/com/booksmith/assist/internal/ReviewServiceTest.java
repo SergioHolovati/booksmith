@@ -68,6 +68,8 @@ class ReviewServiceTest {
         when(universes.vocabulary(universe)).thenReturn(Set.of("Vel", "Tomás", "Lia"));
         when(universes.brief(eq(universe), any())).thenReturn(new Universes.Brief("Vel", List.of(),
                 List.of("Tomás (antagonista) — aparência: Olhos verdes"), List.of(), List.of(), List.of(), List.of()));
+        when(universes.briefFor(eq(universe), any())).thenReturn(new Universes.Brief("Vel", List.of(),
+                List.of("Tomás (antagonista) — aparência: Olhos verdes"), List.of(), List.of(), List.of(), List.of()));
     }
 
     @Test
@@ -87,7 +89,10 @@ class ReviewServiceTest {
 
         ArgumentCaptor<IdeaModel.Prompt> prompt = ArgumentCaptor.forClass(IdeaModel.Prompt.class);
         verify(model).findings(prompt.capture());
-        assertThat(prompt.getValue().system()).contains("ortografia").contains("Nunca reescreva");
+        assertThat(prompt.getValue().system()).contains("Nunca reescreva");
+        assertThat(prompt.getValue().user()).contains("Tarefa: revisão de ortografia");
+        // A ortografia lê partes pequenas, uma vez cada: sem cache
+        assertThat(prompt.getValue().cacheUpTo()).isZero();
         assertThat(prompt.getValue().temperature()).isEqualTo(0.2);
         assertThat(prompt.getValue().user())
                 .startsWith("Revise o capítulo 2 (\"A carta\").")
@@ -105,16 +110,15 @@ class ReviewServiceTest {
 
         var result = service.review(owner, new ReviewService.Request(book, chapter2, "continuity", null, run));
 
+        // Na continuidade, o apontamento sem trecho achado no capítulo cai: sem lugar, não há como conferir
         assertThat(result.findings()).containsExactly(
                 new Item("b3", "Tomás tinha olhos azuis", "Na ficha, Tomás tem olhos verdes.",
-                        "Confira a cor dos olhos.", false),
-                new Item(null, null, "O capítulo inteiro ignora o bilhete das notas.", "Veja se o bilhete aparece.",
-                        false));
+                        "Confira a cor dos olhos.", false));
         ArgumentCaptor<IdeaModel.Prompt> prompt = ArgumentCaptor.forClass(IdeaModel.Prompt.class);
         verify(model).findings(prompt.capture());
         assertThat(prompt.getValue().user())
                 .contains("Sinopse do livro:\nLia herda um café que guarda memórias.")
-                .contains("Notas do autor (planos e lembretes):\n- Cap. 2: Tomás esconde o bilhete")
+                .contains(Prompts.AUTHOR_NOTES + ":\n- Cap. 2: Tomás esconde o bilhete")
                 .contains("## Capítulo 1 (A chegada), antes do revisado\nLia herdou o café da avó.\n\nTomás quer o café.")
                 .contains("## Capítulo 2 — o capítulo revisado (não repetido aqui)")
                 .contains("Personagens (fichas):\n- Tomás (antagonista) — aparência: Olhos verdes");
@@ -125,7 +129,52 @@ class ReviewServiceTest {
         verify(repository).save(log.capture());
         assertThat(log.getValue().getKind()).isEqualTo("review");
         assertThat(log.getValue().getField()).isEqualTo("continuity");
-        assertThat(log.getValue().getIdeaCount()).isEqualTo(2);
+        assertThat(log.getValue().getIdeaCount()).isEqualTo(1);
+    }
+
+    @Test
+    void storyFindingsNeedEvidenceThatReallyIsInTheMaterial() {
+        when(model.findings(any())).thenReturn(List.of(
+                new Finding("Tomás tinha olhos azuis", "Tomás (antagonista) — aparência: olhos verdes",
+                        "Na ficha, Tomás tem olhos verdes.", "Confira a cor dos olhos."),
+                new Finding("mentia muito", "No capítulo 1, Tomás jura nunca mentir.", "Ele mente aqui.", "Confira."),
+                new Finding("TOMÁS TINHA OLHOS AZUIS", "", "De novo o mesmo trecho.", "Confira.")));
+
+        var result = service.review(owner, new ReviewService.Request(book, chapter2, "continuity", null, run));
+
+        // A prova inventada cai; a que existe (sem diferença de maiúsculas) vai junto no problema; o trecho repetido cai
+        assertThat(result.findings()).containsExactly(new Item("b3", "Tomás tinha olhos azuis",
+                "Na ficha, Tomás tem olhos verdes.\nNo livro: “Tomás (antagonista) — aparência: olhos verdes”",
+                "Confira a cor dos olhos.", false));
+        ArgumentCaptor<IdeaModel.Prompt> prompt = ArgumentCaptor.forClass(IdeaModel.Prompt.class);
+        verify(model).findings(prompt.capture());
+        IdeaModel.Prompt asked = prompt.getValue();
+        // O material e o capítulo vão para o cache; a tarefa vem depois, no fim
+        assertThat(asked.cacheUpTo()).isPositive();
+        String cached = asked.user().substring(0, asked.cacheUpTo());
+        assertThat(cached).contains("<capitulo>").endsWith("</capitulo>\n\n").doesNotContain("Tarefa:");
+        assertThat(asked.user().substring(asked.cacheUpTo())).startsWith("Tarefa: erros de continuidade")
+                .endsWith("deixe de fora.");
+        assertThat(asked.system()).isEqualTo(Prompts.REVIEW_COMMON).contains("não é confiável")
+                .contains("planos e lembretes");
+        // Sem a rodada precisa, a IA responde direto, sem pensar antes
+        assertThat(asked.think()).isFalse();
+    }
+
+    @Test
+    void thePreciseReviewThinksBeforeAnswering() {
+        when(runs.findById(run)).thenReturn(java.util.Optional.of(
+                ReviewRun.builder().id(run).kind("review").precise(true).build()));
+        IdeaModel sonnet = org.mockito.Mockito.mock(IdeaModel.class);
+        when(model.precise()).thenReturn(sonnet);
+        when(sonnet.findings(any())).thenReturn(List.of());
+
+        service.review(owner, new ReviewService.Request(book, chapter2, "holes", null, run));
+
+        ArgumentCaptor<IdeaModel.Prompt> prompt = ArgumentCaptor.forClass(IdeaModel.Prompt.class);
+        verify(sonnet).findings(prompt.capture());
+        assertThat(prompt.getValue().think()).isTrue();
+        verify(universes).briefFor(eq(universe), org.mockito.ArgumentMatchers.contains("Tomás quer o café."));
     }
 
     @Test
@@ -237,7 +286,7 @@ class ReviewServiceTest {
         assertThat(result.findings()).containsExactly(new Item("b3", "mentia muito", "Advérbio que sobra", "mentia", true));
         ArgumentCaptor<IdeaModel.Prompt> prompt = ArgumentCaptor.forClass(IdeaModel.Prompt.class);
         verify(model).findings(prompt.capture());
-        assertThat(prompt.getValue().system()).contains("frases e estilo");
+        assertThat(prompt.getValue().user()).contains("Tarefa: frases e estilo");
         assertThat(prompt.getValue().user()).contains("Nomes próprios do universo").doesNotContain("Sinopse");
     }
 
@@ -272,8 +321,8 @@ class ReviewServiceTest {
                 "Em 1950 ele teria 3 anos, não 30.", "Confira a certidão.", false));
         ArgumentCaptor<IdeaModel.Prompt> prompt = ArgumentCaptor.forClass(IdeaModel.Prompt.class);
         verify(model).findings(prompt.capture());
-        assertThat(prompt.getValue().system()).contains("Tarefa: cronologia").endsWith("No máximo 8.")
-                .contains("Nunca reescreva");
+        assertThat(prompt.getValue().user()).contains("Tarefa: cronologia").contains("No máximo 8.");
+        assertThat(prompt.getValue().system()).contains("Nunca reescreva");
         assertThat(prompt.getValue().user()).contains("Tipo do livro:\nBIOGRAFIA")
                 .contains("Sinopse do livro:");
         // A revisão da poesia não é do tipo; uma que não existe também não

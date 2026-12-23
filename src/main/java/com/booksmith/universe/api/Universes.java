@@ -124,6 +124,12 @@ public interface Universes {
     Brief brief(UUID universeId, UUID focusId);
 
     /**
+     * O resumo só com os personagens e lugares citados em {@code text} (nome, primeiro nome ou apelido, sem
+     * diferença de acento): para a revisão do livro, que não precisa das fichas de quem não aparece nele.
+     */
+    Brief briefFor(UUID universeId, String text);
+
+    /**
      * @param lines      "Rótulo: valor" do construtor de universo, na ordem dos passos
      * @param characters "Lia (protagonista) — barista; jeito: curiosa…; quer: descobrir…"
      * @param places     "Café do Porto (prédio): onde tudo começa…"
