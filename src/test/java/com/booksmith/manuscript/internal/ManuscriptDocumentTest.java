@@ -44,6 +44,16 @@ class ManuscriptDocumentTest {
     }
 
     @Test
+    void mentionByFirstNameKeepsWhatTheAuthorWrote() {
+        var document = ManuscriptDocument.parse(json("""
+                {"type":"doc","content":[{"type":"paragraph","attrs":{"id":"b_p1"},"content":[
+                  {"type":"mention","attrs":{"id":"0196f000-0000-7000-8000-00003f9a2c71","kind":"character","label":"Lia","first":true}},
+                  {"type":"text","text":" chegou."}]}]}"""), mapper);
+
+        assertThat(document.plainText()).isEqualTo("Lia chegou.");
+    }
+
+    @Test
     void noteAnchorNeedsOnlyAThreadIdThatIsAUuid() {
         String ok = """
                 {"type":"doc","content":[{"type":"paragraph","attrs":{"id":"b_p1"},"content":[
@@ -131,7 +141,8 @@ class ManuscriptDocumentTest {
                 "{\"id\":\"nao-e-uuid\",\"kind\":\"character\",\"label\":\"Lia\"}",
                 "{\"id\":\"0196f000-0000-7000-8000-00003f9a2c71\",\"kind\":\"book\",\"label\":\"Lia\"}",
                 "{\"id\":\"0196f000-0000-7000-8000-00003f9a2c71\",\"kind\":\"place\",\"label\":\" \"}",
-                "{\"id\":\"0196f000-0000-7000-8000-00003f9a2c71\",\"kind\":\"place\",\"label\":\"Porto\",\"href\":\"x\"}"}) {
+                "{\"id\":\"0196f000-0000-7000-8000-00003f9a2c71\",\"kind\":\"place\",\"label\":\"Porto\",\"href\":\"x\"}",
+                "{\"id\":\"0196f000-0000-7000-8000-00003f9a2c71\",\"kind\":\"character\",\"label\":\"Lia\",\"first\":\"sim\"}"}) {
             String doc = "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"attrs\":{\"id\":\"b_p1\"},"
                     + "\"content\":[{\"type\":\"mention\",\"attrs\":" + attrs + "}]}]}";
             assertThatThrownBy(() -> ManuscriptDocument.parse(json(doc), mapper)).isInstanceOf(ApiException.class);
