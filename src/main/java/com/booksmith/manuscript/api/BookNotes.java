@@ -1,5 +1,6 @@
 package com.booksmith.manuscript.api;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -22,4 +23,10 @@ public interface BookNotes {
      * @param chapterId o capítulo de que a resposta fala, ou null
      */
     void saveAi(UUID ownerId, UUID bookId, String source, String title, String body, UUID chapterId);
+
+    /**
+     * Os plots em aberto do livro: notas que o autor marcou como ponta solta ou contradição de propósito, que a
+     * história ainda vai resolver. Vão no material da IA para ela não apontar como furo. Uma linha por nota.
+     */
+    List<String> openPlots(UUID ownerId, UUID bookId);
 }

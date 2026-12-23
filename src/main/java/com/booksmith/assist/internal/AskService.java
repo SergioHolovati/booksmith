@@ -122,6 +122,7 @@ public class AskService {
             material.add(Section.list("Fichas do mundo", brief.lore()));
         }
         material.add(Section.list("Notas do autor (planos e lembretes)", manuscripts.openNotes(ownerId, bookId)));
+        material.add(Section.list(Prompts.OPEN_PLOTS, notes.openPlots(ownerId, bookId)));
         return material;
     }
 

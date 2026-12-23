@@ -34,13 +34,15 @@ class BookNoteController {
     @PostMapping("/books/{bookId}/notes")
     @ResponseStatus(HttpStatus.CREATED)
     BookNoteService.Note create(@PathVariable UUID bookId, @RequestBody CreateNote request) {
-        return notes.create(currentUser.id(), bookId, request.title(), request.body(), request.chapterId());
+        return notes.create(currentUser.id(), bookId, request.title(), request.body(), request.chapterId(),
+                request.plot());
     }
 
     /** Campos ausentes ficam como estão. */
     @PatchMapping("/book-notes/{noteId}")
     BookNoteService.Note update(@PathVariable UUID noteId, @RequestBody UpdateNote request) {
-        return notes.update(currentUser.id(), noteId, request.title(), request.body(), request.pinned());
+        return notes.update(currentUser.id(), noteId, request.title(), request.body(), request.pinned(),
+                request.plot());
     }
 
     @DeleteMapping("/book-notes/{noteId}")
@@ -58,10 +60,14 @@ class BookNoteController {
     record Deleted(int deleted) {
     }
 
-    /** @param chapterId opcional: a nota foi escrita neste capítulo (a nota da barra do editor) */
-    record CreateNote(String title, String body, UUID chapterId) {
+    /**
+     * @param chapterId opcional: a nota foi escrita neste capítulo (a nota da barra do editor)
+     * @param plot      opcional: {@code open} marca a nota como plot em aberto (a IA não aponta como furo)
+     */
+    record CreateNote(String title, String body, UUID chapterId, String plot) {
     }
 
-    record UpdateNote(String title, String body, Boolean pinned) {
+    /** @param plot {@code open}, {@code resolved} ou {@code none}; ausente fica como está */
+    record UpdateNote(String title, String body, Boolean pinned, String plot) {
     }
 }

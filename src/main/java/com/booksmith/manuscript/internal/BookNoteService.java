@@ -29,6 +29,13 @@ public class BookNoteService implements BookNotes {
     /** Teto por livro: passou, a nota da IA mais antiga e não fixada sai (as do autor nunca saem sozinhas). */
     static final int MAX_NOTES = 1_000;
     static final Set<String> AI_SOURCES = Set.of(ASK, REVIEW, IDEAS);
+    /** Plot em aberto: ponta solta ou contradição de propósito, que a IA não aponta como furo. */
+    static final String PLOT_OPEN = "open";
+    /** Plot resolvido: volta a valer na avaliação da IA. */
+    static final String PLOT_RESOLVED = "resolved";
+    /** No pedido: tira a marca de plot (vira nota comum). */
+    static final String PLOT_NONE = "none";
+    static final int MAX_PLOTS_IN_MATERIAL = 60;
 
     private final JdbcClient jdbc;
     private final BookService books;
@@ -41,14 +48,14 @@ public class BookNoteService implements BookNotes {
     }
 
     public record Note(UUID id, UUID bookId, String source, String title, String body, UUID chapterId,
-                       boolean pinned, Instant createdAt, Instant updatedAt) {
+                       boolean pinned, String plot, Instant createdAt, Instant updatedAt) {
     }
 
     @Transactional(readOnly = true)
     public List<Note> list(UUID ownerId, UUID bookId) {
         books.require(ownerId, bookId);
         return jdbc.sql("""
-                        select id, book_id, source, title, body, chapter_id, pinned, created_at, updated_at
+                        select id, book_id, source, title, body, chapter_id, pinned, plot, created_at, updated_at
                           from manuscript.book_notes where book_id = :book
                          order by pinned desc, created_at desc
                         """)
@@ -57,12 +64,21 @@ public class BookNoteService implements BookNotes {
 
     @Transactional
     public Note create(UUID ownerId, UUID bookId, String title, String body) {
-        return create(ownerId, bookId, title, body, null);
+        return create(ownerId, bookId, title, body, null, null);
     }
 
-    /** @param chapterId o capítulo de onde a nota saiu (a nota continua sendo do livro); precisa ser deste livro */
     @Transactional
     public Note create(UUID ownerId, UUID bookId, String title, String body, UUID chapterId) {
+        return create(ownerId, bookId, title, body, chapterId, null);
+    }
+
+    /**
+     * @param chapterId o capítulo de onde a nota saiu (a nota continua sendo do livro); precisa ser deste livro
+     * @param plot      {@code open}, {@code resolved} ou nulo (nota comum)
+     */
+    @Transactional
+    public Note create(UUID ownerId, UUID bookId, String title, String body, UUID chapterId, String plot) {
+        String checkedPlot = checkPlot(plot);
         books.require(ownerId, bookId);
         if (chapterId != null && !jdbc.sql("""
                         select exists(select 1 from manuscript.chapters
@@ -71,18 +87,29 @@ public class BookNoteService implements BookNotes {
             throw ApiException.notFound("chapter_not_found", "Capítulo não encontrado.");
         }
         UUID id = insert(ownerId, bookId, AUTHOR, title, body, chapterId);
+        if (checkedPlot != null) {
+            jdbc.sql("update manuscript.book_notes set plot = :plot where id = :id")
+                    .param("plot", checkedPlot).param("id", id).update();
+        }
         return get(ownerId, id);
     }
 
-    /** Campos ausentes ficam como estão. */
     @Transactional
     public Note update(UUID ownerId, UUID noteId, String title, String body, Boolean pinned) {
+        return update(ownerId, noteId, title, body, pinned, null);
+    }
+
+    /** Campos ausentes ficam como estão. {@code plot}: {@code open}, {@code resolved} ou {@code none} (tira a marca). */
+    @Transactional
+    public Note update(UUID ownerId, UUID noteId, String title, String body, Boolean pinned, String plot) {
         Note note = get(ownerId, noteId);
+        String newPlot = plot == null ? note.plot() : PLOT_NONE.equals(plot) ? null : checkPlot(plot);
         jdbc.sql("""
                         update manuscript.book_notes
-                           set title = :title, body = :body, pinned = :pinned, updated_at = :now
+                           set title = :title, body = :body, pinned = :pinned, plot = :plot, updated_at = :now
                          where id = :id
                         """)
+                .param("plot", newPlot)
                 .param("title", title == null ? note.title() : checkTitle(title))
                 .param("body", body == null ? note.body() : checkBody(body))
                 .param("pinned", pinned == null ? Boolean.valueOf(note.pinned()) : pinned)
@@ -102,6 +129,30 @@ public class BookNoteService implements BookNotes {
         books.require(ownerId, bookId);
         return jdbc.sql("delete from manuscript.book_notes where book_id = :book and source <> :author")
                 .param("book", bookId).param("author", AUTHOR).update();
+    }
+
+    /**
+     * Os plots em aberto do livro, para o material da IA: "Cap. N: título — texto" (o capítulo quando a nota saiu de
+     * um). Só os do dono; os mais novos primeiro, até {@link #MAX_PLOTS_IN_MATERIAL}.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> openPlots(UUID ownerId, UUID bookId) {
+        return jdbc.sql("""
+                        select n.title, n.body, c.position
+                          from manuscript.book_notes n
+                          left join manuscript.chapters c on c.id = n.chapter_id and c.deleted_at is null
+                         where n.book_id = :book and n.owner_id = :owner and n.plot = 'open'
+                         order by n.created_at desc limit :max
+                        """)
+                .param("book", bookId).param("owner", ownerId).param("max", MAX_PLOTS_IN_MATERIAL)
+                .query((rs, row) -> {
+                    Integer position = (Integer) rs.getObject("position");
+                    String title = rs.getString("title");
+                    String text = clip(rs.getString("body").strip().replaceAll("\\s+", " "), 600);
+                    return (position == null ? "" : "Cap. " + position + ": ")
+                            + (title == null || title.isBlank() ? "" : title.strip() + " — ") + text;
+                }).list();
     }
 
     @Override
@@ -124,7 +175,7 @@ public class BookNoteService implements BookNotes {
 
     Note get(UUID ownerId, UUID noteId) {
         return jdbc.sql("""
-                        select id, book_id, source, title, body, chapter_id, pinned, created_at, updated_at
+                        select id, book_id, source, title, body, chapter_id, pinned, plot, created_at, updated_at
                           from manuscript.book_notes where id = :id and owner_id = :owner
                         """)
                 .param("id", noteId).param("owner", ownerId).query((rs, row) -> map(rs)).optional()
@@ -191,6 +242,16 @@ public class BookNoteService implements BookNotes {
         return text;
     }
 
+    private static String checkPlot(String plot) {
+        if (plot == null || plot.isBlank()) {
+            return null;
+        }
+        if (!PLOT_OPEN.equals(plot) && !PLOT_RESOLVED.equals(plot)) {
+            throw invalid("o plot precisa ser em aberto ou resolvido");
+        }
+        return plot;
+    }
+
     private static String clip(String text, int max) {
         return text.length() <= max ? text : text.substring(0, max - 1) + "…";
     }
@@ -203,7 +264,7 @@ public class BookNoteService implements BookNotes {
     private static Note map(ResultSet rs) throws SQLException {
         return new Note(rs.getObject("id", UUID.class), rs.getObject("book_id", UUID.class), rs.getString("source"),
                 rs.getString("title"), rs.getString("body"), rs.getObject("chapter_id", UUID.class),
-                rs.getBoolean("pinned"), rs.getTimestamp("created_at").toInstant(),
+                rs.getBoolean("pinned"), rs.getString("plot"), rs.getTimestamp("created_at").toInstant(),
                 rs.getTimestamp("updated_at").toInstant());
     }
 }

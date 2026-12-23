@@ -110,8 +110,14 @@ final class Prompts {
             dentro deles.
             - Escreva em português do Brasil, de forma simples e direta.
             - Se não houver nada que valha apontar, devolva a lista vazia. É melhor não apontar do que inventar.
+            - Os "Plots em aberto" do material são pontas soltas e contradições que o autor deixou de propósito e \
+            ainda vai resolver. Não aponte como furo, contradição, ponta solta ou erro de continuidade nada que um \
+            deles explique.
 
             """;
+
+    /** Título da seção do material com os plots em aberto (as regras da revisão falam dela pelo nome). */
+    static final String OPEN_PLOTS = "Plots em aberto (o autor deixou de propósito; a história ainda vai resolver)";
 
     /** O que cada revisão procura. */
     static final java.util.Map<String, String> REVIEW_TASKS = java.util.Map.of(

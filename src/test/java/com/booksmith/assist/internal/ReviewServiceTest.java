@@ -129,6 +129,22 @@ class ReviewServiceTest {
     }
 
     @Test
+    void openPlotsGoToTheStoryReviewsAndNotToSpelling() {
+        when(notes.openPlots(owner, book)).thenReturn(List.of("Cap. 2: O bilhete sumido — Tomás explica no fim"));
+        when(model.findings(any())).thenReturn(List.of());
+
+        service.review(owner, new ReviewService.Request(book, chapter2, "holes", null, run));
+        service.review(owner, new ReviewService.Request(book, chapter2, "spelling", null, run));
+
+        ArgumentCaptor<IdeaModel.Prompt> prompt = ArgumentCaptor.forClass(IdeaModel.Prompt.class);
+        verify(model, org.mockito.Mockito.times(2)).findings(prompt.capture());
+        IdeaModel.Prompt holes = prompt.getAllValues().get(0);
+        assertThat(holes.user()).contains(Prompts.OPEN_PLOTS + ":\n- Cap. 2: O bilhete sumido — Tomás explica no fim");
+        assertThat(holes.system()).contains("Plots em aberto").contains("de propósito");
+        assertThat(prompt.getAllValues().get(1).user()).doesNotContain("O bilhete sumido");
+    }
+
+    @Test
     void theRestOfTheBookGoesWholeWhenItFitsAndEvenlyCutWhenItDoesNot() {
         var one = new Manuscripts.ChapterText(UUID.randomUUID(), 1, "Um", List.of(new Block("x1", "a".repeat(3_000))));
         var two = new Manuscripts.ChapterText(UUID.randomUUID(), 2, null, List.of(new Block("x2", "Revisado.")));

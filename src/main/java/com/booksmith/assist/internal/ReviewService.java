@@ -442,6 +442,7 @@ public class ReviewService {
         List<Section> material = new ArrayList<>(Prompts.typeNote(types.of(book.genre()).note()));
         material.add(Section.of("Sinopse do livro", content.synopsis()));
         material.add(Section.list("Notas do autor (planos e lembretes)", manuscripts.openNotes(ownerId, bookId)));
+        material.add(Section.list(Prompts.OPEN_PLOTS, notes.openPlots(ownerId, bookId)));
         if (book.universeId() != null) {
             Universes.Brief brief = universes.brief(book.universeId(), null);
             material.add(Section.list("Personagens (fichas)", brief.characters()));
