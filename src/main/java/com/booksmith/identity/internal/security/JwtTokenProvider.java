@@ -232,9 +232,6 @@ public class JwtTokenProvider {
         if (user.getBirthDate() == null) {
             return PENDING_PROFILE;
         }
-        if (user.getDocument() == null) {
-            return PENDING_DOCUMENT;
-        }
         if (termsService.pending(user)) {
             return PENDING_TERMS;
         }

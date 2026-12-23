@@ -17,6 +17,8 @@ public final class ShelfRules {
     public static final List<String> RATINGS = List.of("L", "10", "12", "14", "16", "18");
     /** Até onde lê quem não entrou na conta (não sabemos a idade). */
     static final String ANONYMOUS_MAX = "12";
+    /** Conta sem CPF (opcional desde 23/12/2026): só obras Livre. */
+    static final String NO_DOCUMENT_MAX = "L";
 
     /**
      * A classificação máxima que a pessoa pode ler pela idade do cadastro: sem conta ou sem data de nascimento, até

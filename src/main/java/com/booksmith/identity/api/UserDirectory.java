@@ -24,6 +24,14 @@ public interface UserDirectory {
      */
     Optional<Integer> age(UUID userId);
 
+    /**
+     * A conta tem CPF (conferido ou não). Opcional desde 23/12/2026: sem CPF, a Estante mostra só obras Livre e
+     * pagar pede o CPF na hora.
+     */
+    default boolean hasDocument(UUID userId) {
+        return ageVerified(userId);
+    }
+
     /** A idade foi confirmada: o CPF foi conferido na Receita com a data de nascimento do cadastro. */
     boolean ageVerified(UUID userId);
 

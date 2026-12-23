@@ -98,6 +98,9 @@ public class RecurringBilling {
         }
         Offer offer = plans.offers(userId).stream().filter(o -> o.key().equals(offerKey)).findFirst()
                 .orElseThrow(() -> ApiException.unprocessable("plan_offer_invalid", "Escolha um dos planos."));
+        if (!users.hasDocument(userId)) {
+            throw ApiException.unprocessable("plan_cpf_required", "Para assinar, complete o CPF no seu perfil.");
+        }
         if (!users.documentAccepted(userId) || users.age(userId).orElse(0) < properties.checkout().minAge()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "plan_adult_only",
                     "A assinatura é só para maiores de 18 anos com o CPF conferido.");

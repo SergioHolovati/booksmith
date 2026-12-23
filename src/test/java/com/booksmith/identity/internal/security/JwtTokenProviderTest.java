@@ -174,14 +174,15 @@ class JwtTokenProviderTest {
     }
 
     @Test
-    void theCpfComesAfterTheProfileAndBeforeTheTerms() {
+    void withoutCpfTheAppOpensNormally() {
+        // CPF opcional desde 23/12/2026: a conta sem CPF segue direto para a próxima pendência
         user.setBirthDate(java.time.LocalDate.of(1990, 3, 4));
         when(termsService.pending(user)).thenReturn(true);
 
         var verified = provider.verify(provider.issue(user, null).value()).orElseThrow();
 
-        assertThat(verified.documentPending()).isTrue();
-        assertThat(verified.termsPending()).isFalse();
+        assertThat(verified.documentPending()).isFalse();
+        assertThat(verified.termsPending()).isTrue();
     }
 
     @Test
