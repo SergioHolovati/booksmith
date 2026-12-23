@@ -113,8 +113,23 @@ final class Prompts {
             - Os "Plots em aberto" do material são pontas soltas e contradições que o autor deixou de propósito e \
             ainda vai resolver. Não aponte como furo, contradição, ponta solta ou erro de continuidade nada que um \
             deles explique.
+            - As notas do autor são planos e lembretes: o que ele pretende escrever, não o que a história já \
+            contou. Uma nota que o texto ainda não cumpriu não é erro; só aponte se o texto contradiz a nota de \
+            um jeito que parece engano.
+            - Mistério de propósito, narrador que não é confiável, personagem que mente, se engana ou ainda não \
+            sabe de algo, e o que só se revela mais adiante fazem parte da história: não são furo nem erro de \
+            continuidade. Na dúvida, não aponte.
+            - evidence: nas revisões de furos, continuidade e nas do tipo do livro que comparam com o resto da \
+            história, copie letra por letra o trecho do material (outro capítulo, ficha, nota, linha do tempo) \
+            que prova o apontamento, antes de escrever o problema. Sem um trecho que prove, não aponte. Nas \
+            outras revisões (ortografia, frases, melhorias), deixe evidence vazio.
+            - A tarefa vem no fim, depois do capítulo.
 
             """;
+
+    /** Título da seção das notas do autor: são planos, não fatos da história. */
+    static final String AUTHOR_NOTES = "Notas do autor (planos e lembretes: o que ele pretende, não o que a história "
+            + "já contou)";
 
     /** Título da seção do material com os plots em aberto (as regras da revisão falam dela pelo nome). */
     static final String OPEN_PLOTS = "Plots em aberto (o autor deixou de propósito; a história ainda vai resolver)";
@@ -134,11 +149,14 @@ final class Prompts {
                     (falta de acento, grafia, concordância, crase, pontuação), sem repetir a palavra errada como se \
                     fosse a certa. No máximo 15 apontamentos.""",
             "holes", """
-                    Tarefa: furos de roteiro. Procure no capítulo o que não se sustenta: acontecimentos sem causa, \
-                    personagem que sabe algo que não poderia saber, objetos ou pessoas que aparecem ou somem sem \
-                    explicação, motivações que não fecham, algo que contradiz o resto do livro. Use o livro \
-                    inteiro do material (o que vem antes e o que vem depois), as notas e as fichas. Não aponte \
-                    como furo o que um capítulo seguinte explica. problem: o furo, em 1 ou 2 frases. \
+                    Tarefa: furos de roteiro. Procure no capítulo o que não se sustenta na lógica da história: \
+                    acontecimentos sem causa, personagem que sabe algo que não poderia saber, objetos ou pessoas \
+                    que aparecem ou somem sem explicação, motivações que não fecham. Use o livro inteiro do \
+                    material (o que vem antes e o que vem depois), as notas e as fichas. Não aponte como furo o que \
+                    um capítulo seguinte explica. Detalhe que só diverge da ficha ou de outro capítulo (cor dos \
+                    olhos, idade, data, lugar) é da revisão de continuidade: deixe para ela. evidence: o trecho do \
+                    material que mostra o furo (por exemplo, onde o livro diz que ela não sabia). problem: o furo, \
+                    em 1 ou 2 frases. \
                     suggestion: o que o autor pode conferir ou ajustar, sem escrever o texto por ele. No máximo 8.""",
             "continuity", """
                     Tarefa: erros de continuidade. Compare o capítulo com as fichas (aparência, idade, papel, \
@@ -146,7 +164,9 @@ final class Prompts {
                     antes e depois deste capítulo. Aponte só contradições concretas: olhos de outra cor, alguém num lugar onde não \
                     poderia estar, uma idade ou data que não bate, uma regra do mundo quebrada. Não aponte o que se \
                     explica no próprio texto: passagem de tempo (alguém que tinha vinte anos no passado e tem \
-                    sessenta hoje), lembranças, disfarces ou personagem mentindo. problem: o que contradiz o quê, \
+                    sessenta hoje), lembranças, disfarces ou personagem mentindo. Furos de lógica (motivação, causa, \
+                    quem sabe o quê) são da revisão de furos: deixe para ela. evidence: o trecho da ficha ou do \
+                    outro capítulo que este contradiz, copiado letra por letra. problem: o que contradiz o quê, \
                     citando a ficha ou o capítulo. suggestion: o que o autor deve conferir. No máximo 8.""",
             "style", """
                     Tarefa: frases e estilo. Aponte frases que podem ficar mais claras ou naturais: redundâncias \
@@ -244,6 +264,8 @@ final class Prompts {
 
     /** Textos do livro (sinopse, "sobre o autor", fichas) contra a história: só fatos que divergem. */
     static final String COMPARE_TEXTS = REVIEW_COMMON + """
+            Nesta comparação, evidence é o trecho do capítulo que mostra o que a história diz.
+
             Tarefa: compare os textos de fora da história (sinopse, "sobre o autor", fichas dos personagens, que \
             vêm no material) com o texto dos capítulos. Aponte só fatos que divergem: nome, idade, parentesco, \
             aparência, profissão, datas, lugares, quem fez o quê, como a história começa ou termina. Não aponte \
@@ -266,22 +288,41 @@ final class Prompts {
     }
 
     /**
-     * O pedido da revisão: a tarefa, o material (fichas, o resto do livro, notas) e o trecho do capítulo.
-     * Temperatura baixa: aqui a IA confere, não cria.
+     * O pedido da revisão: o material (fichas, o resto do livro, notas), o trecho do capítulo e, por último, a
+     * tarefa. A instrução fixa é a mesma em todas as revisões e a tarefa vem no fim: o começo do pedido se repete
+     * entre as revisões do mesmo capítulo e vai para o cache ({@code cache}); e a IA lê a tarefa logo antes de
+     * responder, depois do material longo. Temperatura baixa: aqui a IA confere, não cria.
      */
     static Prompt review(String check, String chapterLabel, List<Section> material, int materialBudget,
+                         String chapterText, boolean cache) {
+        return reviewPrompt(REVIEW_TASKS.get(check), chapterLabel, material, materialBudget, chapterText, cache,
+                "improvements".equals(check) ? 0.5 : 0.2);
+    }
+
+    static Prompt review(String check, String chapterLabel, List<Section> material, int materialBudget,
                          String chapterText) {
-        String user = "Revise " + chapterLabel + ".\n\n" + material(material, materialBudget)
-                + "\n\n<capitulo>\n" + chapterText + "\n</capitulo>";
-        return new Prompt(REVIEW_COMMON + REVIEW_TASKS.get(check), user, "improvements".equals(check) ? 0.5 : 0.2);
+        return review(check, chapterLabel, material, materialBudget, chapterText, false);
     }
 
     /** Uma revisão do tipo do livro (catálogo): a tarefa vem do arquivo do tipo, com o máximo de apontamentos. */
     static Prompt reviewTask(String task, int max, String chapterLabel, List<Section> material, int materialBudget,
+                             String chapterText, boolean cache) {
+        return reviewPrompt(task.strip() + " No máximo " + max + ".", chapterLabel, material, materialBudget,
+                chapterText, cache, 0.2);
+    }
+
+    static Prompt reviewTask(String task, int max, String chapterLabel, List<Section> material, int materialBudget,
                              String chapterText) {
-        String user = "Revise " + chapterLabel + ".\n\n" + material(material, materialBudget)
-                + "\n\n<capitulo>\n" + chapterText + "\n</capitulo>";
-        return new Prompt(REVIEW_COMMON + task.strip() + " No máximo " + max + ".", user, 0.2);
+        return reviewTask(task, max, chapterLabel, material, materialBudget, chapterText, false);
+    }
+
+    private static Prompt reviewPrompt(String task, String chapterLabel, List<Section> material, int materialBudget,
+                                       String chapterText, boolean cache, double temperature) {
+        String context = "Revise " + chapterLabel + ".\n\n" + material(material, materialBudget)
+                + "\n\n<capitulo>\n" + unfence(chapterText) + "\n</capitulo>\n\n";
+        String user = context + task.strip() + "\n\nLembre: só o que o capítulo e o material provam; na dúvida, "
+                + "deixe de fora.";
+        return new Prompt(REVIEW_COMMON, user, temperature, cache ? context.length() : 0, false);
     }
 
     /**

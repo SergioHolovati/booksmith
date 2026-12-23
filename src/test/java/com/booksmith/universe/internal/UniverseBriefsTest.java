@@ -75,6 +75,23 @@ class UniverseBriefsTest {
     }
 
     @Test
+    void forTheReviewOnlyWhoAppearsInTheBookGoesIn() {
+        tomas.setAliases(new String[]{"o Ruivo"});
+        // "tomas" sem acento conta; "Liana" não é "Lia"; o café não aparece
+        var byName = briefs.of(universe, mapper.readTree("{}"), null, "Liana viu tomas na porta.");
+        assertThat(byName.characters()).containsExactly(
+                "Tomás (antagonista) [também chamado de: o Ruivo] — quer: comprar o café");
+        assertThat(byName.places()).isEmpty();
+        // Relação só entre quem entrou: Lia ficou de fora, então a relação dela com Tomás também
+        assertThat(byName.relations()).isEmpty();
+
+        var byAlias = briefs.of(universe, mapper.readTree("{}"), null, "O Ruivo entrou no Café do Porto com Lia.");
+        assertThat(byAlias.characters()).hasSize(2);
+        assertThat(byAlias.places()).hasSize(1);
+        assertThat(byAlias.relations()).hasSize(2);
+    }
+
+    @Test
     void longTextsAreCutToOneShortLine() {
         assertThat(UniverseBriefs.cut("a\n\nb   c")).isEqualTo("a b c");
         assertThat(UniverseBriefs.cut("x".repeat(500))).hasSize(UniverseBriefs.SNIPPET).endsWith("…");

@@ -46,6 +46,13 @@ public class ReviewService {
             REWRITE, "melhorar o capítulo", CHAPTER, "reescrever o capítulo");
     /** As revisões que usam o modelo mais preciso quando a rodada é precisa (plano pago, dentro do limite). */
     static final Set<String> PRECISE_CHECKS = Set.of("holes", "continuity");
+    /**
+     * As revisões que precisam de prova: o apontamento traz o trecho do material ou do capítulo que o sustenta, e o
+     * servidor confere se o trecho existe. Sem prova conferida, o apontamento cai (a IA não inventa contradição).
+     */
+    static final Set<String> PROVED_CHECKS = Set.of("holes", "continuity");
+    /** O tamanho da prova que acompanha o apontamento. */
+    static final int MAX_EVIDENCE = 300;
     /** Palavras escritas pelo autor no capítulo para liberar a reescrita inteira. */
     static final int CHAPTER_MIN_OWN_WORDS = 1_000;
     /** O maior capítulo que a reescrita inteira aceita (a resposta precisa caber numa chamada). */
@@ -73,7 +80,7 @@ public class ReviewService {
     static final int BOOK_CONTEXT = 160_000;
     static final int MAX_FINDINGS = 15;
     static final int MAX_QUOTE = 300;
-    static final int MAX_PROBLEM = 500;
+    static final int MAX_PROBLEM = 900;
     static final int MAX_SUGGESTION = 600;
 
     private final AiUsage usage;
@@ -266,15 +273,19 @@ public class ReviewService {
         type.form(chapter.form()).ifPresent(form -> material.add(Math.min(1, material.size()),
                 Section.of("Forma deste poema: " + form.label().get("pt"), form.rule())));
         int budget = local ? (own == null ? SPELLING_MATERIAL : OWN_LOCAL_MATERIAL) : STORY_MATERIAL;
-        IdeaModel.Prompt prompt = own == null
-                ? Prompts.review(check, label, material, budget, render(part))
-                : Prompts.reviewTask(own.task(), own.max(), label, material, budget, render(part));
+        // As revisões de história leem o mesmo material e o mesmo trecho: o começo do pedido vai para o cache
+        IdeaModel.Prompt asked = own == null
+                ? Prompts.review(check, label, material, budget, render(part), !local)
+                : Prompts.reviewTask(own.task(), own.max(), label, material, budget, render(part), !local);
 
         boolean precise = run != null && run.isPrecise() && "review".equals(run.getKind())
                 && (PRECISE_CHECKS.contains(check) || own != null && own.book());
         IdeaModel model = precise ? usage.model().precise() : usage.model();
+        // Na revisão precisa, a IA pensa antes de apontar: menos furo inventado, mais furo real
+        IdeaModel.Prompt prompt = precise ? asked.thinking() : asked;
+        boolean proved = !local && (own != null || PROVED_CHECKS.contains(check));
         List<Item> items = usage.run(ownerId, "review", check, "review",
-                () -> locate(model.findings(prompt), part, check), List::size);
+                () -> locate(model.findings(prompt), part, check, proved ? prompt.user() : null), List::size);
         String next = index + 1 < parts.size() ? parts.get(index + 1).getFirst().blockId() : null;
         if (!items.isEmpty()) {
             notes.saveAi(ownerId, request.bookId(), BookNotes.REVIEW,
@@ -441,10 +452,11 @@ public class ReviewService {
         var content = manuscripts.bookContent(ownerId, bookId);
         List<Section> material = new ArrayList<>(Prompts.typeNote(types.of(book.genre()).note()));
         material.add(Section.of("Sinopse do livro", content.synopsis()));
-        material.add(Section.list("Notas do autor (planos e lembretes)", manuscripts.openNotes(ownerId, bookId)));
+        material.add(Section.list(Prompts.AUTHOR_NOTES, manuscripts.openNotes(ownerId, bookId)));
         material.add(Section.list(Prompts.OPEN_PLOTS, notes.openPlots(ownerId, bookId)));
         if (book.universeId() != null) {
-            Universes.Brief brief = universes.brief(book.universeId(), null);
+            // Só as fichas de quem aparece no livro: o resto só distrai a revisão
+            Universes.Brief brief = universes.briefFor(book.universeId(), bookText(book));
             material.add(Section.list("Personagens (fichas)", brief.characters()));
             material.add(Section.list("Relações entre personagens", brief.relations()));
             material.add(Section.list("Lugares (fichas)", brief.places()));
@@ -455,6 +467,22 @@ public class ReviewService {
         material.add(Section.of("O livro inteiro, menos o capítulo revisado (que vem depois, entre marcas)",
                 otherChapters(book.chapters(), chapter, BOOK_CONTEXT)));
         return material;
+    }
+
+    /** O texto do livro todo, para saber quem aparece nele. */
+    static String bookText(BookText book) {
+        StringBuilder out = new StringBuilder();
+        for (ChapterText chapter : book.chapters()) {
+            if (chapter.title() != null) {
+                out.append(chapter.title()).append('\n');
+            }
+            for (Block block : chapter.blocks()) {
+                if (block.text() != null) {
+                    out.append(block.text()).append('\n');
+                }
+            }
+        }
+        return out.toString();
     }
 
     /**
@@ -613,6 +641,64 @@ public class ReviewService {
      * Repetidos caem.
      */
     static List<Item> locate(List<Finding> findings, List<Block> part, String check) {
+        return locate(findings, part, check, null);
+    }
+
+    /**
+     * Com {@code proofText} (o pedido inteiro: material e capítulo), a revisão precisa de prova: o trecho citado
+     * precisa estar no capítulo e a prova ({@code evidence}), quando veio, precisa existir no material, sem
+     * diferença de espaços, aspas, maiúsculas ou acentos. Sem isso, o apontamento cai. A prova entra no problema,
+     * para o autor ver de onde veio. Dois apontamentos no mesmo trecho: fica o primeiro.
+     */
+    static List<Item> locate(List<Finding> findings, List<Block> part, String check, String proofText) {
+        if (proofText == null) {
+            return locateOnly(findings, part, check);
+        }
+        String haystack = loose(proofText);
+        List<Item> items = new ArrayList<>();
+        Set<String> quotes = new HashSet<>();
+        for (Item item : locateOnly(proved(findings, haystack), part, check)) {
+            if (item.quote() == null || !quotes.add(loose(item.quote()))) {
+                continue;
+            }
+            items.add(item);
+        }
+        return items;
+    }
+
+    /** Os apontamentos cuja prova, quando veio, existe no pedido; a prova vai junto no texto do problema. */
+    private static List<Finding> proved(List<Finding> findings, String haystack) {
+        List<Finding> kept = new ArrayList<>();
+        if (findings == null) {
+            return kept;
+        }
+        boolean en = com.booksmith.common.i18n.AppLocale.EN.equals(com.booksmith.common.i18n.AppLocale.current());
+        for (Finding finding : findings) {
+            if (finding == null) {
+                continue;
+            }
+            String evidence = clip(finding.evidence(), MAX_EVIDENCE);
+            if (evidence.isEmpty()) {
+                kept.add(finding);
+                continue;
+            }
+            String probe = loose(evidence.endsWith("…") ? evidence.substring(0, evidence.length() - 1) : evidence);
+            if (probe.length() < 8 || !haystack.contains(probe)) {
+                continue;
+            }
+            String problem = finding.problem() == null ? "" : finding.problem().strip();
+            kept.add(new Finding(finding.quote(), evidence,
+                    problem + (en ? "\nIn the book: “" : "\nNo livro: “") + evidence + "”", finding.suggestion()));
+        }
+        return kept;
+    }
+
+    /** Para comparar a prova com o pedido: sem acento, minúsculas, espaços e aspas iguais. */
+    static String loose(String text) {
+        return plain(text).replaceAll("[“”«»\"]", "\"").replaceAll("[‘’]", "'").replaceAll("\\s+", " ").strip();
+    }
+
+    private static List<Item> locateOnly(List<Finding> findings, List<Block> part, String check) {
         boolean spelling = "spelling".equals(check);
         boolean replaces = spelling || "style".equals(check);
         List<Item> items = new ArrayList<>();
