@@ -62,6 +62,13 @@ public class AuthService {
     private final BreachedPasswords breachedPasswords;
     private final com.booksmith.identity.internal.document.DocumentService documents;
     private final Clock clock;
+    /** De onde veio cada cadastro (medição do começo); opcional nos testes. */
+    private com.booksmith.identity.internal.growth.SignupOrigins signupOrigins;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setSignupOrigins(com.booksmith.identity.internal.growth.SignupOrigins signupOrigins) {
+        this.signupOrigins = signupOrigins;
+    }
 
     /**
      * Login com senha. Com 5 erros seguidos na conta, bloqueia por 15 minutos (429 {@code login_locked}). Com a
@@ -226,6 +233,12 @@ public class AuthService {
 
     @Transactional
     public void register(Registration registration) {
+        register(registration, null);
+    }
+
+    /** Como acima, guardando de onde veio o cadastro (utm do link) quando a conta é criada. */
+    @Transactional
+    public void register(Registration registration, com.booksmith.identity.internal.growth.SignupOrigins.Origin origin) {
         termsService.requireAccepted(registration.acceptTerms());
 
         LocalDate today = LocalDate.now(clock);
@@ -274,6 +287,10 @@ public class AuthService {
                 .emailVerificationExpiresAt(Instant.now(clock).plus(EMAIL_CODE_TTL))
                 .build());
         termsService.accept(user);
+        if (signupOrigins != null && origin != null) {
+            userRepository.flush(); // a origem vai por SQL e aponta para a conta: ela precisa estar no banco
+            signupOrigins.record(user.getId(), origin);
+        }
 
         emailSender.sendEmailVerification(user.getEmail(), code);
         log.info("Cadastro realizado para userId: {}", user.getId());

@@ -122,7 +122,7 @@ public class ChapterService {
         chapter.applyDocument(document);
         chapter.addForeignWords(foreignWords);
         Chapter saved = applyAndPublish(ownerId, chapter, document);
-        writingStats.record(ownerId, saved.getWordCount() - before, zone);
+        writingStats.record(ownerId, saved.getWordCount() - before, foreignWords, zone);
         return saved;
     }
 

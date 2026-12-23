@@ -54,7 +54,7 @@ class AuthController {
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     void register(@RequestBody @Valid RegisterRequest request) {
-        authService.register(request.toRegistration());
+        authService.register(request.toRegistration(), request.origin());
     }
 
     @PostMapping("/verify-email")
