@@ -39,10 +39,17 @@ public class ShelfReading {
 
     private final JdbcClient jdbc;
     private final UserDirectory users;
+    /** Os selos de desafio do autor (null nos testes de unidade). */
+    private com.booksmith.manuscript.api.Manuscripts manuscripts;
 
     ShelfReading(JdbcClient jdbc, UserDirectory users) {
         this.jdbc = jdbc;
         this.users = users;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setManuscripts(com.booksmith.manuscript.api.Manuscripts manuscripts) {
+        this.manuscripts = manuscripts;
     }
 
     /** A obra na vitrine e nas listas. {@code beta}: leitura beta, só para os convidados do autor. */
@@ -127,7 +134,13 @@ public class ShelfReading {
         }
     }
 
-    public record AuthorPage(UUID id, String name, long followers, boolean following, List<WorkCard> works) {
+    /** {@code challenges}: os meses em que o autor completou o desafio de escrita ("2027-01"), do mais novo. */
+    public record AuthorPage(UUID id, String name, long followers, boolean following, List<WorkCard> works,
+                             List<String> challenges) {
+
+        public AuthorPage(UUID id, String name, long followers, boolean following, List<WorkCard> works) {
+            this(id, name, followers, following, works, List.of());
+        }
     }
 
     @Transactional(readOnly = true)
@@ -390,7 +403,8 @@ public class ShelfReading {
         boolean following = readerId != null && jdbc.sql(
                         "select exists (select 1 from shelf.follows where author_id = :author and follower_id = :reader)")
                 .param("author", authorId).param("reader", readerId).query(Boolean.class).single();
-        return new AuthorPage(authorId, name, followers, following, works);
+        List<String> challenges = manuscripts == null ? List.of() : manuscripts.completedChallenges(authorId);
+        return new AuthorPage(authorId, name, followers, following, works, challenges);
     }
 
     /** Biblioteca: as obras guardadas, da lida mais recentemente para a mais antiga. */

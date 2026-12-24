@@ -80,6 +80,9 @@ public interface Manuscripts {
      */
     List<ChapterPlan> plans(UUID ownerId, UUID bookId);
 
+    /** Os meses em que a pessoa completou o desafio de escrita ("2027-01"), do mais novo ao mais antigo. */
+    List<String> completedChallenges(UUID ownerId);
+
     /** {@code position}: 1, 2…; {@code words}: palavras já escritas. */
     record ChapterPlan(UUID chapterId, int position, String title, String plan, int words) {
     }
