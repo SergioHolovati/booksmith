@@ -26,6 +26,7 @@ class ManuscriptReader implements Manuscripts {
     private final ChapterNoteRepository noteRepository;
     private final JsonMapper jsonMapper;
     private final ProofreadService proofreadService;
+    private final WritingChallenges challenges;
 
     @Override
     @Transactional(readOnly = true)
@@ -118,6 +119,11 @@ class ManuscriptReader implements Manuscripts {
                 .stream()
                 .map(book -> new BookSummary(book.getId(), book.getTitle(), book.getSynopsis()))
                 .toList();
+    }
+
+    @Override
+    public List<String> completedChallenges(UUID ownerId) {
+        return challenges.completed(ownerId);
     }
 
     @Override
