@@ -95,6 +95,11 @@ public class SkeletonService {
         return (int) Math.max(0, limit - logs.countByUserIdAndKindAndCreatedAtAfter(ownerId, KIND, since));
     }
 
+    /** O plano tem o modelo preciso (limite semanal acima de zero). */
+    public boolean paid(UUID ownerId) {
+        return usage.preciseLimit(ownerId, KIND) > 0;
+    }
+
     public Result propose(UUID ownerId, UUID bookId, Request request) {
         Manuscripts.BookContent book = manuscripts.bookContent(ownerId, bookId);
         String premise = clip(request.premise(), MAX_PREMISE);

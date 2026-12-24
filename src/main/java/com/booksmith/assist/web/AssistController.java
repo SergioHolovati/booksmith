@@ -132,12 +132,13 @@ class AssistController {
     }
 
     /** Quantos esqueletos ainda cabem na semana (0 no Grátis). */
-    record SkeletonQuota(int remaining) {
+    /** {@code paid}: o plano tem o modelo preciso (no Grátis o esqueleto não existe; no pago, só acabou a semana). */
+    record SkeletonQuota(int remaining, boolean paid) {
     }
 
     @org.springframework.web.bind.annotation.GetMapping("/skeleton/quota")
     SkeletonQuota skeletonQuota() {
-        return new SkeletonQuota(skeletons.remaining(currentUser.id()));
+        return new SkeletonQuota(skeletons.remaining(currentUser.id()), skeletons.paid(currentUser.id()));
     }
 
     record SkeletonRequest(@jakarta.validation.constraints.Size(max = 3000) String premise,
