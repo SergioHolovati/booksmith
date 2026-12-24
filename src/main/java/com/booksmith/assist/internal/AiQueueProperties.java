@@ -24,6 +24,6 @@ public record AiQueueProperties(int fast, int slow, int slowPerUser, int slowWai
 
     /** Os padrões, para os testes que montam o {@link AiUsage} à mão. */
     static AiQueueProperties defaults() {
-        return new AiQueueProperties(16, 8, 2, 15);
+        return new AiQueueProperties(48, 32, 2, 15);
     }
 }

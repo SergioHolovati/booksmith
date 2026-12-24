@@ -2,6 +2,12 @@
 spring:
   application:
     name: booksmith
+  # Threads virtuais (24/12/2026, teste de carga com mil usuários): quem espera a IA ou o banco não prende uma das
+  # 200 threads do Tomcat. Sem isso, com as filas da IA cheias, o app inteiro parava (p95 de 5 a 19 s); com elas,
+  # 10 ms. Ver booksmith-tests/carga/relatorio-20261224.md
+  threads:
+    virtual:
+      enabled: ${SPRING_THREADS_VIRTUAL_ENABLED:true}
   config:
     import: optional:file:.env[.properties]
   profiles:
@@ -219,8 +225,8 @@ booksmith:
     # Filas das chamadas à IA, somando todas as pessoas (AiQueueProperties). O teto real é o limite de pedidos por
     # minuto da conta na Anthropic: ao crescer, suba aqui e confira no Monitoramento (Fila da IA)
     queue:
-      fast: ${AI_FAST_CONCURRENCY:16}
-      slow: ${AI_SLOW_CONCURRENCY:8}
+      fast: ${AI_FAST_CONCURRENCY:48}
+      slow: ${AI_SLOW_CONCURRENCY:32}
       slow-per-user: ${AI_SLOW_PER_USER:2}
       slow-wait-seconds: ${AI_SLOW_WAIT_SECONDS:15}
     # Ids de conta sem limite de uso (separados por vírgula): a do dono, para testar
