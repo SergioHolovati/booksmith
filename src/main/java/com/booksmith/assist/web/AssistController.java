@@ -9,6 +9,7 @@ import com.booksmith.assist.internal.PunctuationService;
 import com.booksmith.assist.internal.SkeletonService;
 import com.booksmith.assist.internal.TimelineSuggestionService;
 import com.booksmith.assist.internal.TranscriptionService;
+import com.booksmith.assist.internal.VoiceCommandService;
 import com.booksmith.assist.internal.ReviewService;
 import com.booksmith.billing.api.Entitlements;
 import com.booksmith.identity.api.CurrentUser;
@@ -39,6 +40,7 @@ class AssistController {
     private final SkeletonService skeletons;
     private final PunctuationService punctuation;
     private final TranscriptionService transcription;
+    private final VoiceCommandService voice;
     private final CurrentUser currentUser;
     private final Entitlements entitlements;
 
@@ -190,6 +192,18 @@ class AssistController {
             }
         }
         return transcription.transcribe(currentUser.id(), bookId, files);
+    }
+
+    record VoiceRequest(@jakarta.validation.constraints.NotNull UUID bookId, String text, Integer current) {
+    }
+
+    /**
+     * Comando por voz em frase livre: a ação (ler, pausar, navegar, abrir) e os capítulos. Todos os planos; fora da
+     * cota de IA, com teto diário próprio. Nada muda no livro.
+     */
+    @PostMapping("/voice-command")
+    VoiceCommandService.Command voiceCommand(@RequestBody @jakarta.validation.Valid VoiceRequest request) {
+        return voice.interpret(currentUser.id(), request.bookId(), request.text(), request.current());
     }
 
     /** Ferramentas dos planos pagos (402 {@code plan_feature} no Grátis). */

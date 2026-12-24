@@ -103,6 +103,11 @@ class IdeaModelConfig {
         }
 
         @Override
+        public VoiceAction voiceCommand(Prompt prompt) {
+            throw disabled();
+        }
+
+        @Override
         public List<FoundMoment> moments(Prompt prompt) {
             throw disabled();
         }

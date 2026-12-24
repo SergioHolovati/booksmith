@@ -31,6 +31,8 @@ public class AiUsage {
     static final Duration REVIEW_TTL = Duration.ofHours(2);
     /** O registro de cada chamada da revisão; não conta na cota (conta a revisão aberta). */
     static final String REVIEW_KIND = "review";
+    /** Comando por voz: centésimos de centavo cada, fora da cota de IA (tem o próprio teto diário). */
+    static final String VOICE_KIND = "voice";
 
     private final IdeaModel model;
     private final AiProperties properties;
@@ -110,9 +112,26 @@ public class AiUsage {
         }
     }
 
+    /** Comandos por voz por dia: bem acima do uso normal, só para segurar abuso. */
+    static final int VOICE_DAILY = 300;
+
+    /** Desligada → 503 {@code ai_disabled}; passou do teto do dia → 429 {@code voice_limit}. Não usa a cota de IA. */
+    public void requireVoiceAvailable(UUID ownerId) {
+        if (!enabled()) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "ai_disabled",
+                    "As sugestões de IA estão desligadas neste servidor.");
+        }
+        Instant dayAgo = Instant.now(clock).minus(Duration.ofDays(1));
+        if (repository.countByUserIdAndKindAndCreatedAtAfter(ownerId, VOICE_KIND, dayAgo) >= VOICE_DAILY) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "voice_limit",
+                    "Muitos comandos de voz hoje. Use os botões de leitura ou tente amanhã.");
+        }
+    }
+
     public int remaining(UUID ownerId) {
         Instant since = Instant.now(clock).minus(window(ownerId));
         long used = repository.countByUserIdAndKindNotAndCreatedAtAfter(ownerId, REVIEW_KIND, since)
+                - repository.countByUserIdAndKindAndCreatedAtAfter(ownerId, VOICE_KIND, since)
                 + runs.countByUserIdAndCreatedAtAfter(ownerId, since);
         return (int) Math.max(0, limit(ownerId) - used);
     }

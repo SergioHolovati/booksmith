@@ -214,6 +214,13 @@ class ClaudeIdeas implements IdeaModel {
         return ask(prompt, Answer.class).stream().findFirst().orElse(new Answer("", List.of()));
     }
 
+    /** Resposta curta: só a ação e os números dos capítulos. */
+    @Override
+    public VoiceAction voiceCommand(Prompt prompt) {
+        return ask(prompt, VoiceAction.class, model, 1_000L, null).stream().findFirst()
+                .orElse(new VoiceAction("unknown", null, null));
+    }
+
     /** Um pedido com saída estruturada no formato {@code type}; devolve cada bloco de texto já convertido. */
     private <T> List<T> ask(Prompt prompt, Class<T> type) {
         return ask(prompt, type, model, 16_000L, null);

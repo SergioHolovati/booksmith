@@ -158,6 +158,20 @@ public interface IdeaModel {
      */
     Skeleton skeleton(Prompt prompt);
 
+    /**
+     * Comando por voz em frase livre ("lê pra mim os dois últimos capítulos"): uma ação de uma lista fechada e os
+     * capítulos (números, começando em 1). Nada é executado no servidor: o app confere e faz. Falha → 503.
+     */
+    VoiceAction voiceCommand(Prompt prompt);
+
+    /**
+     * @param action read, stop, pause, resume, next, previous, open ou unknown
+     * @param from   primeiro capítulo (1 = o primeiro do livro); null quando a ação não usa capítulo
+     * @param to     último capítulo, inclusive; null = só {@code from}
+     */
+    record VoiceAction(String action, Integer from, Integer to) {
+    }
+
     /** {@code plan}: o que acontece no capítulo, em 2 a 4 frases. */
     record PlannedChapter(String title, String plan) {
     }
