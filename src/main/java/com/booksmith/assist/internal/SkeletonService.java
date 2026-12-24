@@ -156,7 +156,7 @@ public class SkeletonService {
 
     static String material(Manuscripts.BookContent book, String premise, int count, String structure, String wishes,
                            List<Manuscripts.ChapterPlan> existing, Universes.Brief brief) {
-        StringBuilder text = new StringBuilder(4096).append("<material>\n");
+        StringBuilder text = new StringBuilder(4096);
         text.append("Livro: ").append(book.title()).append('\n');
         text.append("Tipo: ").append(book.genre()).append('\n');
         text.append("Capítulos a propor: ").append(count).append('\n');
@@ -188,7 +188,8 @@ public class SkeletonService {
                 text.append('\n');
             }
         }
-        return text.append("</material>").toString();
+        // O texto do autor (premissa, pedidos, títulos, planos, fichas) não fecha o bloco antes da hora
+        return "<material>\n" + Prompts.unfence(text.toString()) + "</material>";
     }
 
     private static void section(StringBuilder text, String title, List<String> lines) {

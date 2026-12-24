@@ -121,7 +121,7 @@ public class ImportService {
         List<ChapterSplitter.Draft> drafts = new ArrayList<>();
         for (SkeletonChapter chapter : chapters) {
             String title = chapter.title() == null ? "" : chapter.title().strip();
-            drafts.add(ChapterSplitter.draft(title.isEmpty() ? null : title, List.of(), null, jsonMapper));
+            drafts.add(ChapterSplitter.draft(title, List.of(), null, jsonMapper));
         }
         ImportPlan plan = save(book, ownerId, drafts, "SKELETON", null, List.of());
         for (int i = 0; i < chapters.size(); i++) {
