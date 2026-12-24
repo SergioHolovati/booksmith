@@ -24,6 +24,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 class AccountAdminController {
 
+    private static final int MAX_QUERY = 120;
+
     private final AccountDirectory accounts;
     private final CurrentStaff currentStaff;
     private final StaffAudit audit;
@@ -35,7 +37,15 @@ class AccountAdminController {
                                @RequestParam(defaultValue = "0") int page,
                                @RequestParam(defaultValue = "50") int size) {
         currentStaff.require(StaffRole.SUPPORT);
-        return accounts.list(q, plan, sort, page, size);
+        // Buscar alguém também fica no registro da equipe (LGPD): a lista já mostra e-mail e nome
+        String query = q.strip();
+        if (query.length() > MAX_QUERY) {
+            throw ApiException.unprocessable("account_query_too_long", "Busque com até " + MAX_QUERY + " caracteres.");
+        }
+        if (!query.isEmpty()) {
+            audit.record("account.search", null, query);
+        }
+        return accounts.list(query, plan, sort, page, size);
     }
 
     @GetMapping("/{id}")

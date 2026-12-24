@@ -176,7 +176,8 @@ public class ShelfBeta {
                 .param("work", workId)
                 .query((rs, n) -> {
                     UUID id = rs.getObject("user_id", UUID.class);
-                    return new Reader(id, users.publicName(id).or(() -> users.displayName(id)).orElse(null),
+                    // Só o nome de autor: o nome de exibição pode ser o real ou o começo do e-mail (e há menores no app)
+                    return new Reader(id, users.publicName(id).orElse(null),
                             instant(rs, "joined_at"));
                 })
                 .list();
