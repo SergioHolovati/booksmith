@@ -101,9 +101,18 @@ public class ShelfReading {
                               double progress) {
     }
 
+    /** Um capítulo para ler. {@code beta}: a obra está em leitura beta (o app não oferece compartilhar trechos). */
     public record ChapterView(String workSlug, String workTitle, UUID authorId, String authorName, String rating,
                               List<String> warnings, int number, int total, String title, String html, int words,
-                              Instant updatedAt, long likes, boolean liked, long comments, String ornament) {
+                              Instant updatedAt, long likes, boolean liked, long comments, String ornament,
+                              boolean beta) {
+
+        public ChapterView(String workSlug, String workTitle, UUID authorId, String authorName, String rating,
+                           List<String> warnings, int number, int total, String title, String html, int words,
+                           Instant updatedAt, long likes, boolean liked, long comments, String ornament) {
+            this(workSlug, workTitle, authorId, authorName, rating, warnings, number, total, title, html, words, updatedAt,
+                    likes, liked, comments, ornament, false);
+        }
 
         public ChapterView(String workSlug, String workTitle, UUID authorId, String authorName, String rating,
                            List<String> warnings, int number, int total, String title, String html, int words,
@@ -272,7 +281,7 @@ public class ShelfReading {
                 .query((rs, n) -> new ChapterView(card.slug(), card.title(), card.authorId(), card.authorName(),
                         card.rating(), card.warnings(), number, ids.size(), rs.getString("title"), rs.getString("html"),
                         rs.getInt("word_count"), instant(rs, "updated_at"), rs.getLong("likes"), rs.getBoolean("liked"),
-                        rs.getLong("comments"), rs.getString("ornament")))
+                        rs.getLong("comments"), rs.getString("ornament"), card.beta()))
                 .single();
     }
 
