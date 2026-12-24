@@ -55,7 +55,7 @@ class BooksDataContributor implements PersonalDataContributor {
                             noteRepository.findAllByChapterIdOrderByCreatedAtAsc(c.getId()).stream()
                                     .map(n -> new NoteData(n.getId(), n.getQuote(), n.getBody(), n.isResolved(),
                                             n.getCreatedAt()))
-                                    .toList()))
+                                    .toList(), c.getPlan()))
                     .toList();
             archive.json(folder + "livro.json", new BookData(book.getId(), book.getTitle(), book.getSynopsis(),
                     book.getKind() == null ? null : book.getKind().name(), book.getFandom(),
@@ -85,7 +85,7 @@ class BooksDataContributor implements PersonalDataContributor {
      * trecho de cada uma tem a marca commentAnchor com o mesmo id no documento.
      */
     record ChapterData(UUID id, int position, String title, String partTitle, int wordCount, Instant updatedAt, JsonNode document,
-                       List<NoteData> notes) {
+                       List<NoteData> notes, String plan) {
     }
 
     record NoteData(UUID id, String quote, String body, boolean resolved, Instant createdAt) {

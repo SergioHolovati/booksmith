@@ -13,5 +13,8 @@ public interface SuggestionLogRepository extends JpaRepository<SuggestionLog, UU
     /** Os usos na cota: tudo menos as chamadas de dentro da revisão (a revisão conta pela {@link ReviewRun}). */
     long countByUserIdAndKindNotAndCreatedAtAfter(UUID userId, String kind, Instant after);
 
+    /** Usos de um tipo (ex.: o esqueleto) desde {@code after}. */
+    long countByUserIdAndKindAndCreatedAtAfter(UUID userId, String kind, Instant after);
+
     List<SuggestionLog> findAllByUserIdOrderByCreatedAtDesc(UUID userId);
 }

@@ -107,6 +107,29 @@ public class ImportService {
         return save(book, ownerId, result.chapters(), "OUTLINE", null, List.of());
     }
 
+    /** Um capítulo do esqueleto: o título e o que deve acontecer nele. */
+    public record SkeletonChapter(String title, String plan) {
+    }
+
+    /**
+     * O esqueleto aprovado (montado com a IA e revisado pelo autor): um capítulo vazio para cada item, no fim do livro,
+     * com o título e o plano.
+     */
+    @Transactional
+    public ImportPlan createSkeleton(UUID ownerId, UUID bookId, List<SkeletonChapter> chapters) {
+        Book book = bookService.require(ownerId, bookId);
+        List<ChapterSplitter.Draft> drafts = new ArrayList<>();
+        for (SkeletonChapter chapter : chapters) {
+            String title = chapter.title() == null ? "" : chapter.title().strip();
+            drafts.add(ChapterSplitter.draft(title.isEmpty() ? null : title, List.of(), null, jsonMapper));
+        }
+        ImportPlan plan = save(book, ownerId, drafts, "SKELETON", null, List.of());
+        for (int i = 0; i < chapters.size(); i++) {
+            chapterRepository.setPlan(plan.chapters().get(i).id(), ChapterService.cleanPlan(chapters.get(i).plan()));
+        }
+        return plan;
+    }
+
     /** O resultado da importação do livro pronto em PDF. */
     public record PdfImport(int pages, int spreads, double widthMm, double heightMm, boolean bleed, List<UUID> chapters) {
     }

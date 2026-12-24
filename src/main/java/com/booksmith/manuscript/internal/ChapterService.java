@@ -162,6 +162,26 @@ public class ChapterService {
         return require(ownerId, chapterId);
     }
 
+    public static final int MAX_PLAN = 2000;
+
+    /** O que deve acontecer no capítulo; vazio tira. Não muda a versão. */
+    @Transactional
+    public Chapter setPlan(UUID ownerId, UUID chapterId, String plan) {
+        Chapter chapter = require(ownerId, chapterId);
+        chapterRepository.setPlan(chapter.getId(), cleanPlan(plan));
+        return require(ownerId, chapterId);
+    }
+
+    /** O plano limpo: sem espaços nas pontas, null se vazio; 422 {@code plan_too_long} se passa do limite. */
+    static String cleanPlan(String plan) {
+        String clean = plan == null ? "" : plan.strip();
+        if (clean.length() > MAX_PLAN) {
+            throw ApiException.unprocessable("plan_too_long",
+                    "O plano do capítulo passou de %d caracteres.".formatted(MAX_PLAN)).withArgs(MAX_PLAN);
+        }
+        return clean.isEmpty() ? null : clean;
+    }
+
     static final int MAX_PART_TITLE = 120;
 
     /** Começa (ou renomeia) uma parte neste capítulo; {@code title} vazio ou null tira a parte. */

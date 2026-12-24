@@ -75,6 +75,16 @@ public interface Manuscripts {
     List<String> openNotes(UUID ownerId, UUID bookId);
 
     /**
+     * Os capítulos do livro em ordem, com o plano de cada um ("o que deve acontecer"; null = sem plano). Para o
+     * esqueleto com IA e para a revisão. 404 se o livro não é do usuário.
+     */
+    List<ChapterPlan> plans(UUID ownerId, UUID bookId);
+
+    /** {@code position}: 1, 2…; {@code words}: palavras já escritas. */
+    record ChapterPlan(UUID chapterId, int position, String title, String plan, int words) {
+    }
+
+    /**
      * O corretor sem IA (LanguageTool, §8.5) em textos do livro que não são capítulos: sinopse, "sobre o autor",
      * fichas. Ignora os nomes do universo e o dicionário do livro, como no editor. Até 60 textos por chamada.
      *

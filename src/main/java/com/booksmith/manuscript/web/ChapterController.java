@@ -97,6 +97,15 @@ class ChapterController {
         return ChapterSummary.from(chapterService.setForm(currentUser.id(), chapterId, request.form()));
     }
 
+    /** O plano do capítulo (o que deve acontecer nele); {@code plan} vazio tira. Não muda a versão. */
+    @PutMapping("/chapters/{chapterId}/plan")
+    ChapterSummary plan(@PathVariable UUID chapterId, @RequestBody PlanRequest request) {
+        return ChapterSummary.from(chapterService.setPlan(currentUser.id(), chapterId, request.plan()));
+    }
+
+    record PlanRequest(String plan) {
+    }
+
     /** O desenho da página no livro ilustrado (infantil). Campos soltos, conferidos no {@link PageDesign} (422). */
     @PutMapping("/chapters/{chapterId}/page")
     ResponseEntity<ChapterSummary> page(@PathVariable UUID chapterId, @RequestBody PageRequest request) {

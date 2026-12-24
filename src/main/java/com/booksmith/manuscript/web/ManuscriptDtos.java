@@ -111,12 +111,12 @@ final class ManuscriptDtos {
      * marcado como concluído pelo autor (null = em escrita).
      */
     record ChapterSummary(UUID id, String title, int position, int wordCount, long version, Instant updatedAt,
-                          String partTitle, PageDesign page, Instant completedAt, String form) {
+                          String partTitle, PageDesign page, Instant completedAt, String form, String plan) {
 
         static ChapterSummary from(Chapter chapter) {
             return new ChapterSummary(chapter.getId(), chapter.getTitle(), chapter.getPosition(),
                     chapter.getWordCount(), chapter.getVersion(), chapter.getUpdatedAt(), chapter.getPartTitle(),
-                    ChapterService.pageOf(chapter), chapter.getCompletedAt(), chapter.getForm());
+                    ChapterService.pageOf(chapter), chapter.getCompletedAt(), chapter.getForm(), chapter.getPlan());
         }
     }
 
@@ -124,7 +124,7 @@ final class ManuscriptDtos {
     /** {@code genre} e {@code page}: no livro infantil, o editor mostra o desenho da página. */
     record ChapterResponse(UUID id, UUID bookId, String title, int position, String language, JsonNode content,
                            int wordCount, String contentHash, long version, Instant updatedAt, BookGenre genre,
-                           PageDesign page, boolean pictureBook, String form) {
+                           PageDesign page, boolean pictureBook, String form, String plan) {
 
         static ChapterResponse from(ChapterService.ChapterWithBook view, JsonMapper mapper) {
             Chapter chapter = view.chapter();
@@ -134,7 +134,7 @@ final class ManuscriptDtos {
                     view.book().getGenre(), ChapterService.pageOf(chapter),
                     view.book().getGenre() == BookGenre.CHILDREN
                             || mapper.readTree(view.book().getLayout()).path("fixedLayout").asBoolean(false),
-                    chapter.getForm());
+                    chapter.getForm(), chapter.getPlan());
         }
     }
 

@@ -131,6 +131,9 @@ final class Prompts {
     static final String AUTHOR_NOTES = "Notas do autor (planos e lembretes: o que ele pretende, não o que a história "
             + "já contou)";
 
+    /** Título da seção do material com o plano do capítulo revisado (as regras falam dela pelo nome). */
+    static final String CHAPTER_PLAN = "Plano deste capítulo (o que o autor quer que aconteça nele)";
+
     /** Título da seção do material com os plots em aberto (as regras da revisão falam dela pelo nome). */
     static final String OPEN_PLOTS = "Plots em aberto (o autor deixou de propósito; a história ainda vai resolver)";
 
@@ -182,7 +185,10 @@ final class Prompts {
                     Tarefa: sugestões de melhoria no enredo deste capítulo. Pense em ritmo, tensão, motivação dos \
                     personagens, ganchos, conflitos pouco aproveitados, cenas que poderiam render mais e ligações \
                     com as tramas e as notas do autor. Cada sugestão precisa citar algo concreto do capítulo ou do \
-                    material. Leve em conta o livro inteiro: o que este capítulo prepara e o que vem depois. quote: o \
+                    material. Leve em conta o livro inteiro: o que este capítulo prepara e o que vem depois. Se o \
+                    material trouxer o plano deste capítulo, diga (em uma sugestão) o que o plano pede e o texto \
+                    ainda não entregou, ou onde o capítulo se afastou dele; mudar de ideia é direito do autor, então \
+                    sugira, não cobre. quote: o \
                     trecho a que a sugestão se refere, ou vazio se for o capítulo todo. \
                     problem: o que poderia funcionar melhor e por quê. suggestion: a ideia de mudança, sem \
                     escrever o texto por ele. No máximo 6.""");

@@ -177,6 +177,12 @@ class ClaudeIdeas implements IdeaModel {
     }
 
     @Override
+    public Skeleton skeleton(Prompt prompt) {
+        return ask(prompt, Skeleton.class, model, 24_000L, null).stream().findFirst()
+                .orElse(new Skeleton(List.of(), ""));
+    }
+
+    @Override
     public List<FoundMoment> moments(Prompt prompt) {
         List<FoundMoment> moments = new ArrayList<>();
         careful(prompt, MomentList.class).forEach(m -> moments.addAll(m.moments()));

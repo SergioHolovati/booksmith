@@ -45,6 +45,21 @@ class OutlineController {
                 .toList());
     }
 
+    /** O esqueleto aprovado: um capítulo vazio por item, com o título e o plano (o que deve acontecer). */
+    @PostMapping("/skeleton")
+    @ResponseStatus(HttpStatus.CREATED)
+    ImportPlan skeleton(@PathVariable UUID bookId, @RequestBody @Valid SkeletonRequest request) {
+        return importService.createSkeleton(currentUser.id(), bookId, request.chapters().stream()
+                .map(c -> new com.booksmith.manuscript.internal.ImportService.SkeletonChapter(c.title(), c.plan()))
+                .toList());
+    }
+
+    record SkeletonChapter(@Size(max = 300) String title, @Size(max = 2000) String plan) {
+    }
+
+    record SkeletonRequest(@NotNull @Size(min = 1, max = 80) List<@Valid @NotNull SkeletonChapter> chapters) {
+    }
+
     record PreviewRequest(@NotNull @Size(max = 40_000) String text) {
     }
 

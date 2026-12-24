@@ -6,6 +6,7 @@ import com.booksmith.assist.internal.BookTextsService;
 import com.booksmith.assist.internal.CharacterSuggestionService;
 import com.booksmith.assist.internal.CoverIdeasService;
 import com.booksmith.assist.internal.PunctuationService;
+import com.booksmith.assist.internal.SkeletonService;
 import com.booksmith.assist.internal.TimelineSuggestionService;
 import com.booksmith.assist.internal.TranscriptionService;
 import com.booksmith.assist.internal.ReviewService;
@@ -35,6 +36,7 @@ class AssistController {
     private final CharacterSuggestionService characterSuggestions;
     private final CoverIdeasService coverIdeas;
     private final TimelineSuggestionService timelineSuggestions;
+    private final SkeletonService skeletons;
     private final PunctuationService punctuation;
     private final TranscriptionService transcription;
     private final CurrentUser currentUser;
@@ -121,6 +123,29 @@ class AssistController {
     }
 
     /** {@code characterId}: só a linha do tempo desse personagem; sem ele, a do livro todo. */
+    /** Montar o esqueleto do livro com o modelo mais preciso: propõe os próximos capítulos; nada é criado. */
+    @PostMapping("/books/{bookId}/skeleton")
+    SkeletonService.Result skeleton(@org.springframework.web.bind.annotation.PathVariable UUID bookId,
+                                    @RequestBody @jakarta.validation.Valid SkeletonRequest request) {
+        return skeletons.propose(currentUser.id(), bookId,
+                new SkeletonService.Request(request.premise(), request.chapters(), request.structure(), request.wishes()));
+    }
+
+    /** Quantos esqueletos ainda cabem na semana (0 no Grátis). */
+    record SkeletonQuota(int remaining) {
+    }
+
+    @org.springframework.web.bind.annotation.GetMapping("/skeleton/quota")
+    SkeletonQuota skeletonQuota() {
+        return new SkeletonQuota(skeletons.remaining(currentUser.id()));
+    }
+
+    record SkeletonRequest(@jakarta.validation.constraints.Size(max = 3000) String premise,
+                           @jakarta.validation.constraints.Min(3) @jakarta.validation.constraints.Max(40) Integer chapters,
+                           @jakarta.validation.constraints.Size(max = 120) String structure,
+                           @jakarta.validation.constraints.Size(max = 500) String wishes) {
+    }
+
     record TimelineRequest(UUID bookId, UUID characterId) {
     }
 

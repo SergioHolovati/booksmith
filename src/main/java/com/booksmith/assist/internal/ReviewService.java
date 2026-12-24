@@ -454,6 +454,7 @@ public class ReviewService {
         material.add(Section.of("Sinopse do livro", content.synopsis()));
         material.add(Section.list(Prompts.AUTHOR_NOTES, manuscripts.openNotes(ownerId, bookId)));
         material.add(Section.list(Prompts.OPEN_PLOTS, notes.openPlots(ownerId, bookId)));
+        material.add(Section.of(Prompts.CHAPTER_PLAN, planOf(ownerId, bookId, chapter.chapterId())));
         if (book.universeId() != null) {
             // Só as fichas de quem aparece no livro: o resto só distrai a revisão
             Universes.Brief brief = universes.briefFor(book.universeId(), bookText(book));
@@ -467,6 +468,12 @@ public class ReviewService {
         material.add(Section.of("O livro inteiro, menos o capítulo revisado (que vem depois, entre marcas)",
                 otherChapters(book.chapters(), chapter, BOOK_CONTEXT)));
         return material;
+    }
+
+    /** O plano do capítulo ("o que deve acontecer"), ou null. */
+    private String planOf(UUID ownerId, UUID bookId, UUID chapterId) {
+        return manuscripts.plans(ownerId, bookId).stream().filter(p -> p.chapterId().equals(chapterId))
+                .map(Manuscripts.ChapterPlan::plan).findFirst().orElse(null);
     }
 
     /** O texto do livro todo, para saber quem aparece nele. */

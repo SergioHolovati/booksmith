@@ -316,4 +316,14 @@ class ChapterServiceTest {
                 .isInstanceOf(ApiException.class).hasMessageContaining("fora");
         verify(chapterRepository, never()).saveAndFlush(any());
     }
+
+    @Test
+    void thePlanIsTrimmedEmptyMeansNoneAndTooLongIsRefused() {
+        org.assertj.core.api.Assertions.assertThat(ChapterService.cleanPlan("  Lia acha a carta.  ")).isEqualTo("Lia acha a carta.");
+        org.assertj.core.api.Assertions.assertThat(ChapterService.cleanPlan("   ")).isNull();
+        org.assertj.core.api.Assertions.assertThat(ChapterService.cleanPlan(null)).isNull();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> ChapterService.cleanPlan("a".repeat(ChapterService.MAX_PLAN + 1)))
+                .isInstanceOfSatisfying(com.booksmith.common.error.ApiException.class,
+                        e -> org.assertj.core.api.Assertions.assertThat(e.getCode()).isEqualTo("plan_too_long"));
+    }
 }

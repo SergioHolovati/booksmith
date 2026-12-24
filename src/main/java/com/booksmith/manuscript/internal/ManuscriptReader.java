@@ -122,6 +122,19 @@ class ManuscriptReader implements Manuscripts {
 
     @Override
     @Transactional(readOnly = true)
+    public List<ChapterPlan> plans(UUID ownerId, UUID bookId) {
+        BookService.BookDetail detail = bookService.get(ownerId, bookId);
+        List<ChapterPlan> plans = new ArrayList<>();
+        int number = 0;
+        for (Chapter chapter : detail.chapters()) {
+            // A posição guardada começa em 0; para o autor e a IA, capítulo 1, 2…
+            plans.add(new ChapterPlan(chapter.getId(), ++number, chapter.getTitle(), chapter.getPlan(),
+                    chapter.getWordCount()));
+        }
+        return plans;
+    }
+
+    @Override
     public List<String> openNotes(UUID ownerId, UUID bookId) {
         BookService.BookDetail detail = bookService.get(ownerId, bookId);
         List<String> notes = new ArrayList<>();

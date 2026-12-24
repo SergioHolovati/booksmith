@@ -153,6 +153,20 @@ public interface IdeaModel {
     ChapterDraft rewriteChapter(Prompt prompt);
 
     /**
+     * "Montar o esqueleto": os capítulos do livro, cada um com título e o que acontece nele (saída estruturada), a
+     * partir da premissa e do que o livro já tem. Nada é criado: o autor revisa e escolhe. Falha → 503.
+     */
+    Skeleton skeleton(Prompt prompt);
+
+    /** {@code plan}: o que acontece no capítulo, em 2 a 4 frases. */
+    record PlannedChapter(String title, String plan) {
+    }
+
+    /** {@code note}: em uma ou duas frases, a lógica da estrutura (onde ficam a virada, o clímax…). */
+    record Skeleton(List<PlannedChapter> chapters, String note) {
+    }
+
+    /**
      * @param paragraphs o capítulo inteiro reescrito, um parágrafo por item, na ordem
      * @param summary    em duas ou três frases, o que mudou (tom, o que entrou e onde)
      */

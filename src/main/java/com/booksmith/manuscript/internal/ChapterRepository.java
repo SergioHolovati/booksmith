@@ -37,6 +37,11 @@ public interface ChapterRepository extends JpaRepository<Chapter, UUID> {
     @Query(value = "update manuscript.chapters set form = :form where id = :id", nativeQuery = true)
     int setForm(UUID id, String form);
 
+    /** O plano do capítulo, sem mudar a versão (o editor aberto continua salvando). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = "update manuscript.chapters set plan = :plan where id = :id", nativeQuery = true)
+    int setPlan(UUID id, String plan);
+
     /** Há capítulo concluído no livro (a capa com IA abre). */
     boolean existsByBookIdAndDeletedAtIsNullAndCompletedAtIsNotNull(UUID bookId);
 

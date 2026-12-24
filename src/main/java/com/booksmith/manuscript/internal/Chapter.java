@@ -45,6 +45,9 @@ public class Chapter {
     /** Forma do poema (V89), id do catálogo do tipo: "soneto", "sextilha"…; null = sem forma (verso livre). */
     private String form;
 
+    /** O plano do capítulo (V95): o que deve acontecer nele, até {@code ChapterService.MAX_PLAN} caracteres; null = sem. */
+    private String plan;
+
     /** Desenho da página no livro ilustrado (V35), JSON de {@link com.booksmith.manuscript.api.PageDesign}; null = padrão. */
     @Column(columnDefinition = "jsonb")
     @ColumnTransformer(write = "?::jsonb")
