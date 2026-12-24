@@ -122,6 +122,22 @@ public class ShelfNotifier {
                 siteUrl + "/estante/biblioteca");
     }
 
+    /** Capítulo agendado que não saiu na hora: avisa o autor com o motivo e o link do painel de publicação. */
+    public void scheduleFailed(UUID ownerId, UUID bookId, String workTitle, String reason) {
+        executor.execute(() -> {
+            try {
+                users.email(ownerId).ifPresent(address -> {
+                    String locale = users.locale(ownerId).orElse(null);
+                    email.sendNotice(address, AppMessages.get(locale, "shelf.schedule_failed.title", workTitle),
+                            AppMessages.get(locale, "shelf.schedule_failed.body", workTitle,
+                                    reason == null ? "" : reason, siteUrl + "/books/" + bookId + "/publicar"));
+                });
+            } catch (RuntimeException e) {
+                log.warn("Aviso de agenda que falhou não saiu para userId {}: {}", ownerId, e.getMessage());
+            }
+        });
+    }
+
     /**
      * Comentário novo numa obra: avisa o autor por e-mail, no máximo uma vez a cada 12 horas por obra e só se ele já
      * viu os comentários desde o último aviso (quem não abriu não recebe outro). Não avisa comentário do próprio

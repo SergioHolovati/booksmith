@@ -93,7 +93,12 @@ public class ShelfReading {
      * A ficha da obra; {@code reader} vem preenchido só para quem está logado. {@code ornament}: o ornamento de canto
      * da diagramação do livro ({@code none}, {@code classic}…); nulo na obra publicada antes dele.
      */
-    public record WorkDetail(WorkCard work, List<ChapterRef> chapters, ReaderState reader, String ornament) {
+    public record WorkDetail(WorkCard work, List<ChapterRef> chapters, ReaderState reader, String ornament,
+                             Instant nextChapterAt) {
+
+        public WorkDetail(WorkCard work, List<ChapterRef> chapters, ReaderState reader, String ornament) {
+            this(work, chapters, reader, ornament, null);
+        }
     }
 
     /** O que é da pessoa logada nesta obra. {@code lastChapter}: o número do capítulo onde parou (0 = não leu). */
@@ -257,7 +262,14 @@ public class ShelfReading {
                     }
                 })
                 .list();
-        return new WorkDetail(card, chapters, readerId == null ? null : readerState(card, readerId), ornament(card.id()));
+        // O próximo capítulo agendado: só a data (título e texto ficam com o autor até a hora)
+        Instant next = jdbc.sql("""
+                        select min(release_at) from shelf.scheduled_chapters where work_id = :work and failed_at is null
+                        """)
+                .param("work", card.id()).query(java.sql.Timestamp.class).list().stream()
+                .filter(java.util.Objects::nonNull).map(java.sql.Timestamp::toInstant).findFirst().orElse(null);
+        return new WorkDetail(card, chapters, readerId == null ? null : readerState(card, readerId), ornament(card.id()),
+                next);
     }
 
     @Transactional(readOnly = true)

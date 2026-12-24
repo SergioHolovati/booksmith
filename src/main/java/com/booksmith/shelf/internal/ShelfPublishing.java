@@ -169,6 +169,10 @@ public class ShelfPublishing {
             String html = publishChapter(workId, chapter, now, images, ("POETRY".equals(book.genre()) || "CORDEL".equals(book.genre())));
             checkPlagiarism(ownerId, workId, chapter, html);
         }
+        // Publicado agora (à mão ou pelo agendamento): sai da agenda
+        jdbc.sql("delete from shelf.scheduled_chapters where work_id = :work and source_chapter_id in (:ids)")
+                .param("work", workId).param("ids", chosen.stream().map(Manuscripts.ChapterContent::chapterId).toList())
+                .update();
         glossary.rebuild(workId, book.universeId());
         checkRating(ownerId, workId, book.title(), rating, warnings, Boolean.TRUE.equals(request.contestRating()));
         announce(ownerId, workId, book.title(), before);
@@ -261,6 +265,17 @@ public class ShelfPublishing {
 
     private UUID bookIdOf(UUID workId) {
         return jdbc.sql("select book_id from shelf.works where id = :id").param("id", workId).query(UUID.class).single();
+    }
+
+    /**
+     * Agendamento: publica os capítulos da vez com a ficha atual da obra (classificação, avisos, etiquetas). Passa pelas
+     * mesmas conferências da publicação à mão; recusa lança a mesma {@link ApiException}.
+     */
+    @Transactional
+    public void release(UUID ownerId, UUID bookId, List<UUID> chapterIds) {
+        WorkRow work = work(bookId).orElseThrow(ShelfPublishing::notPublished);
+        publish(ownerId, bookId, new Request(work.rating(), work.warnings(), work.tags(), work.aiUse(), work.status(),
+                work.visibility(), chapterIds, null));
     }
 
     /** Tira a obra inteira da Estante: comentários, curtidas e o lugar nas bibliotecas vão junto. */

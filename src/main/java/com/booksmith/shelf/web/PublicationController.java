@@ -5,6 +5,7 @@ import com.booksmith.identity.api.CurrentUser;
 import com.booksmith.shelf.internal.ShelfBeta;
 import com.booksmith.shelf.internal.ShelfFeedback;
 import com.booksmith.shelf.internal.ShelfPublishing;
+import com.booksmith.shelf.internal.ShelfSchedule;
 import com.booksmith.shelf.internal.ShelfStats;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -33,6 +34,7 @@ class PublicationController {
     private final ShelfFeedback feedback;
     private final ShelfStats stats;
     private final ShelfBeta beta;
+    private final ShelfSchedule schedule;
     private final CurrentUser currentUser;
 
     /** 204 quando o livro ainda não foi publicado. */
@@ -49,6 +51,26 @@ class PublicationController {
         return stats.of(currentUser.id(), bookId)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /** A agenda: os capítulos que saem sozinhos na data marcada (e os que não saíram, com o motivo). */
+    @GetMapping("/schedule")
+    List<ShelfSchedule.Item> schedule(@PathVariable UUID bookId) {
+        return schedule.list(currentUser.id(), bookId);
+    }
+
+    /** Troca a agenda inteira. */
+    @PutMapping("/schedule")
+    List<ShelfSchedule.Item> replaceSchedule(@PathVariable UUID bookId, @RequestBody ScheduleRequest request) {
+        return schedule.replace(currentUser.id(), bookId, request.items());
+    }
+
+    @DeleteMapping("/schedule/{chapterId}")
+    List<ShelfSchedule.Item> cancelSchedule(@PathVariable UUID bookId, @PathVariable UUID chapterId) {
+        return schedule.cancel(currentUser.id(), bookId, chapterId);
+    }
+
+    record ScheduleRequest(List<ShelfSchedule.Entry> items) {
     }
 
     /** Leitura beta: o link de convite ativo e quem entrou. */
