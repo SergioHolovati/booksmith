@@ -11,7 +11,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
-import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
@@ -26,7 +25,6 @@ import java.util.function.Supplier;
 public class AiUsage {
 
     /** Quanto um pedido espera na fila antes de desistir. */
-    static final Duration QUEUE_WAIT = Duration.ofMinutes(2);
     /** Por quanto tempo uma revisão aberta aceita chamadas. */
     static final Duration REVIEW_TTL = Duration.ofHours(2);
     /** O registro de cada chamada da revisão; não conta na cota (conta a revisão aberta). */
@@ -39,25 +37,25 @@ public class AiUsage {
     private final SuggestionLogRepository repository;
     private final ReviewRunRepository runs;
     private final Clock clock;
-    private final Semaphore gate;
+    private final AiQueue queue;
     /** O plano de cada conta (null nos testes: vale o limite do servidor). */
     private final Entitlements entitlements;
 
     public AiUsage(IdeaModel model, AiProperties properties, SuggestionLogRepository repository,
                    ReviewRunRepository runs, Clock clock) {
-        this(model, properties, repository, runs, clock, null);
+        this(model, properties, repository, runs, clock, null, new AiQueue(AiQueueProperties.defaults(), null));
     }
 
     @Autowired
     public AiUsage(IdeaModel model, AiProperties properties, SuggestionLogRepository repository,
-                   ReviewRunRepository runs, Clock clock, Entitlements entitlements) {
+                   ReviewRunRepository runs, Clock clock, Entitlements entitlements, AiQueue queue) {
         this.entitlements = entitlements;
         this.model = model;
         this.properties = properties;
         this.repository = repository;
         this.runs = runs;
         this.clock = clock;
-        this.gate = new Semaphore(Math.max(1, properties.concurrency()), true);
+        this.queue = queue;
     }
 
     public IdeaModel model() {
@@ -195,26 +193,18 @@ public class AiUsage {
      */
     public <T> T run(UUID ownerId, String kind, String field, String mode, Supplier<T> call,
                      java.util.function.ToIntFunction<T> count) {
-        boolean acquired;
-        try {
-            acquired = gate.tryAcquire(QUEUE_WAIT.toSeconds(), TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw busy().causedBy(e);
-        }
-        if (!acquired) {
-            throw busy();
-        }
-        T result;
-        long started = System.nanoTime();
-        AiCallContext.open(ownerId);
-        try {
-            result = call.get();
-        } finally {
-            AiCallContext.close();
-            gate.release();
-        }
-        int durationMs = (int) TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+        long[] started = {0};
+        T result = queue.run(ownerId, kind, () -> {
+            // Só o tempo da chamada (a espera na fila aparece no Monitoramento)
+            started[0] = System.nanoTime();
+            AiCallContext.open(ownerId);
+            try {
+                return call.get();
+            } finally {
+                AiCallContext.close();
+            }
+        });
+        int durationMs = (int) TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started[0]);
         int items = count.applyAsInt(result);
         repository.save(SuggestionLog.builder()
                 .userId(ownerId).kind(kind).field(field).mode(mode)
@@ -225,8 +215,4 @@ public class AiUsage {
         return result;
     }
 
-    private static ApiException busy() {
-        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "ai_busy",
-                "A IA está ocupada com outros pedidos. Tente de novo em um minuto.");
-    }
 }

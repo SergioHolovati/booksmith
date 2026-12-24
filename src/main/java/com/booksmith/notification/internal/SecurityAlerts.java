@@ -102,6 +102,9 @@ public class SecurityAlerts {
             case PROVIDER_NO_CREDIT -> properties.providerNoCreditPerHour();
             case STORAGE_FULL -> properties.storageFullPerHour();
             case MEMORY_HIGH -> properties.memoryHighPerHour();
+            case AI_QUEUE_SLOW -> properties.aiQueueSlowPerHour();
+            case AI_BUSY -> properties.aiBusyPerHour();
+            case AI_PROVIDER_LIMIT -> properties.aiProviderLimitPerHour();
         };
     }
 
@@ -122,6 +125,12 @@ public class SecurityAlerts {
                     + "a pessoa foi orientada a apagar imagens ou falar com o suporte)";
             case MEMORY_HIGH -> "memória da API acima de 85% por 10 minutos, mesmo depois da coleta de lixo: possível "
                     + "vazamento (veja Monitoramento no backoffice; reiniciar a API alivia até achar a causa)";
+            case AI_QUEUE_SLOW -> "chamadas à IA esperando demais na fila: ela está enchendo (veja Fila da IA no "
+                    + "Monitoramento; suba AI_FAST_CONCURRENCY ou AI_SLOW_CONCURRENCY no .env)";
+            case AI_BUSY -> "pessoas recebendo \"IA ocupada\" porque a fila encheu (veja Fila da IA no Monitoramento; "
+                    + "suba AI_FAST_CONCURRENCY ou AI_SLOW_CONCURRENCY no .env)";
+            case AI_PROVIDER_LIMIT -> "a Anthropic recusando por limite de pedidos da conta (suba o nível da conta no "
+                    + "painel da Anthropic antes de aumentar as filas)";
         };
     }
 

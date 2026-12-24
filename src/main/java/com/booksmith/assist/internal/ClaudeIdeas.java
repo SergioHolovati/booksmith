@@ -295,6 +295,11 @@ class ClaudeIdeas implements IdeaModel {
                     .flatMap(block -> block.text().stream())
                     .map(typed -> typed.text())
                     .toList();
+        } catch (com.anthropic.errors.RateLimitException e) {
+            // Limite de pedidos da conta na Anthropic (o SDK já tentou de novo): a fila avisa a equipe
+            log.warn("API do Claude recusou por limite da conta: {}", e.getMessage());
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, AiQueue.PROVIDER_LIMIT,
+                    "A IA está muito procurada agora. Tente de novo em um minuto.").causedBy(e);
         } catch (AnthropicException e) {
             log.warn("API do Claude falhou: {}", e.getMessage());
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "ai_unavailable",

@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * @param provider    {@code anthropic} (API do Claude) ou {@code off}
  * @param dailyLimit  pedidos por pessoa em 24 horas
- * @param concurrency pedidos à IA ao mesmo tempo, somando todas as pessoas (os demais esperam na fila)
+ * @param concurrency não é mais usado: desde 24/12/2026 as filas são as de {@link AiQueueProperties}
  */
 @ConfigurationProperties("booksmith.ai")
 public record AiProperties(String provider, int dailyLimit, int concurrency, Anthropic anthropic,

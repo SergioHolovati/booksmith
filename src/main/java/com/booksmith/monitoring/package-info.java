@@ -6,7 +6,7 @@
  * <p>Também as métricas de produto ({@code ProductMetrics}): contagens agregadas lidas, só para leitura, das tabelas
  * dos outros módulos (escrita, livros, universo, continuidade, IA e planos).
  */
-@ApplicationModule(displayName = "Monitoramento", allowedDependencies = {"common", "identity :: api"})
+@ApplicationModule(displayName = "Monitoramento", allowedDependencies = {"common", "identity :: api", "assist :: api"})
 package com.booksmith.monitoring;
 
 import org.springframework.modulith.ApplicationModule;

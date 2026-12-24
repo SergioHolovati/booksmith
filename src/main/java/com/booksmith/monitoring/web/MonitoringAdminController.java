@@ -25,6 +25,7 @@ class MonitoringAdminController {
     private final TrafficStore store;
     private final com.booksmith.monitoring.internal.ProviderCreditWatch providerCredit;
     private final MemoryWatch memory;
+    private final com.booksmith.assist.api.AiQueueStats aiQueue;
     private final UserDirectory users;
     private final CurrentStaff currentStaff;
 
@@ -36,7 +37,7 @@ class MonitoringAdminController {
                       List<TrafficReport.RouteStat> routes, List<TrafficReport.IpStat> addresses, List<UserView> users,
                       List<TrafficReport.Ranked> probes, Map<String, Long> incidents,
                       List<com.booksmith.monitoring.internal.ProviderCreditWatch.ProviderAlert> providers,
-                      MemoryWatch.Report memory) {
+                      MemoryWatch.Report memory, com.booksmith.assist.api.AiQueueStats.Report aiQueue) {
     }
 
     @GetMapping
@@ -50,7 +51,8 @@ class MonitoringAdminController {
                 })
                 .toList();
         return new ReportView(report.hours(), report.totals(), report.series(), report.routes(), report.addresses(),
-                active, report.probes(), report.incidents(), providerCredit.recent(), memory.report());
+                active, report.probes(), report.incidents(), providerCredit.recent(), memory.report(),
+                aiQueue.report());
     }
 
     private static UUID parse(String id) {
