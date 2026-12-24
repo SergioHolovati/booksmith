@@ -65,6 +65,10 @@ class ReviewServiceTest {
         when(manuscripts.bookContent(owner, book)).thenReturn(new Manuscripts.BookContent(book, "Café em Vel",
                 "Lia herda um café que guarda memórias.", "pt-BR", false, null, null, universe, List.of()));
         when(manuscripts.openNotes(owner, book)).thenReturn(List.of("Cap. 2: Tomás esconde o bilhete"));
+        // Como no banco: o capítulo revisado sem plano (null) ao lado de um com plano (era 500 na revisão, 24/12)
+        when(manuscripts.plans(owner, book)).thenReturn(List.of(
+                new Manuscripts.ChapterPlan(chapter1, 1, "A chegada", "Lia chega a Vel", 10),
+                new Manuscripts.ChapterPlan(chapter2, 2, "A carta", null, 12)));
         when(universes.vocabulary(universe)).thenReturn(Set.of("Vel", "Tomás", "Lia"));
         when(universes.brief(eq(universe), any())).thenReturn(new Universes.Brief("Vel", List.of(),
                 List.of("Tomás (antagonista) — aparência: Olhos verdes"), List.of(), List.of(), List.of(), List.of()));

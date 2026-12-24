@@ -472,8 +472,9 @@ public class ReviewService {
 
     /** O plano do capítulo ("o que deve acontecer"), ou null. */
     private String planOf(UUID ownerId, UUID bookId, UUID chapterId) {
-        return manuscripts.plans(ownerId, bookId).stream().filter(p -> p.chapterId().equals(chapterId))
-                .map(Manuscripts.ChapterPlan::plan).findFirst().orElse(null);
+        // Capítulo sem plano: o plano é null, e findFirst() não aceita elemento null (era 500 na revisão)
+        return manuscripts.plans(ownerId, bookId).stream().filter(p -> chapterId.equals(p.chapterId()))
+                .findFirst().map(Manuscripts.ChapterPlan::plan).orElse(null);
     }
 
     /** O texto do livro todo, para saber quem aparece nele. */
