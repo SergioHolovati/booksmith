@@ -48,6 +48,7 @@ class ShelfRulesTest {
     void countsWordsWithoutTheMarkup() {
         assertThat(ShelfRules.words("<p>Era uma <em>vez</em> um dragão.</p>\n<p class=\"scene-break\"></p>")).isEqualTo(5);
         assertThat(ShelfRules.words("")).isZero();
+        assertThat(ShelfRules.words("<p class=\"blank\">&#160;</p><p>&nbsp;</p>")).isZero();
         assertThat(ShelfRules.chapterTitle(" ", 3)).isEqualTo("Capítulo 3");
     }
 

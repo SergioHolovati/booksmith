@@ -131,7 +131,9 @@ public final class ShelfRules {
 
     /** Palavras do HTML do capítulo (sem as marcas). */
     static int words(String html) {
-        String text = TAGS.matcher(html == null ? "" : html).replaceAll(" ").strip();
+        // O parágrafo em branco do editor sai como &#160;: espaço não é palavra (o capítulo vazio não publica)
+        String text = TAGS.matcher(html == null ? "" : html).replaceAll(" ")
+                .replaceAll("&#160;|&nbsp;|&#xa0;|\u00a0", " ").strip();
         return text.isEmpty() ? 0 : text.split("\\s+").length;
     }
 
