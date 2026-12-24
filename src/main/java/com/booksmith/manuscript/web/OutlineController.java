@@ -50,7 +50,7 @@ class OutlineController {
     @ResponseStatus(HttpStatus.CREATED)
     ImportPlan skeleton(@PathVariable UUID bookId, @RequestBody @Valid SkeletonRequest request) {
         return importService.createSkeleton(currentUser.id(), bookId, request.chapters().stream()
-                .map(c -> new com.booksmith.manuscript.internal.ImportService.SkeletonChapter(c.title(), c.plan()))
+                .map(c -> new ImportService.SkeletonChapter(c.title(), c.plan()))
                 .toList());
     }
 

@@ -136,7 +136,7 @@ class AssistController {
     record SkeletonQuota(int remaining, boolean paid) {
     }
 
-    @org.springframework.web.bind.annotation.GetMapping("/skeleton/quota")
+    @GetMapping("/skeleton/quota")
     SkeletonQuota skeletonQuota() {
         return new SkeletonQuota(skeletons.remaining(currentUser.id()), skeletons.paid(currentUser.id()));
     }
