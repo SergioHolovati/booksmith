@@ -51,7 +51,11 @@ class ClaudeIdeas implements IdeaModel {
         if (config.apiKey() == null || config.apiKey().isBlank()) {
             throw new IllegalStateException("booksmith.ai.provider=anthropic exige ANTHROPIC_API_KEY");
         }
-        this.client = AnthropicOkHttpClient.builder().apiKey(config.apiKey()).build();
+        var client = AnthropicOkHttpClient.builder().apiKey(config.apiKey());
+        if (config.baseUrl() != null && !config.baseUrl().isBlank()) {
+            client.baseUrl(config.baseUrl());
+        }
+        this.client = client.build();
         this.model = config.model();
         this.scriptModel = config.scriptModelOrDefault();
         this.scriptEffort = OutputConfig.Effort.HIGH;

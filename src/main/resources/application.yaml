@@ -234,6 +234,8 @@ booksmith:
       script-model: ${ANTHROPIC_SCRIPT_MODEL:claude-sonnet-5-5}
       # Planos pagos: furos e continuidade (algumas por semana) e "Reescrever o capítulo inteiro" no Sonnet
       precise-model: ${ANTHROPIC_PRECISE_MODEL:claude-sonnet-5-5}
+      # Vazio = a API oficial. Só o teste de carga aponta para uma IA falsa local (booksmith-tests/carga)
+      base-url: ${ANTHROPIC_BASE_URL:}
   # Ilustrações com IA (Estúdio Visual): flux (Black Forest Labs), fake (imagem de teste, sem custo) ou off.
   # Sem BFL_API_KEY, o flux fica desligado. Cerca de US$ 0,03 por retrato e US$ 0,045 por cena com referência.
   illustrations:

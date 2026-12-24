@@ -33,7 +33,7 @@ class ReviewServiceTest {
     private final Manuscripts manuscripts = mock(Manuscripts.class);
     private final Universes universes = mock(Universes.class);
     private final AiProperties properties = new AiProperties("anthropic", 10, 1,
-            new AiProperties.Anthropic("", "claude-opus-5-5", null, null), null);
+            new AiProperties.Anthropic("", "claude-opus-5-5", null, null, null), null);
     private final com.booksmith.manuscript.api.BookNotes notes = org.mockito.Mockito.mock(com.booksmith.manuscript.api.BookNotes.class);
     private final ReviewService service = new ReviewService(
             new AiUsage(model, properties, repository, runs, Clock.fixed(Instant.parse("2026-11-11T12:00:00Z"), ZoneOffset.UTC)),
@@ -530,7 +530,7 @@ class ReviewServiceTest {
                 .isInstanceOf(ApiException.class).hasMessageContaining("planos Escritor e Autor");
 
         AiProperties unlimited = new AiProperties("anthropic", 10, 1,
-                new AiProperties.Anthropic("", "claude-opus-5-5", null, null), Set.of(owner));
+                new AiProperties.Anthropic("", "claude-opus-5-5", null, null, null), Set.of(owner));
         ReviewService owners = new ReviewService(new AiUsage(model, unlimited, repository, runs,
                 Clock.fixed(Instant.parse("2026-11-11T12:00:00Z"), ZoneOffset.UTC)), manuscripts, universes, notes, TYPES);
         when(manuscripts.chapterBrief(owner, book, chapter2)).thenReturn(java.util.Optional.of(

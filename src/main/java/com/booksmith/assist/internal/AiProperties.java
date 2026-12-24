@@ -27,8 +27,9 @@ public record AiProperties(String provider, int dailyLimit, int concurrency, Ant
      *                    mesmo de {@code model}
      * @param preciseModel o modelo mais preciso dos planos pagos (furos e continuidade, reescrever o capítulo
      *                     inteiro); vazio = o mesmo de {@code model}
+     * @param baseUrl      endereço da API da Anthropic; vazio = o oficial. Só para o teste de carga (IA falsa no local)
      */
-    public record Anthropic(String apiKey, String model, String scriptModel, String preciseModel) {
+    public record Anthropic(String apiKey, String model, String scriptModel, String preciseModel, String baseUrl) {
 
         /** O modelo dos pedidos que precisam de mais precisão (planos pagos). */
         public String preciseModelOrDefault() {
