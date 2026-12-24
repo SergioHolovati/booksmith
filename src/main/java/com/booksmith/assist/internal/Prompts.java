@@ -371,7 +371,7 @@ final class Prompts {
     }
 
     private static final java.util.regex.Pattern FENCE =
-            java.util.regex.Pattern.compile("(?i)<\\s*/?\\s*(capitulo|pedido|material|livro)\\b[^>]*>");
+            java.util.regex.Pattern.compile("(?i)<\\s*/?\\s*(capitulo|pedido|material|livro|frase)\\b[^>]*>");
 
     /**
      * Tira do texto do autor as marcas que abrem ou fecham os blocos do pedido, para ele não escapar delas. Repete até

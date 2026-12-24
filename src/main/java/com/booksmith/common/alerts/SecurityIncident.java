@@ -37,6 +37,12 @@ public record SecurityIncident(Kind kind, String detail) {
          * Memória da API alta por 10 minutos seguidos, mesmo depois da coleta de lixo: possível vazamento
          * ({@code detail}: o percentual do heap ocupado).
          */
-        MEMORY_HIGH
+        MEMORY_HIGH,
+        /** Uma chamada à IA esperou demais na fila ({@code detail}: {@code fast} ou {@code slow}): a fila está enchendo. */
+        AI_QUEUE_SLOW,
+        /** Uma chamada à IA foi recusada por fila cheia, a pessoa viu "IA ocupada" ({@code detail}: a fila). */
+        AI_BUSY,
+        /** A Anthropic recusou por limite de pedidos da conta (429): é preciso subir o nível da conta lá. */
+        AI_PROVIDER_LIMIT
     }
 }

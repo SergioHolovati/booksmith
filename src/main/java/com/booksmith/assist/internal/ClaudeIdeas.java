@@ -214,6 +214,13 @@ class ClaudeIdeas implements IdeaModel {
         return ask(prompt, Answer.class).stream().findFirst().orElse(new Answer("", List.of()));
     }
 
+    /** Resposta curta: só a ação e os números dos capítulos. */
+    @Override
+    public VoiceAction voiceCommand(Prompt prompt) {
+        return ask(prompt, VoiceAction.class, model, 1_000L, null).stream().findFirst()
+                .orElse(new VoiceAction("unknown", null, null));
+    }
+
     /** Um pedido com saída estruturada no formato {@code type}; devolve cada bloco de texto já convertido. */
     private <T> List<T> ask(Prompt prompt, Class<T> type) {
         return ask(prompt, type, model, 16_000L, null);
@@ -288,6 +295,11 @@ class ClaudeIdeas implements IdeaModel {
                     .flatMap(block -> block.text().stream())
                     .map(typed -> typed.text())
                     .toList();
+        } catch (com.anthropic.errors.RateLimitException e) {
+            // Limite de pedidos da conta na Anthropic (o SDK já tentou de novo): a fila avisa a equipe
+            log.warn("API do Claude recusou por limite da conta: {}", e.getMessage());
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, AiQueue.PROVIDER_LIMIT,
+                    "A IA está muito procurada agora. Tente de novo em um minuto.").causedBy(e);
         } catch (AnthropicException e) {
             log.warn("API do Claude falhou: {}", e.getMessage());
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "ai_unavailable",

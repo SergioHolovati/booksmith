@@ -193,6 +193,10 @@ booksmith:
     storage-full-per-hour: ${ALERT_STORAGE_FULL_PER_HOUR:1}
     # Memória da API alta por 10 minutos (MemoryWatch): avisa na primeira medição alta da hora
     memory-high-per-hour: ${ALERT_MEMORY_HIGH_PER_HOUR:1}
+    # Fila da IA (AiQueue): esperas longas avisam antes de a fila recusar; recusa e limite da Anthropic, na primeira
+    ai-queue-slow-per-hour: ${ALERT_AI_QUEUE_SLOW_PER_HOUR:5}
+    ai-busy-per-hour: ${ALERT_AI_BUSY_PER_HOUR:1}
+    ai-provider-limit-per-hour: ${ALERT_AI_PROVIDER_LIMIT_PER_HOUR:1}
   # Versão em vigor dos termos de uso, termo de responsabilidade e política de privacidade (data da versão). Mudou o
   # texto? Troque a versão: quem já tem conta precisa aceitar de novo antes de seguir usando o app.
   terms:
@@ -210,7 +214,15 @@ booksmith:
     # Usos de IA por pessoa a cada 24 horas: uma revisão completa, um pedido de ideias ou uma pergunta conta um
     # Teto do servidor: o limite de cada pessoa vem do plano (Grátis 3 por semana, Escritor 3 e Autor 10 por dia)
     daily-limit: ${AI_DAILY_LIMIT:10}
+    # Desde 24/12/2026 a fila é a de queue (duas filas); fica só por compatibilidade
     concurrency: ${AI_CONCURRENCY:4}
+    # Filas das chamadas à IA, somando todas as pessoas (AiQueueProperties). O teto real é o limite de pedidos por
+    # minuto da conta na Anthropic: ao crescer, suba aqui e confira no Monitoramento (Fila da IA)
+    queue:
+      fast: ${AI_FAST_CONCURRENCY:16}
+      slow: ${AI_SLOW_CONCURRENCY:8}
+      slow-per-user: ${AI_SLOW_PER_USER:2}
+      slow-wait-seconds: ${AI_SLOW_WAIT_SECONDS:15}
     # Ids de conta sem limite de uso (separados por vírgula): a do dono, para testar
     unlimited-users: ${UNLIMITED_USERS:}
     anthropic:
