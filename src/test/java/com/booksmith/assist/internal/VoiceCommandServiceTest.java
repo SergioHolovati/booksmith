@@ -29,7 +29,9 @@ class VoiceCommandServiceTest {
     private final AiUsage usage = mock(AiUsage.class);
     private final IdeaModel model = mock(IdeaModel.class);
     private final Manuscripts manuscripts = mock(Manuscripts.class);
-    private final VoiceCommandService service = new VoiceCommandService(usage, manuscripts);
+    private final VoiceGuard guard = mock(VoiceGuard.class);
+    private final VoiceGuard.Slot slot = mock(VoiceGuard.Slot.class);
+    private final VoiceCommandService service = new VoiceCommandService(usage, manuscripts, guard);
 
     private static List<ChapterPlan> chapters(int n) {
         return java.util.stream.IntStream.rangeClosed(1, n)
@@ -38,6 +40,7 @@ class VoiceCommandServiceTest {
     }
 
     private void answer(VoiceAction action) {
+        when(guard.acquire(OWNER)).thenReturn(slot);
         when(usage.model()).thenReturn(model);
         when(usage.run(eq(OWNER), eq("voice"), anyString(), anyString(), any(Supplier.class), any()))
                 .thenAnswer(i -> ((Supplier<Object>) i.getArgument(4)).get());
@@ -52,7 +55,8 @@ class VoiceCommandServiceTest {
         var command = service.interpret(OWNER, BOOK, "lê pra mim os dois últimos", 4);
 
         assertThat(command).isEqualTo(new VoiceCommandService.Command("read", 9, 10));
-        verify(usage).requireVoiceAvailable(OWNER);
+        verify(usage).requireEnabled();
+        verify(slot).close();
         verify(model).voiceCommand(argThat(p -> p.user().contains("3. O farol") && p.user().contains("Capítulo atual: 4")
                 && p.user().contains("<frase>lê pra mim os dois últimos</frase>")));
     }
@@ -78,7 +82,19 @@ class VoiceCommandServiceTest {
         assertThatThrownBy(() -> service.interpret(OWNER, BOOK, "a".repeat(VoiceCommandService.MAX_TEXT + 1), null))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("voice_text_invalid"));
         verify(manuscripts, never()).plans(any(), any());
+        verify(guard, never()).acquire(any());
         verify(usage, never()).run(any(), anyString(), anyString(), anyString(), any(Supplier.class), any());
+    }
+
+    @Test
+    void slotIsFreedEvenWhenTheAiFails() {
+        when(manuscripts.plans(OWNER, BOOK)).thenReturn(chapters(2));
+        answer(null);
+        when(model.voiceCommand(any())).thenThrow(new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                "ai_unavailable", "fora"));
+
+        assertThatThrownBy(() -> service.interpret(OWNER, BOOK, "leia algo", null)).isInstanceOf(ApiException.class);
+        verify(slot).close();
     }
 
     @Test

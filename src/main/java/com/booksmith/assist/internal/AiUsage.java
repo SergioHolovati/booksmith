@@ -112,19 +112,11 @@ public class AiUsage {
         }
     }
 
-    /** Comandos por voz por dia: bem acima do uso normal, só para segurar abuso. */
-    static final int VOICE_DAILY = 300;
-
-    /** Desligada → 503 {@code ai_disabled}; passou do teto do dia → 429 {@code voice_limit}. Não usa a cota de IA. */
-    public void requireVoiceAvailable(UUID ownerId) {
+    /** Desligada → 503 {@code ai_disabled}. O comando por voz não usa a cota (os tetos dele ficam no {@link VoiceGuard}). */
+    public void requireEnabled() {
         if (!enabled()) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "ai_disabled",
                     "As sugestões de IA estão desligadas neste servidor.");
-        }
-        Instant dayAgo = Instant.now(clock).minus(Duration.ofDays(1));
-        if (repository.countByUserIdAndKindAndCreatedAtAfter(ownerId, VOICE_KIND, dayAgo) >= VOICE_DAILY) {
-            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "voice_limit",
-                    "Muitos comandos de voz hoje. Use os botões de leitura ou tente amanhã.");
         }
     }
 

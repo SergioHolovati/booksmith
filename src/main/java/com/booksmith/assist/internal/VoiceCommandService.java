@@ -44,10 +44,12 @@ public class VoiceCommandService {
 
     private final AiUsage usage;
     private final Manuscripts manuscripts;
+    private final VoiceGuard guard;
 
-    public VoiceCommandService(AiUsage usage, Manuscripts manuscripts) {
+    VoiceCommandService(AiUsage usage, Manuscripts manuscripts, VoiceGuard guard) {
         this.usage = usage;
         this.manuscripts = manuscripts;
+        this.guard = guard;
     }
 
     /** A ação conferida; {@code from}/{@code to} sempre dentro do livro (ou null). */
@@ -57,7 +59,7 @@ public class VoiceCommandService {
     /**
      * @param current o capítulo aberto ou em leitura (1 = o primeiro), ou null
      * @throws ApiException 422 {@code voice_text_invalid}; 404 livro de outra pessoa; 503 IA desligada;
-     *                      429 {@code voice_limit}
+     *                      429 {@code voice_busy}, {@code voice_too_fast} ou {@code voice_limit}
      */
     public Command interpret(UUID ownerId, UUID bookId, String text, Integer current) {
         String spoken = text == null ? "" : text.strip();
@@ -66,13 +68,15 @@ public class VoiceCommandService {
                     .withArgs(MAX_TEXT);
         }
         List<ChapterPlan> chapters = manuscripts.plans(ownerId, bookId);
-        usage.requireVoiceAvailable(ownerId);
+        usage.requireEnabled();
         Integer at = current != null && current >= 1 && current <= chapters.size() ? current : null;
         IdeaModel model = usage.model();
         IdeaModel.Prompt prompt = new IdeaModel.Prompt(SYSTEM, request(chapters, at, spoken), 0.0);
-        VoiceAction answer = usage.run(ownerId, AiUsage.VOICE_KIND, "command", "interpret",
-                () -> model.voiceCommand(prompt), a -> 1);
-        return check(answer, chapters.size());
+        try (VoiceGuard.Slot ignored = guard.acquire(ownerId)) {
+            VoiceAction answer = usage.run(ownerId, AiUsage.VOICE_KIND, "command", "interpret",
+                    () -> model.voiceCommand(prompt), a -> 1);
+            return check(answer, chapters.size());
+        }
     }
 
     static String request(List<ChapterPlan> chapters, Integer current, String spoken) {
