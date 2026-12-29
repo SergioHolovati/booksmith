@@ -109,7 +109,7 @@ class VideoToolsTest {
         assertThat(size).isEqualTo(12);
         assertThat(Files.readAllBytes(out)).startsWith("xxxxftyp".getBytes(StandardCharsets.US_ASCII));
         assertThat(calls).containsExactly("POST /films", "PUT /films/abc/scenes/0 2", "PUT /films/abc/scenes/1 1",
-                "POST /films/abc/render {\"captions\":[\"— Mais um dia.\",\"\"]}", "GET /films/abc",
+                "POST /films/abc/render {\"captions\":[\"— Mais um dia.\",\"\"],\"finish\":\"none\"}", "GET /films/abc",
                 "DELETE /films/abc");
     }
 

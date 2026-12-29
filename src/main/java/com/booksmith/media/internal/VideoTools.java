@@ -134,8 +134,7 @@ class VideoTools {
             List<String> captions = clips.stream().map(c -> c.caption() == null ? "" : c.caption()).toList();
             HttpResponse<byte[]> rendered = send(HttpRequest.newBuilder(URI.create(film + "/render"))
                     .timeout(FILM_TIMEOUT).header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(Map.of("captions", captions,
-                            "finish", finish.name().toLowerCase(java.util.Locale.ROOT)))))
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(renderBody(captions, finish))))
                     .build());
             if (rendered.statusCode() != 200) {
                 log.warn("videotools: montagem respondeu {}: {}", rendered.statusCode(),
@@ -154,6 +153,14 @@ class VideoTools {
         } finally {
             close(film);
         }
+    }
+
+    /** O pedido da montagem: as legendas e o acabamento, nessa ordem. */
+    static Map<String, Object> renderBody(List<String> captions, com.booksmith.media.api.VideoStorage.Finish finish) {
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("captions", captions);
+        body.put("finish", finish.name().toLowerCase(java.util.Locale.ROOT));
+        return body;
     }
 
     /** A montagem some do montador (falha aqui só fica no log: ele apaga sozinho as esquecidas). */
