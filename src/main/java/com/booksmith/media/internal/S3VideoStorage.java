@@ -155,6 +155,21 @@ class S3VideoStorage implements VideoStorage {
      */
     @Override
     public String film(UUID ownerId, List<FilmScene> scenes) {
+        return film(ownerId, scenes, Finish.NONE);
+    }
+
+    @Override
+    public java.util.Optional<byte[]> lastFrame(String url) {
+        try {
+            return read(url).flatMap(tools::lastFrame);
+        } catch (RuntimeException e) {
+            log.info("Último quadro de {}: não saiu ({})", url, e.getMessage());
+            return java.util.Optional.empty();
+        }
+    }
+
+    @Override
+    public String film(UUID ownerId, List<FilmScene> scenes, Finish finish) {
         Path work = null;
         try {
             work = Files.createTempDirectory("film-");
@@ -165,7 +180,7 @@ class S3VideoStorage implements VideoStorage {
                 clips.add(new VideoTools.Clip(clip, scenes.get(i).caption()));
             }
             Path film = work.resolve("filme.mp4");
-            long size = tools.film(clips, film);
+            long size = tools.film(clips, film, finish == null ? Finish.NONE : finish);
             if (size > MAX_FILM_BYTES || !isMp4(film)) {
                 throw VideoTools.filmFailed();
             }

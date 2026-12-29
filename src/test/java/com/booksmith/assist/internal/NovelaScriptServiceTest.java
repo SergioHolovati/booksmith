@@ -227,4 +227,17 @@ class NovelaScriptServiceTest {
         assertThat(NovelaScriptService.upTo(List.of(longer), 15)).containsExactly(longer);
         assertThat(NovelaScriptService.SHORT_SCENES_RULE.formatted(5)).contains("no máximo 5 segundos");
     }
+
+    @Test
+    void twoCutsInARowWithTheSameShotAndMoveGetADifferentCalmMove() {
+        java.util.function.BiFunction<String, String, com.booksmith.assist.api.NovelaScripts.Scene> scene =
+                (shot, move) -> new com.booksmith.assist.api.NovelaScripts.Scene("x", "", java.util.List.of(), null,
+                        null, shot, move, null, 5);
+        var out = NovelaScriptService.varied(java.util.List.of(scene.apply("close", "push"), scene.apply("close", "push"),
+                scene.apply("close", "push"), scene.apply("wide", "static"), scene.apply("wide", "static"),
+                scene.apply("medium", null), scene.apply("medium", null)));
+        assertThat(out.stream().map(com.booksmith.assist.api.NovelaScripts.Scene::cameraMove).toList())
+                .containsExactly("push", "static", "push", "static", "push", null, null);
+        assertThat(out.get(1).seconds()).isEqualTo(5);
+    }
 }

@@ -77,6 +77,28 @@ class VideoTools {
     }
 
     /**
+     * O último quadro do vídeo, em JPEG (até 720 de largura); vazio se o ffmpeg não leu o vídeo.
+     *
+     * @throws ApiException 503 {@code video_tools_unavailable} se o serviço não responde
+     */
+    java.util.Optional<byte[]> lastFrame(byte[] mp4) {
+        requireConfigured();
+        HttpResponse<byte[]> response = send(HttpRequest.newBuilder(URI.create(url + "/last-frame"))
+                .timeout(Duration.ofSeconds(60)).header("Content-Type", "video/mp4")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(mp4)).build());
+        if (response.statusCode() == 422 || response.statusCode() == 400) {
+            return java.util.Optional.empty();
+        }
+        if (response.statusCode() != 200) {
+            log.warn("videotools: último quadro respondeu {}", response.statusCode());
+            throw unavailable();
+        }
+        String frame = json.readTree(response.body()).path("frame").stringValue("");
+        return frame.isEmpty() ? java.util.Optional.empty()
+                : java.util.Optional.of(Base64.getDecoder().decode(frame));
+    }
+
+    /**
      * As cenas num MP4 só (vertical 720 × 1280, a narração de cada uma em legenda), gravado em {@code out}. Tudo vai e
      * volta em arquivo, em pedaços: a API não segura o vídeo na memória (um filme de 12 cenas passa de 100 MB).
      *
@@ -85,6 +107,11 @@ class VideoTools {
      *                      {@code film_failed}
      */
     long film(List<Clip> clips, Path out) {
+        return film(clips, out, com.booksmith.media.api.VideoStorage.Finish.NONE);
+    }
+
+    /** Idem, com o acabamento (ver {@link com.booksmith.media.api.VideoStorage.Finish}). */
+    long film(List<Clip> clips, Path out, com.booksmith.media.api.VideoStorage.Finish finish) {
         requireConfigured();
         HttpResponse<byte[]> opened = send(HttpRequest.newBuilder(URI.create(url + "/films"))
                 .timeout(Duration.ofSeconds(20)).POST(HttpRequest.BodyPublishers.noBody()).build());
@@ -107,7 +134,8 @@ class VideoTools {
             List<String> captions = clips.stream().map(c -> c.caption() == null ? "" : c.caption()).toList();
             HttpResponse<byte[]> rendered = send(HttpRequest.newBuilder(URI.create(film + "/render"))
                     .timeout(FILM_TIMEOUT).header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(Map.of("captions", captions))))
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(Map.of("captions", captions,
+                            "finish", finish.name().toLowerCase(java.util.Locale.ROOT)))))
                     .build());
             if (rendered.statusCode() != 200) {
                 log.warn("videotools: montagem respondeu {}: {}", rendered.statusCode(),

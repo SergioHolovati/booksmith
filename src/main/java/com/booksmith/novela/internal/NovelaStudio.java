@@ -208,8 +208,31 @@ public class NovelaStudio {
                         .param("lines", json(scene.narration() == null || scene.narration().isBlank() ? List.of()
                                 : List.of(new Line(scene.speakerId(), scene.narration(), blankToNull(scene.voice())))))
                         .param("characters", scene.characterIds().toArray(new UUID[0])).param("now", now).update();
+            keepVoice(episodeId, scene.speakerId(), scene.voice(), now);
         }
     }
+
+    /**
+     * A primeira voz que a IA descreve para um personagem vira a voz fixa dele (a mesma em todas as cenas); a que o
+     * autor escreveu, ou uma que já estava, não muda.
+     */
+    private void keepVoice(UUID episodeId, UUID speakerId, String voice, Timestamp now) {
+        String text = blankToNull(voice);
+        if (speakerId == null || text == null) {
+            return;
+        }
+        jdbc.sql("""
+                        insert into novela.cast_members (novela_id, character_id, voice, updated_at)
+                        select e.novela_id, :character, :voice, :now from novela.episodes e where e.id = :episode
+                        on conflict (novela_id, character_id) do update
+                           set voice = coalesce(novela.cast_members.voice, excluded.voice)
+                        """)
+                .param("character", speakerId).param("voice", text.length() > MAX_VOICE ? text.substring(0, MAX_VOICE)
+                        : text).param("now", now).param("episode", episodeId).update();
+    }
+
+    /** O tamanho da voz fixa de um personagem ou do narrador. */
+    static final int MAX_VOICE = 80;
 
     /**
      * 1, 2, 3… na ordem do livro: o roteiro do livro inteiro primeiro, depois os capítulos pela posição e, dentro do

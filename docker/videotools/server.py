@@ -6,12 +6,17 @@ defeito (o ffmpeg lê arquivos que vieram de fora: o gerador de vídeo) não alc
 GET  /health    200 com a versão do ffmpeg
 POST /frames    corpo: um MP4; devolve {"frames": [JPEG em base64, ...]}: um quadro por segundo (até 12), para a
                 moderação da API conferir como confere as imagens
+POST /last-frame corpo: um MP4; devolve {"frame": JPEG em base64}: o último quadro (até 720 de largura), que vai
+                como referência de continuidade para a cena seguinte
 
 A montagem do filme vai em partes, sempre em arquivo (nada de dezenas de MB na memória, nem aqui nem na API):
 POST   /films                 abre uma montagem; devolve {"id": "..."}
 PUT    /films/<id>/scenes/<n> corpo: o MP4 da cena n (0 a 11), gravado direto no disco em pedaços
-POST   /films/<id>/render     corpo: {"captions": ["narração da cena 0", ...]}; monta o filme (vertical 720 x 1280,
-                              24 quadros por segundo, a narração de cada cena em legenda) e devolve {"size": bytes}
+POST   /films/<id>/render     corpo: {"captions": ["narração da cena 0", ...], "finish": "cinema"|"soft"|"none"};
+                              monta o filme (vertical 720 x 1280, 24 quadros por segundo, a narração de cada cena em
+                              legenda) e devolve {"size": bytes}. O acabamento (finish) iguala a cor e o volume das
+                              cenas, trata a cor (cinema: contraste, vinheta e granulação de película; soft: só um
+                              contraste leve, para animação) e fecha com um fade; none = as cenas como vieram
 GET    /films/<id>            o filme pronto, em pedaços
 DELETE /films/<id>            apaga a montagem (a API sempre chama no fim; a que ficar para trás some sozinha)
 """
@@ -102,6 +107,93 @@ def frames(video):
         shutil.rmtree(work, ignore_errors=True)
 
 
+def last_frame(video):
+    """O último quadro do vídeo, em JPEG. Pula para perto do fim; se o vídeo é curto demais para isso, lê tudo e fica
+    com o último quadro que escreveu."""
+    work = tempfile.mkdtemp(prefix="last-")
+    try:
+        with open(f"{work}/in.mp4", "wb") as f:
+            f.write(video)
+        scale = "scale='min(720,iw)':-2"
+        code, log = run(["ffmpeg", "-nostdin", "-v", "error", "-sseof", "-0.3", *INPUT, "-i", "in.mp4",
+                         "-vf", scale, "-frames:v", "1", "-q:v", "2", "last.jpg"], work)
+        if code != 0 or not os.path.exists(f"{work}/last.jpg"):
+            code, log = run(["ffmpeg", "-nostdin", "-v", "error", *INPUT, "-i", "in.mp4", "-vf", scale,
+                             "-update", "1", "-q:v", "2", "last.jpg"], work)
+        if code != 0 or not os.path.exists(f"{work}/last.jpg"):
+            return 422, "unreadable", log
+        with open(f"{work}/last.jpg", "rb") as f:
+            return 200, {"frame": base64.b64encode(f.read()).decode("ascii")}, None
+    except subprocess.TimeoutExpired:
+        return 504, "timeout", None
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+FINISHES = ("cinema", "soft", "none")
+# Cinema: contraste em S suave, sombras levemente frias e altas luzes quentes, vinheta discreta e granulação de
+# película que muda a cada quadro (parada, ela parece sujeira na tela)
+CINEMA_GRADE = ("curves=all='0/0.03 0.25/0.22 0.75/0.79 1/0.97',"
+                "colorbalance=rs=-0.03:gs=-0.01:bs=0.03:rh=0.03:gh=0.01:bh=-0.03,"
+                "vignette=angle=PI/6,noise=alls=5:allf=t")
+# Animação: só um contraste leve; granulação e vinheta sujam o traço
+SOFT_GRADE = "eq=contrast=1.04:saturation=1.03"
+# Quanto a correção de cada cena pode mexer: o bastante para igualar, pouco para não estragar uma cena escura de
+# propósito
+MAX_BRIGHTNESS = 0.06
+MIN_SATURATION, MAX_SATURATION = 0.85, 1.2
+END_FADE = 0.7
+
+
+def measure(name, cwd):
+    """O brilho (luma) e a saturação médios da cena, de 0 a 255, numa amostra pequena (2 quadros por segundo em 160
+    de largura); None se o ffmpeg não mediu."""
+    stats = f"{name}.stats"
+    code, _ = run(["ffmpeg", "-nostdin", "-v", "error", *INPUT, "-i", name, "-vf",
+                   f"fps=2,scale=160:-2,signalstats,metadata=mode=print:file={stats}", "-f", "null", "-"], cwd)
+    luma, sat = [], []
+    try:
+        with open(os.path.join(cwd, stats), encoding="utf-8") as f:
+            for line in f:
+                if "lavfi.signalstats.YAVG=" in line:
+                    luma.append(float(line.rsplit("=", 1)[1]))
+                elif "lavfi.signalstats.SATAVG=" in line:
+                    sat.append(float(line.rsplit("=", 1)[1]))
+    except (OSError, ValueError):
+        return None
+    if code != 0 or not luma or not sat:
+        return None
+    return sum(luma) / len(luma), sum(sat) / len(sat)
+
+
+def median(values):
+    ordered = sorted(values)
+    mid = len(ordered) // 2
+    return ordered[mid] if len(ordered) % 2 else (ordered[mid - 1] + ordered[mid]) / 2
+
+
+def matching(measures):
+    """O ajuste de cada cena para a cor do episódio: o brilho e a saturação puxados para a mediana das cenas, dentro
+    dos limites. Cena sem medida fica como veio."""
+    known = [m for m in measures if m]
+    if len(known) < 2:
+        return ["" for _ in measures]
+    target_luma = median([m[0] for m in known])
+    target_sat = median([m[1] for m in known])
+    out = []
+    for m in measures:
+        if not m:
+            out.append("")
+            continue
+        brightness = max(-MAX_BRIGHTNESS, min(MAX_BRIGHTNESS, (target_luma - m[0]) / 255))
+        saturation = 1.0 if m[1] < 1 else max(MIN_SATURATION, min(MAX_SATURATION, target_sat / m[1]))
+        if abs(brightness) < 0.005 and abs(saturation - 1) < 0.02:
+            out.append("")
+        else:
+            out.append(f",eq=brightness={brightness:.3f}:saturation={saturation:.3f}")
+    return out
+
+
 def timestamp(seconds):
     ms = int(round(seconds * 1000))
     return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
@@ -119,7 +211,7 @@ def subtitles(captions, durations):
     return "\n".join(lines)
 
 
-def episode(work, captions):
+def episode(work, captions, finish="none"):
     """
     Junta as cenas num vídeo só, com o som de cada uma (fala e ambiente); a cena sem som entra com silêncio do mesmo
     tamanho, senão o concat de áudio não fecha. A legenda (a narração) só entra se alguma cena tiver texto: o filtro
@@ -137,6 +229,9 @@ def episode(work, captions):
             inputs += [*INPUT, "-i", name]
             durations.append(length)
             sound.append(has_audio(name, work))
+        finishing = finish in ("cinema", "soft")
+        fixes = matching([measure(f"s{i:02d}.mp4", work) for i in range(len(captions))]) if finishing \
+            else ["" for _ in captions]
         srt = subtitles(captions, durations)
         if srt:
             with open(f"{work}/legenda.srt", "w", encoding="utf-8") as f:
@@ -145,13 +240,27 @@ def episode(work, captions):
                f"pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2,fps={FPS},setsar=1,format=yuv420p")
         parts = []
         for i, length in enumerate(durations):
-            parts.append(f"[{i}:v]{fit}[v{i}]")
-            # O som com o tamanho exato do vídeo da cena (completa com silêncio ou corta o que sobra)
+            parts.append(f"[{i}:v]{fit}{fixes[i]}[v{i}]")
+            # O som com o tamanho exato do vídeo da cena (completa com silêncio ou corta o que sobra). Com acabamento,
+            # o volume de cada cena vai ao mesmo nível (as cenas vêm do gerador cada uma num volume) e o começo e o
+            # fim de cada uma ganham um fade curtíssimo, para o corte não estalar
             source = f"[{i}:a]" if sound[i] else f"anullsrc=r={RATE}:cl=stereo,"
-            parts.append(f"{source}aresample={RATE},aformat=channel_layouts=stereo,apad,"
-                         f"atrim=0:{length:.3f},asetpts=N/SR/TB[a{i}]")
+            level = f"loudnorm=I=-16:TP=-1.5:LRA=11,aresample={RATE}," if finishing and sound[i] else ""
+            edges = (f",afade=t=in:d=0.03,afade=t=out:st={max(0.0, length - 0.05):.3f}:d=0.05"
+                     if finishing else "")
+            parts.append(f"{source}aresample={RATE},aformat=channel_layouts=stereo,{level}apad,"
+                         f"atrim=0:{length:.3f},asetpts=N/SR/TB{edges}[a{i}]")
         chain = "".join(f"[v{i}][a{i}]" for i in range(len(captions)))
-        graph = ";".join(parts) + f";{chain}concat=n={len(captions)}:v=1:a=1[cat][aud]"
+        graph = ";".join(parts) + f";{chain}concat=n={len(captions)}:v=1:a=1[cat0][aud0]"
+        total = sum(durations)
+        if finishing:
+            # O tratamento de cor vai no filme inteiro (antes da legenda, que fica limpa) e o fim escurece
+            grade = CINEMA_GRADE if finish == "cinema" else SOFT_GRADE
+            fade_at = max(0.0, total - END_FADE)
+            graph += (f";[cat0]{grade},fade=t=out:st={fade_at:.3f}:d={END_FADE}[cat]"
+                      f";[aud0]afade=t=out:st={fade_at:.3f}:d={END_FADE}[aud]")
+        else:
+            graph += ";[cat0]null[cat];[aud0]anull[aud]"
         if srt:
             style = ("FontName=DejaVu Sans,FontSize=11,Bold=1,Outline=2,Shadow=0,MarginV=70,Alignment=2,"
                      "MarginL=30,MarginR=30")
@@ -209,17 +318,20 @@ def save_scene(rfile, length, path):
     return True
 
 
-def parse_captions(body):
-    """As narrações do pedido de montagem; None se o pedido não está no formato combinado."""
+def parse_render(body):
+    """As narrações e o acabamento do pedido de montagem; (None, None) se o pedido não está no formato combinado.
+    Sem acabamento no pedido: none (o de antes)."""
     try:
-        captions = json.loads(body)["captions"]
+        request = json.loads(body)
+        captions = request["captions"]
+        finish = request.get("finish", "none")
         if not isinstance(captions, list) or not 1 <= len(captions) <= MAX_SCENES:
-            return None
-        if not all(isinstance(c, str) for c in captions):
-            return None
-        return captions
-    except (ValueError, KeyError, TypeError):
-        return None
+            return None, None
+        if not all(isinstance(c, str) for c in captions) or finish not in FINISHES:
+            return None, None
+        return captions, finish
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None, None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -254,6 +366,18 @@ class Handler(BaseHTTPRequestHandler):
                 self.log_message("quadros falharam (%s): %s", payload, log or "")
                 return self.reply(status, payload)
             return self.send_json(200, payload)
+        if self.path == "/last-frame":
+            if length <= 0 or length > MAX_VIDEO:
+                return self.reply(413, "too_large")
+            video = self.rfile.read(length)
+            if not is_mp4(video):
+                return self.reply(400, "not_mp4")
+            with FRAME_SLOTS:
+                status, payload, log = last_frame(video)
+            if status != 200:
+                self.log_message("último quadro falhou (%s): %s", payload, log or "")
+                return self.reply(status, payload)
+            return self.send_json(200, payload)
         if self.path == "/films":
             film_id = open_film()
             if film_id is None:
@@ -263,11 +387,11 @@ class Handler(BaseHTTPRequestHandler):
         if film_id and rest == "render":
             if length <= 0 or length > MAX_RENDER_BODY:
                 return self.reply(413, "too_large")
-            captions = parse_captions(self.rfile.read(length))
+            captions, finish = parse_render(self.rfile.read(length))
             if captions is None:
                 return self.reply(400, "bad_request")
             with EPISODE_SLOT:
-                status, payload, log = episode(film_dir(film_id), captions)
+                status, payload, log = episode(film_dir(film_id), captions, finish)
             if status != 200:
                 self.log_message("montagem falhou (%s): %s", payload, log or "")
                 return self.reply(status, payload)

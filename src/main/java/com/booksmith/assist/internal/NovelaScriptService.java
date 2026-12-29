@@ -112,6 +112,19 @@ public class NovelaScriptService implements NovelaScripts {
             - Na description, chame cada personagem pelo nome do elenco e liste em characters exatamente quem a \
             câmera mostra, nem mais nem menos: é por essa lista que o quadro recebe a imagem de cada um.
             - Cada cena continua da anterior (mesmo lugar, luz e roupa até o roteiro mudar de bloco).
+
+            Linguagem de cinema (é o que faz parecer filmado, e não um clipe):
+            - Abra cada lugar novo (cada bloco do roteiro) com um plano wide que situa onde estamos, a não ser que \
+            o roteiro peça surpresa.
+            - Conversa é plano e contraplano: alterne over e close entre quem fala e quem ouve. A reação de quem \
+            ouve também é uma cena (curta, de 5 segundos).
+            - Nunca dois cortes seguidos com o mesmo plano e o mesmo movimento de câmera.
+            - Regra dos 180 graus: a câmera fica sempre do mesmo lado da ação. Diga na description de que lado \
+            está cada personagem e para onde olha (ex.: "Ana à esquerda, olhando para a direita") e mantenha isso \
+            nas cenas seguidas do mesmo lugar.
+            - Momento de impacto (revelação, susto, decisão): corte para close ou extreme, câmera static ou push.
+            - Um detalhe que conta a história (uma mão tremendo, um objeto importante) vale uma cena extreme curta.
+
             - Nada de sexo nem nudez, nem mostrado nem insinuado: cena de sexo do livro vira um corte (porta \
             fechando, mãos, amanhecer). Entre adultos, romance e sensualidade podem aparecer (olhar, beijo, abraço, \
             roupa de banho, decote). Com criança ou adolescente na cena, nenhuma sensualidade.
@@ -208,7 +221,28 @@ public class NovelaScriptService implements NovelaScripts {
             throw new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY, "ai_bad_answer",
                     "A IA não conseguiu montar as cenas agora. Tente de novo.");
         }
-        return upTo(result.getFirst().scenes(), maxSeconds);
+        return varied(upTo(result.getFirst().scenes(), maxSeconds));
+    }
+
+    /**
+     * Dois cortes seguidos com o mesmo plano e o mesmo movimento parecem um só plano emendado (a IA às vezes repete):
+     * o segundo troca o movimento por um calmo diferente (parada, ou aproximar se a anterior já era parada).
+     */
+    static List<Scene> varied(List<Scene> scenes) {
+        List<Scene> out = new java.util.ArrayList<>(scenes.size());
+        Scene before = null;
+        for (Scene s : scenes) {
+            Scene current = s;
+            if (before != null && s.cameraShot() != null && s.cameraMove() != null
+                    && s.cameraShot().equals(before.cameraShot()) && s.cameraMove().equals(before.cameraMove())) {
+                String move = "static".equals(s.cameraMove()) ? "push" : "static";
+                current = new Scene(s.description(), s.narration(), s.characterIds(), s.speakerId(), s.voice(),
+                        s.cameraShot(), move, s.lighting(), s.seconds());
+            }
+            out.add(current);
+            before = current;
+        }
+        return out;
     }
 
     /** No plano com cenas curtas (Grátis: até 5 s), a regra que troca a das durações. */

@@ -354,6 +354,28 @@ class NovelaController {
         return organizer.moveScene(currentUser.id(), bookId, sceneId, request.position());
     }
 
+    /** {@code voice}: a voz fixa do personagem em até 80 caracteres; vazio = sem voz fixa. */
+    record VoiceRequest(String voice) {
+    }
+
+    @PutMapping(BASE + "/cast/{characterId}/voice")
+    NovelaService.Novela voice(@PathVariable UUID bookId, @PathVariable UUID characterId,
+                               @RequestBody VoiceRequest request) {
+        return novelas.setVoice(currentUser.id(), bookId, characterId, request.voice());
+    }
+
+    /**
+     * {@code narratorVoice}: a voz do narrador em até 80 caracteres (vazio = a padrão); {@code filmFinish}: o
+     * acabamento de cinema no filme montado (ausente = mantém).
+     */
+    record NovelaDirectionRequest(String narratorVoice, Boolean filmFinish) {
+    }
+
+    @PutMapping(BASE + "/direction")
+    NovelaService.Novela novelaDirection(@PathVariable UUID bookId, @RequestBody NovelaDirectionRequest request) {
+        return novelas.setDirection(currentUser.id(), bookId, request.narratorVoice(), request.filmFinish());
+    }
+
     @PutMapping(BASE + "/cast/{characterId}/approval")
     NovelaService.Novela approve(@PathVariable UUID bookId, @PathVariable UUID characterId,
                                  @RequestBody @Valid ApproveRequest request) {

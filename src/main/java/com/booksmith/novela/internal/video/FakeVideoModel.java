@@ -43,6 +43,12 @@ class FakeVideoModel implements VideoModel {
         return true;
     }
 
+    /** Como o Seedance (o de produção): o quadro e as folhas vão como referência, e a continuidade também. */
+    @Override
+    public boolean usesReferences() {
+        return true;
+    }
+
     @Override
     public Job submit(Shot shot) {
         return new Job("fake://status", "fake://result");

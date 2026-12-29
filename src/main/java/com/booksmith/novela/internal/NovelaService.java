@@ -67,7 +67,16 @@ public class NovelaService {
      * {@code style}: null até o autor escolher. {@code kids}: novela infantil (roteiro para crianças, imagens e vídeo
      * no rigor máximo, sem nenhuma sensualidade nem violência, com qualquer elenco).
      */
-    public record Novela(UUID bookId, String title, String style, List<CastMember> cast, boolean kids) {
+    /**
+     * {@code narratorVoice}: a voz fixa do narrador em off (null = a padrão, calma); {@code filmFinish}: o filme
+     * montado leva o acabamento de cinema (cor igualada, tratamento de cor, granulação e volume igualado).
+     */
+    public record Novela(UUID bookId, String title, String style, List<CastMember> cast, boolean kids,
+                         String narratorVoice, boolean filmFinish) {
+
+        public Novela(UUID bookId, String title, String style, List<CastMember> cast, boolean kids) {
+            this(bookId, title, style, cast, kids, null, true);
+        }
 
         public Novela(UUID bookId, String title, String style, List<CastMember> cast) {
             this(bookId, title, style, cast, false);
@@ -80,9 +89,17 @@ public class NovelaService {
      * @param approved   o autor aprovou a folha: é ela que o vídeo vai usar
      * @param exampleUrl a imagem de exemplo do autor (vai como referência na folha), ou null
      * @param faces      as opções de rosto da última leva (a escolhida é a que está em {@code exampleImageId})
+     * @param voice      a voz fixa do personagem, a mesma em todas as cenas (ex.: "grave, calma, de homem de 50
+     *                   anos"), ou null
      */
     public record CastMember(UUID characterId, String name, List<String> missing, UUID sheetImageId, String sheetUrl,
-                             boolean approved, UUID exampleImageId, String exampleUrl, List<Face> faces) {
+                             boolean approved, UUID exampleImageId, String exampleUrl, List<Face> faces,
+                             String voice) {
+
+        public CastMember(UUID characterId, String name, List<String> missing, UUID sheetImageId, String sheetUrl,
+                          boolean approved, UUID exampleImageId, String exampleUrl, List<Face> faces) {
+            this(characterId, name, missing, sheetImageId, sheetUrl, approved, exampleImageId, exampleUrl, faces, null);
+        }
 
         public CastMember(UUID characterId, String name, List<String> missing, UUID sheetImageId, String sheetUrl,
                           boolean approved, UUID exampleImageId, String exampleUrl) {
@@ -105,7 +122,7 @@ public class NovelaService {
         boolean images = images(ownerId);
         Map<UUID, Object[]> stored = new HashMap<>();
         novelaId.ifPresent(id -> jdbc.sql("""
-                        select character_id, sheet_image_id, approved_at, example_image_id, face_image_ids
+                        select character_id, sheet_image_id, approved_at, example_image_id, face_image_ids, voice
                           from novela.cast_members where novela_id = :id
                         """)
                 .param("id", id)
@@ -113,7 +130,7 @@ public class NovelaService {
                     stored.put(rs.getObject("character_id", UUID.class),
                             new Object[]{rs.getObject("sheet_image_id", UUID.class), rs.getTimestamp("approved_at"),
                                     rs.getObject("example_image_id", UUID.class),
-                                    uuids(rs.getArray("face_image_ids"))});
+                                    uuids(rs.getArray("face_image_ids")), rs.getString("voice")});
                 }));
         List<CastMember> cast = new ArrayList<>();
         for (Universes.KnownEntity character : universes.entities(book.universeId())) {
@@ -130,9 +147,71 @@ public class NovelaService {
                 universes.imageUrl(book.universeId(), face).ifPresent(u -> faces.add(new Face(face, u)));
             }
             cast.add(new CastMember(character.id(), character.name(), missing(character), url == null ? null : sheet,
-                    url, row != null && row[1] != null && (url != null || !images), exampleUrl == null ? null : example, exampleUrl, faces));
+                    url, row != null && row[1] != null && (url != null || !images), exampleUrl == null ? null : example, exampleUrl, faces,
+                    row == null ? null : (String) row[4]));
         }
-        return new Novela(bookId, book.title(), style, cast, kids);
+        String narratorVoice = novelaId.flatMap(id -> jdbc.sql("select narrator_voice from novela.novelas where id = :id")
+                .param("id", id).query(String.class).optional()).orElse(null);
+        boolean finish = novelaId.map(id -> Boolean.TRUE.equals(jdbc.sql(
+                "select film_finish from novela.novelas where id = :id").param("id", id).query(Boolean.class).single()))
+                .orElse(true);
+        return new Novela(bookId, book.title(), style, cast, kids, narratorVoice, finish);
+    }
+
+    /**
+     * A voz fixa de um personagem (a mesma em todas as cenas); vazia = sem voz fixa (cada fala usa a da cena). Passa
+     * pelo mesmo filtro de palavras do "o que mudar" (vai no pedido ao gerador de vídeo).
+     */
+    @Transactional
+    public Novela setVoice(UUID ownerId, UUID bookId, UUID characterId, String voice) {
+        Manuscripts.BookBrief book = book(ownerId, bookId);
+        Universes.KnownEntity character = character(book, characterId);
+        UUID novela = novelaId(bookId).orElseThrow(() -> ApiException.unprocessable("novela_style_required",
+                "Escolha primeiro o estilo da novela."));
+        String text = voiceText(voice);
+        if (text != null) {
+            sheets.requireAllowedChange(text, kids(novela) || !SceneVideos.adult(character));
+        }
+        jdbc.sql("""
+                        insert into novela.cast_members (novela_id, character_id, voice, updated_at)
+                        values (:novela, :character, :voice, :now)
+                        on conflict (novela_id, character_id) do update
+                           set voice = excluded.voice, updated_at = excluded.updated_at
+                        """)
+                .param("novela", novela).param("character", characterId).param("voice", text)
+                .param("now", Timestamp.from(Instant.now(clock))).update();
+        return get(ownerId, bookId);
+    }
+
+    /**
+     * A voz do narrador (vazia = a padrão) e o acabamento de cinema do filme (null = mantém).
+     */
+    @Transactional
+    public Novela setDirection(UUID ownerId, UUID bookId, String narratorVoice, Boolean filmFinish) {
+        book(ownerId, bookId);
+        UUID novela = novelaId(bookId).orElseThrow(() -> ApiException.unprocessable("novela_style_required",
+                "Escolha primeiro o estilo da novela."));
+        String text = voiceText(narratorVoice);
+        if (text != null) {
+            sheets.requireAllowedChange(text, true);
+        }
+        jdbc.sql("""
+                        update novela.novelas set narrator_voice = :voice,
+                               film_finish = coalesce(:finish, film_finish), updated_at = :now
+                         where id = :id
+                        """)
+                .param("voice", text).param("finish", filmFinish).param("now", Timestamp.from(Instant.now(clock)))
+                .param("id", novela).update();
+        return get(ownerId, bookId);
+    }
+
+    /** A voz digitada: sem espaços nas pontas, vazia = null, até 80 caracteres. */
+    static String voiceText(String voice) {
+        String text = voice == null ? "" : voice.strip().replaceAll("\\s+", " ");
+        if (text.length() > NovelaStudio.MAX_VOICE) {
+            throw ApiException.unprocessable("novela_voice_invalid", "Descreva a voz em até 80 caracteres.");
+        }
+        return text.isEmpty() ? null : text;
     }
 
     @Transactional

@@ -48,6 +48,27 @@ public interface VideoStorage {
      */
     String film(UUID ownerId, List<FilmScene> scenes);
 
+    /**
+     * O acabamento do filme montado: {@code CINEMA} (filme filmado: cor das cenas igualada, tratamento de cor com
+     * contraste, vinheta e granulação de película), {@code SOFT} (animação: cor igualada e contraste leve, sem
+     * granulação) ou {@code NONE} (as cenas como vieram, como antes). Com acabamento, o volume das cenas também é
+     * igualado, os cortes não estalam e o filme fecha com um fade.
+     */
+    enum Finish { CINEMA, SOFT, NONE }
+
+    /** Idem, com o acabamento; o padrão (sem acabamento) é o de antes. */
+    default String film(UUID ownerId, List<FilmScene> scenes, Finish finish) {
+        return film(ownerId, scenes);
+    }
+
+    /**
+     * O último quadro de um vídeo guardado por nós, em JPEG (a continuidade da cena seguinte); vazio se não deu (o
+     * vídeo sumiu ou o serviço de vídeo não respondeu): a continuidade é um extra, nunca impede o vídeo.
+     */
+    default java.util.Optional<byte[]> lastFrame(String url) {
+        return java.util.Optional.empty();
+    }
+
     /** O vídeo guardado por nós (MP4); vazio se a URL não é daqui ou o arquivo sumiu. */
     default java.util.Optional<byte[]> read(String url) {
         return java.util.Optional.empty();

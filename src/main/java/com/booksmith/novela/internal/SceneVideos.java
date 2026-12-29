@@ -311,16 +311,18 @@ public class SceneVideos {
         if (!images) {
             // Grátis: vídeo direto do texto, com o elenco pela descrição da ficha (sem quadro nem folha)
             VideoModel.Shot text = new VideoModel.Shot(ScenePrompts.textPrompt(scene, what, novela.style(),
-                    describedCast(ownerId, bookId, scene, novela), names(novela), seconds), null, List.of(), null,
-                    null, null, seconds);
+                    describedCast(ownerId, bookId, scene, novela), names(novela), seconds, voices(novela)), null,
+                    List.of(), null, null, null, seconds);
             return submit(ownerId, bookId, sceneId, forAudience(withResolution(text, resolution), novela), apiKey);
         }
         String image = imageReference(universeId, scene.frameImageId())
                 .orElseThrow(() -> ApiException.unprocessable("novela_frame_missing", "O quadro não está mais na galeria.").withMessageKey("novela_frame_missing.4"));
-        // Continuidade (só nos geradores que aceitam): a cena anterior pronta, no mesmo cenário, vai como @Video1
+        // Continuidade: a cena anterior pronta, no mesmo cenário, vai como @Video1 (geradores que aceitam vídeo) ou,
+        // nos de referência por imagem (Seedance), o último quadro dela vai como mais uma referência
         String previous = video.canContinue() ? previousVideo(bookId, scene) : null;
+        String lastFrame = previous == null && video.usesReferences() ? previousFrame(bookId, scene) : null;
         VideoModel.Shot shot = video.usesReferences()
-                ? shot(bookId, scene, what, image, novela, universeId, seconds, previous)
+                ? shot(bookId, scene, what, image, novela, universeId, seconds, previous, lastFrame)
                 : new VideoModel.Shot(ScenePrompts.motionPrompt(scene, what), image, List.of(), null, null, null,
                 seconds);
         return submit(ownerId, bookId, sceneId, forAudience(withResolution(shot, resolution), novela), apiKey);
@@ -410,6 +412,43 @@ public class SceneVideos {
         return "data:video/mp4;base64," + Base64.getEncoder().encodeToString(mp4);
     }
 
+    /**
+     * O último quadro da cena anterior, se ela continua desta (mesmo cenário) e está pronta, como data URL JPEG; senão
+     * null. Sai do vídeo já guardado e conferido pela moderação.
+     */
+    private String previousFrame(UUID bookId, Scene scene) {
+        Previous previous = previousOf(scene.id()).orElse(null);
+        if (previous == null || !"ready".equals(previous.videoState()) || previous.videoUrl() == null
+                || !continues(bookId, scene, previous)) {
+            return null;
+        }
+        return videos.lastFrame(previous.videoUrl())
+                .map(jpeg -> "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(jpeg)).orElse(null);
+    }
+
+    /**
+     * O episódio inteiro pede as cenas em sequência no mesmo cenário (cada uma espera a anterior): o gerador aceita o
+     * vídeo anterior, ou usa referências por imagem e o plano tem quadros (o último quadro vira referência). No
+     * Grátis o vídeo sai do texto, sem referências: não adianta esperar.
+     */
+    boolean chainsScenes(UUID ownerId) {
+        return video.canContinue() || (video.usesReferences() && limits(ownerId).images());
+    }
+
+    /** As vozes fixas da novela: a de cada personagem do elenco e a do narrador. */
+    static ScenePrompts.Voices voices(NovelaService.Novela novela) {
+        Map<UUID, String> byCharacter = new java.util.HashMap<>();
+        for (NovelaService.CastMember member : novela.cast()) {
+            if (member.voice() != null && !member.voice().isBlank()) {
+                byCharacter.put(member.characterId(), member.voice());
+            }
+        }
+        return new ScenePrompts.Voices(byCharacter, novela.narratorVoice());
+    }
+
+    /** O máximo de imagens num pedido ao Seedance (o quadro, as folhas e a continuidade). */
+    static final int MAX_IMAGES = 9;
+
     private Scene submit(UUID ownerId, UUID bookId, UUID sceneId, VideoModel.Shot shot, String apiKey) {
         // O ajuste mantém a duração do vídeo atual; o resto usa a da cena
         int seconds = shot.video() != null ? video.seconds() : video.lengthOf(shot.seconds());
@@ -471,14 +510,22 @@ public class SceneVideos {
 
     /** O pedido com referências: o quadro aprovado e a folha de cada personagem que aparece (ver ScenePrompts). */
     private VideoModel.Shot shot(UUID bookId, Scene scene, String change, String frame, NovelaService.Novela novela,
-                                 UUID universeId, int seconds, String previous) {
+                                 UUID universeId, int seconds, String previous, String lastFrame) {
         Map<UUID, NovelaService.CastMember> members = castById(novela);
         List<Cast> cast = castOf(scene, novela, universeId);
         Map<UUID, String> names = new LinkedHashMap<>();
         members.forEach((id, member) -> names.put(id, member.name()));
         List<Place> places = placesOf(bookId, scene, universeId);
+        List<String> refs = new ArrayList<>(references(cast, places));
+        // O último quadro da anterior entra por último (o quadro é @Image1, as folhas vêm depois), se couber
+        int continuity = 0;
+        if (lastFrame != null && refs.size() + 2 <= MAX_IMAGES) {
+            refs.add(lastFrame);
+            continuity = refs.size() + 1;
+            log.info("Cena {}: continua a anterior pelo último quadro (@Image{})", scene.id(), continuity);
+        }
         return new VideoModel.Shot(ScenePrompts.referencePrompt(scene, change, novela.style(), cast, names, places,
-                seconds, previous != null), frame, references(cast, places), null, null, previous, seconds);
+                seconds, previous != null, voices(novela), continuity), frame, refs, null, null, previous, seconds);
     }
 
     /** As folhas aprovadas dos cenários e objetos da cena (o lugar primeiro), como referência do vídeo. */

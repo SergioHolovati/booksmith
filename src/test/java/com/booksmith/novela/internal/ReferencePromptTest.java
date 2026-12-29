@@ -111,4 +111,41 @@ class ReferencePromptTest {
                 .doesNotContain("@Image", "@Video")
                 .endsWith("Important change from the previous attempt: mais devagar");
     }
+
+    @Test
+    void theFixedVoiceOfTheCharacterAndOfTheNarratorWinOverTheVoiceWrittenInTheScene() {
+        var lines = List.of(new NovelaModel.Line(null, "Era tarde.", "qualquer"),
+                new NovelaModel.Line(WENDIGO, "Te achei.", "voz de menina"));
+        var scene = new NovelaModel.Scene(UUID.randomUUID(), 1, "O wendigo sorri.", "Era tarde. Te achei.",
+                List.of(WENDIGO), null, null, true, null, null, null, "sheets", null, null, lines);
+        var voices = new ScenePrompts.Voices(java.util.Map.of(WENDIGO, "grave e rouca, de criatura antiga"),
+                "feminina, calma, de contadora de histórias");
+        String prompt = ScenePrompts.referencePrompt(scene, null, "realistic", List.of(),
+                java.util.Map.of(WENDIGO, "Wendigo"), List.of(), 5, false, voices, 0);
+        assertThat(prompt).contains("Voice-over narration in Brazilian Portuguese, with feminina, calma, de contadora "
+                        + "de histórias (the same voice in every scene): \"Era tarde.\"",
+                "Wendigo says in Brazilian Portuguese, lips moving in sync, with grave e rouca, de criatura antiga (the "
+                        + "same voice in every scene): \"Te achei.\"")
+                .doesNotContain("voz de menina", "qualquer");
+    }
+
+    @Test
+    void withoutAFixedVoiceTheSceneVoiceStays() {
+        var voices = new ScenePrompts.Voices(java.util.Map.of(), null);
+        String prompt = ScenePrompts.referencePrompt(scene("Te achei.", "voz de menina de 8 anos"), null, "realistic",
+                List.of(), java.util.Map.of(WENDIGO, "Wendigo"), List.of(), 5, false, voices, 0);
+        assertThat(prompt).contains("with voz de menina de 8 anos: \"Te achei.\"").doesNotContain("same voice");
+    }
+
+    @Test
+    void theLastFrameOfThePreviousShotHoldsContinuityWithANewAngle() {
+        var cast = List.of(new ScenePrompts.Cast("Ana", "a"));
+        String prompt = ScenePrompts.referencePrompt(scene(null, null), null, "realistic", cast, java.util.Map.of(),
+                List.of(), 5, false, ScenePrompts.Voices.NONE, 3);
+        assertThat(prompt).contains("CONTINUITY: @Image3 is the last moment of the previous shot",
+                "this is a new camera angle after the cut, so do not copy its framing");
+        String without = ScenePrompts.referencePrompt(scene(null, null), null, "realistic", cast, java.util.Map.of(),
+                List.of(), 5, false, ScenePrompts.Voices.NONE, 0);
+        assertThat(without).doesNotContain("CONTINUITY");
+    }
 }

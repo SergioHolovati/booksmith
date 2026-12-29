@@ -29,6 +29,24 @@ final class ScenePrompts {
     private ScenePrompts() {
     }
 
+    /**
+     * As vozes fixas da novela: a de cada personagem (pelo id) e a do narrador. A fixa vale mais que a voz escrita na
+     * cena, para a voz não mudar de uma cena para outra.
+     */
+    record Voices(Map<UUID, String> cast, String narrator) {
+
+        static final Voices NONE = new Voices(Map.of(), null);
+
+        Voices {
+            cast = cast == null ? Map.of() : Map.copyOf(cast);
+        }
+
+        String of(UUID speakerId) {
+            String voice = speakerId == null ? narrator : cast.get(speakerId);
+            return voice == null || voice.isBlank() ? null : voice.strip();
+        }
+    }
+
     /** Quem aparece, na ordem da cena, com a folha aprovada (vira {@code @Image2}, {@code @Image3}…). */
     record Cast(String name, String reference) {
     }
@@ -157,6 +175,16 @@ final class ScenePrompts {
      */
     static String referencePrompt(Scene scene, String change, String style, List<Cast> cast, Map<UUID, String> names,
                                   List<Place> world, int seconds, boolean continuing) {
+        return referencePrompt(scene, change, style, cast, names, world, seconds, continuing, Voices.NONE, 0);
+    }
+
+    /**
+     * Idem, com as vozes fixas e, quando a cena continua a anterior no mesmo lugar, o último quadro da anterior como
+     * referência de continuidade ({@code continuityImage} = o número da {@code @Image} dele; 0 = sem).
+     */
+    static String referencePrompt(Scene scene, String change, String style, List<Cast> cast, Map<UUID, String> names,
+                                  List<Place> world, int seconds, boolean continuing, Voices voices,
+                                  int continuityImage) {
         StringBuilder out = new StringBuilder();
         out.append("GLOBAL STYLE: ").append(styleWords(style)).append(", ").append(filmLook(style))
                 .append(". Vertical 9:16 cinematic short drama, 24 fps, 180 degree shutter, motivated light only. ")
@@ -176,6 +204,12 @@ final class ScenePrompts {
             out.append("LOCATION AND PROPS: ");
             appendWorld(out, world, cast.size() + 2);
         }
+        if (continuityImage > 0) {
+            out.append("CONTINUITY: @Image").append(continuityImage).append(" is the last moment of the previous ")
+                    .append("shot, right before this cut. Keep the same place, light, time of day, weather, clothing, ")
+                    .append("hair and props as in it, and where everyone is in the room; this is a new camera angle ")
+                    .append("after the cut, so do not copy its framing. ");
+        }
         if (continuing) {
             out.append("CONTINUITY: @Video1 is the previous shot. The scene continues right after it ends, from a new ")
                     .append("camera angle: same place, light, time of day, clothing and characters. Do not repeat ")
@@ -189,7 +223,7 @@ final class ScenePrompts {
         out.append("LIGHTING: ").append(light.isEmpty() ? "as in @Image1, from its visible light sources" : light)
                 .append("; consistent across the shot. ");
         out.append("PERFORMANCE: natural, subtle acting, real weight and physics, eyes alive. ");
-        appendAudio(out, scene, names, seconds);
+        appendAudio(out, scene, names, seconds, voices);
         if (change != null && !change.isBlank()) {
             out.append(" Important change from the previous attempt: ").append(change.strip());
         }
@@ -208,6 +242,12 @@ final class ScenePrompts {
      */
     static String textPrompt(Scene scene, String change, String style, List<Described> cast, Map<UUID, String> names,
                              int seconds) {
+        return textPrompt(scene, change, style, cast, names, seconds, Voices.NONE);
+    }
+
+    /** Idem, com as vozes fixas da novela. */
+    static String textPrompt(Scene scene, String change, String style, List<Described> cast, Map<UUID, String> names,
+                             int seconds, Voices voices) {
         StringBuilder out = new StringBuilder();
         out.append("GLOBAL STYLE: ").append(styleWords(style)).append(", ").append(filmLook(style))
                 .append(". Vertical 9:16 cinematic short drama, 24 fps, 180 degree shutter, motivated light only. ")
@@ -234,7 +274,7 @@ final class ScenePrompts {
         out.append("LIGHTING: ").append(light.isEmpty() ? "natural, from the visible light sources" : light)
                 .append("; consistent across the shot. ");
         out.append("PERFORMANCE: natural, subtle acting, real weight and physics, eyes alive. ");
-        appendAudio(out, scene, names, seconds);
+        appendAudio(out, scene, names, seconds, voices);
         if (change != null && !change.isBlank()) {
             out.append(" Important change from the previous attempt: ").append(change.strip());
         }
@@ -242,7 +282,8 @@ final class ScenePrompts {
     }
 
     /** O bloco do áudio: as falas na ordem, com o tempo de cada uma, o som do lugar e nada de música. */
-    private static void appendAudio(StringBuilder out, Scene scene, Map<UUID, String> names, int seconds) {
+    private static void appendAudio(StringBuilder out, Scene scene, Map<UUID, String> names, int seconds,
+                                    Voices voices) {
         out.append("AUDIO: ");
         List<Line> lines = spoken(scene);
         List<Double> starts = lineStarts(lines.size(), seconds);
@@ -254,7 +295,7 @@ final class ScenePrompts {
                 out.append("Then ");
             }
             out.append("at ").append(String.format(Locale.ROOT, "%.1f", starts.get(i))).append("s ");
-            appendLine(out, lines.get(i), names);
+            appendLine(out, lines.get(i), names, voices);
         }
         out.append(lines.isEmpty() ? "Nobody speaks. " : "Nothing else is spoken; every line is a complete sentence. ");
         out.append("Natural ambient sound and foley matching the place. No music.");
@@ -282,9 +323,12 @@ final class ScenePrompts {
         return out.toString();
     }
 
-    private static void appendLine(StringBuilder out, Line line, Map<UUID, String> names) {
+    private static void appendLine(StringBuilder out, Line line, Map<UUID, String> names, Voices voices) {
         String speaker = line.speakerId() == null ? null : names.get(line.speakerId());
-        String voice = line.voice() == null || line.voice().isBlank() ? "" : ", with " + line.voice().strip();
+        // A voz fixa (do personagem ou do narrador) vale mais que a da cena: é a mesma em todas as cenas
+        String fixed = voices.of(speaker == null ? null : line.speakerId());
+        String voice = fixed != null ? ", with " + fixed + " (the same voice in every scene)"
+                : line.voice() == null || line.voice().isBlank() ? "" : ", with " + line.voice().strip();
         if (speaker != null) {
             out.append(speaker).append(" says in ").append(spokenLanguage()).append(", lips moving in sync").append(voice)
                     .append(": \"").append(line.text()).append("\" ");

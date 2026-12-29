@@ -112,8 +112,9 @@ public class EpisodeVideos {
         jdbc.sql("update novela.episodes set film_wanted_at = :now, updated_at = :now where id = :id")
                 .param("now", now()).param("id", episodeId).update();
         int asked = 0;
-        // Continuidade (só nos geradores que aceitam): a cena no mesmo cenário da anterior espera o vídeo dela
-        boolean chain = !redo && video.canContinue();
+        // Continuidade: a cena no mesmo cenário da anterior espera o vídeo dela (que vai como referência, inteiro ou
+        // o último quadro); o episódio demora mais, mas o lugar, a luz e a roupa seguem de um corte para o outro
+        boolean chain = !redo && sceneVideos.chainsScenes(ownerId);
         for (Scene scene : todo) {
             try {
                 SceneVideos.Previous previous = chain ? sceneVideos.previousOf(scene.id()).orElse(null) : null;

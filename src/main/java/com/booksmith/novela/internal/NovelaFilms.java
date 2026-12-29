@@ -130,6 +130,23 @@ public class NovelaFilms {
         return ready;
     }
 
+    /**
+     * O acabamento do filme: o de cinema no estilo filmado (realista), o leve nos de animação, nenhum se o autor
+     * desligou.
+     */
+    VideoStorage.Finish finishOf(UUID novelaId) {
+        return jdbc.sql("select style, film_finish from novela.novelas where id = :id").param("id", novelaId)
+                .query((rs, i) -> finishFor(rs.getString(1), rs.getBoolean(2))).optional()
+                .orElse(VideoStorage.Finish.NONE);
+    }
+
+    static VideoStorage.Finish finishFor(String style, boolean on) {
+        if (!on) {
+            return VideoStorage.Finish.NONE;
+        }
+        return "realistic".equals(style) || style == null ? VideoStorage.Finish.CINEMA : VideoStorage.Finish.SOFT;
+    }
+
     /** Já tem um filme sendo montado (e ainda não desistimos dele). */
     private boolean rendering(UUID novelaId) {
         return Boolean.TRUE.equals(jdbc.sql("""
@@ -179,7 +196,7 @@ public class NovelaFilms {
         List<VideoStorage.FilmScene> scenes = film.sceneIds().stream()
                 .map(id -> new VideoStorage.FilmScene(ready.get(id).videoUrl(), ready.get(id).caption())).toList();
         try {
-            return finish(film, filmId, videos.film(film.ownerId(), scenes), null);
+            return finish(film, filmId, videos.film(film.ownerId(), scenes, finishOf(film.novelaId())), null);
         } catch (ApiException e) {
             boolean temporary = e.getStatus().is5xxServerError();
             if (temporary && attempt < MAX_ATTEMPTS) {
