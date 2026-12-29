@@ -229,7 +229,7 @@ public class NovelaScriptService implements NovelaScripts {
      * o segundo troca o movimento por um calmo diferente (parada, ou aproximar se a anterior já era parada).
      */
     static List<Scene> varied(List<Scene> scenes) {
-        List<Scene> out = new java.util.ArrayList<>(scenes.size());
+        List<Scene> out = new ArrayList<>(scenes.size());
         Scene before = null;
         for (Scene s : scenes) {
             Scene current = s;
