@@ -60,14 +60,16 @@ class MarketingController {
         return marketing.saveKit(currentUser.id(), bookId, kit);
     }
 
-    record PageRequest(String slug, List<MarketingService.Link> links, boolean published, boolean sample,
-                       List<MarketingService.Praise> praise, boolean leadsOpen) {
+    /** Os campos novos (30/12) podem faltar: o app antigo não manda, e vale "não". */
+    record PageRequest(String slug, List<MarketingService.Link> links, Boolean published, Boolean sample,
+                       List<MarketingService.Praise> praise, Boolean leadsOpen) {
     }
 
     @PutMapping(BASE + "/page")
     MarketingService.Page savePage(@PathVariable UUID bookId, @RequestBody PageRequest body) {
         return marketing.savePage(currentUser.id(), bookId, new MarketingService.PageChange(body.slug(), body.links(),
-                body.published(), body.sample(), body.praise(), body.leadsOpen()));
+                Boolean.TRUE.equals(body.published()), Boolean.TRUE.equals(body.sample()), body.praise(),
+                Boolean.TRUE.equals(body.leadsOpen())));
     }
 
     /** Quem pediu aviso do lançamento na página (o app monta a planilha). */
@@ -146,14 +148,14 @@ class MarketingController {
     }
 
     /** {@code website} é o campo-isca: escondido na página, só robô preenche. */
-    record LeadRequest(String email, boolean consent, String website) {
+    record LeadRequest(String email, Boolean consent, String website) {
     }
 
     /** "Me avise do lançamento", sem conta. */
     @PostMapping("/marketing/pages/{slug}/leads")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void lead(@PathVariable String slug, @RequestBody LeadRequest body) {
-        marketing.addLead(slug, body.email(), body.consent(), body.website());
+        marketing.addLead(slug, body.email(), Boolean.TRUE.equals(body.consent()), body.website());
     }
 
     /** A prévia do link para os robôs das redes (o Caddy manda só eles para cá). Não conta visita. */
