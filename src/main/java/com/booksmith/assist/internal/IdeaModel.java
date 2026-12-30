@@ -172,6 +172,15 @@ public interface IdeaModel {
     record VoiceAction(String action, Integer from, Integer to) {
     }
 
+    /** O kit da marca do livro (saída estruturada). Falha → {@code ApiException} 503. */
+    com.booksmith.assist.api.BookMarketing.Kit brandKit(Prompt prompt);
+
+    /** Os posts do calendário (saída estruturada). Falha → {@code ApiException} 503. */
+    PostPlan postPlan(Prompt prompt);
+
+    record PostPlan(List<com.booksmith.assist.api.BookMarketing.Post> posts) {
+    }
+
     /** {@code plan}: o que acontece no capítulo, em 2 a 4 frases. */
     record PlannedChapter(String title, String plan) {
     }

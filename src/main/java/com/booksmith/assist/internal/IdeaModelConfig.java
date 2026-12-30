@@ -103,6 +103,16 @@ class IdeaModelConfig {
         }
 
         @Override
+        public com.booksmith.assist.api.BookMarketing.Kit brandKit(Prompt prompt) {
+            throw disabled();
+        }
+
+        @Override
+        public PostPlan postPlan(Prompt prompt) {
+            throw disabled();
+        }
+
+        @Override
         public VoiceAction voiceCommand(Prompt prompt) {
             throw disabled();
         }

@@ -276,6 +276,10 @@ booksmith:
   # Estante fechada ao público: ids de conta separados por vírgula (vazio = aberta para todos)
   shelf:
     only-users: ${SHELF_ONLY_USERS:}
+  # Marketing do livro (29/12/2026): quem vê. MARKETING_ONLY_USERS e, vazia, UNLIMITED_USERS (a conta do dono).
+  marketing:
+    only-users: ${MARKETING_ONLY_USERS:}
+    unlimited-users: ${UNLIMITED_USERS:}
   # Novela em vídeo: quem a vê. Vale a primeira lista preenchida: NOVELA_ONLY_USERS, ILLUSTRATIONS_ONLY_USERS,
   # UNLIMITED_USERS (a conta do dono). Só abre para todos com as três vazias: liberar as ilustrações não abre a novela.
   novela:
