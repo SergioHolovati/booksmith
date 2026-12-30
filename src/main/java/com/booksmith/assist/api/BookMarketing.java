@@ -70,7 +70,10 @@ public interface BookMarketing {
             }
             return new Kit(line, brief, clip(longSynopsis, MAX_LONG), clip(slogan, MAX_SLOGAN),
                     texts(hooks, MAX_HOOKS, MAX_LINE), clip(audience, MAX_LINE),
-                    texts(comparables, MAX_COMPARABLES, MAX_COMPARABLE), clip(tone, MAX_LINE), List.copyOf(colors));
+                    texts(comparables == null ? null : comparables.stream().map(c -> c == null ? null
+                            : c.replaceFirst("(?i)^\\s*(para\\s+)?(quem\\s+gostou\\s+de|fans\\s+of)\\s*:?\\s*", ""))
+                            .toList(), MAX_COMPARABLES, MAX_COMPARABLE),
+                    clip(tone, MAX_LINE), List.copyOf(colors));
         }
 
         /** Todo o texto do kit, para a conferência de conteúdo antes de ir a público. */

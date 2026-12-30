@@ -49,8 +49,8 @@ public class MarketingTextsService implements BookMarketing {
             - slogan: frase curta de cartaz (até 80 caracteres).
             - hooks: de 3 a 5 ganchos, frases que dão vontade de ler (até 200 caracteres cada).
             - audience: para quem é o livro, em uma ou duas frases (idade, gosto, o que procura).
-            - comparables: de 2 a 5 referências conhecidas no formato "para quem gostou de …" (só o nome da obra, \
-            do gênero ou do autor). Não diga que o livro é melhor nem igual a elas.
+            - comparables: de 2 a 5 referências conhecidas para "quem gostou de …": só o nome da obra, do gênero \
+            ou do autor, sem escrever "para quem gostou de". Não diga que o livro é melhor nem igual a elas.
             - tone: o tom de voz da marca nas redes, em uma ou duas frases.
             - palette: de 3 a 5 cores que combinam com o clima do livro, em hexadecimal (#1a2b3c).
 

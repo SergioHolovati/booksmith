@@ -25,6 +25,16 @@ class MarketingTextsServiceTest {
     }
 
     @Test
+    void comparablesLoseTheForFansOfPrefix() {
+        Kit kit = new Kit("Lia", "", "", "", null, "", List.of("para quem gostou de Coraline", "Quem gostou de: Os Goonies",
+                "Percy Jackson"), "", null);
+        assertThat(MarketingTextsService.cleanKit(kit).comparables()).containsExactly("Coraline", "Os Goonies",
+                "Percy Jackson");
+        assertThat(MarketingTextsService.cleanKit(new Kit("Lia", "", "", "", null, "", null, "", null)).comparables())
+                .isEmpty();
+    }
+
+    @Test
     void aKitWithoutLoglineNorShortSynopsisIsUseless() {
         assertThat(MarketingTextsService.cleanKit(new Kit(" ", "", "longa", "s", List.of(), "", List.of(), "",
                 List.of()))).isNull();
