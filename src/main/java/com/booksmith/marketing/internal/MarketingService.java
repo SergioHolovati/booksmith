@@ -272,20 +272,33 @@ public class MarketingService {
     /** A página publicada, para qualquer um; conta uma visita. Não publicada ou inexistente: 404. */
     @Transactional
     public PublicPage publicPage(String slug) {
+        return load(slug, true);
+    }
+
+    /** A mesma página para a prévia dos links (robôs do WhatsApp, Instagram…): não conta visita. */
+    public PublicPage preview(String slug) {
+        return load(slug, false);
+    }
+
+    private PublicPage load(String slug, boolean count) {
         record Row(UUID bookId, UUID ownerId, String cover, String links) {
         }
-        Row row = jdbc.sql("""
-                        update marketing.pages set views = views + 1
-                        where slug = :slug and published returning book_id, owner_id, cover_url, links::text
-                        """)
-                .param("slug", slug == null ? "" : slug.toLowerCase(Locale.ROOT))
+        String address = slug == null ? "" : slug.toLowerCase(Locale.ROOT);
+        String sql = count
+                ? """
+                  update marketing.pages set views = views + 1
+                  where slug = :slug and published returning book_id, owner_id, cover_url, links::text
+                  """
+                : "select book_id, owner_id, cover_url, links::text from marketing.pages where slug = :slug and published";
+        Row row = jdbc.sql(sql)
+                .param("slug", address)
                 .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
                         rs.getString(4)))
                 .optional()
                 .orElseThrow(() -> ApiException.notFound("marketing_page_not_found", "Página não encontrada."));
         Kit kit = kit(row.bookId()).orElseThrow(() -> ApiException.notFound("marketing_page_not_found", "Página não encontrada."));
         String title = manuscripts.bookBrief(row.ownerId(), row.bookId()).map(Manuscripts.BookBrief::title).orElse("");
-        return new PublicPage(slug.toLowerCase(Locale.ROOT), title, row.cover(), kit.logline(), kit.slogan(),
+        return new PublicPage(address, title, row.cover(), kit.logline(), kit.slogan(),
                 kit.longSynopsis().isEmpty() ? kit.shortSynopsis() : kit.longSynopsis(), kit.hooks(),
                 kit.comparables(), kit.palette(), json.readValue(row.links(), LINKS));
     }

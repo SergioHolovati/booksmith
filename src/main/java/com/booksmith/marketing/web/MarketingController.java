@@ -28,6 +28,7 @@ class MarketingController {
     private static final String BASE = "/books/{bookId}/marketing";
 
     private final MarketingService marketing;
+    private final com.booksmith.marketing.internal.MarketingShare share;
     private final CurrentUser currentUser;
 
     record Access(boolean enabled) {
@@ -94,6 +95,14 @@ class MarketingController {
     @GetMapping("/marketing/pages/{slug}")
     MarketingService.PublicPage publicPage(@PathVariable String slug) {
         return marketing.publicPage(slug);
+    }
+
+    /** A prévia do link para os robôs das redes (o Caddy manda só eles para cá). Não conta visita. */
+    @GetMapping(value = "/marketing/pages/{slug}/preview", produces = "text/html;charset=UTF-8")
+    org.springframework.http.ResponseEntity<String> preview(@PathVariable String slug) {
+        return org.springframework.http.ResponseEntity.ok()
+                .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofMinutes(5)).cachePublic())
+                .body(share.page(slug));
     }
 
     /** Um clique num link de loja da página (o app chama antes de abrir a loja). */
