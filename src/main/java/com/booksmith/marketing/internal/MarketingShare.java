@@ -3,6 +3,9 @@ package com.booksmith.marketing.internal;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import static com.booksmith.common.text.HtmlText.escape;
+import static com.booksmith.common.text.HtmlText.meta;
+
 /**
  * A prévia do link da página do livro ({@code /l/<endereço>}) para quem não roda o app (WhatsApp, Instagram,
  * Telegram, buscadores): um HTML mínimo com título, slogan ou logline e a capa nas etiquetas Open Graph. O Caddy manda
@@ -53,24 +56,5 @@ public class MarketingShare {
     static String shorten(String text) {
         String flat = text == null ? "" : text.strip().replaceAll("\\s+", " ");
         return flat.length() <= DESCRIPTION_MAX ? flat : flat.substring(0, DESCRIPTION_MAX - 1).strip() + "…";
-    }
-
-    private static String meta(String attribute, String name, String content) {
-        return "<meta " + attribute + "=\"" + name + "\" content=\"" + escape(content) + "\">";
-    }
-
-    static String escape(String text) {
-        StringBuilder out = new StringBuilder(text.length());
-        for (char c : text.toCharArray()) {
-            switch (c) {
-                case '&' -> out.append("&amp;");
-                case '<' -> out.append("&lt;");
-                case '>' -> out.append("&gt;");
-                case '"' -> out.append("&quot;");
-                case '\'' -> out.append("&#39;");
-                default -> out.append(c);
-            }
-        }
-        return out.toString();
     }
 }

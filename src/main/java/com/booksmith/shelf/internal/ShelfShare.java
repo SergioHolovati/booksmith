@@ -145,21 +145,10 @@ public class ShelfShare {
     }
 
     private static String meta(String attribute, String name, String content) {
-        return "<meta " + attribute + "=\"" + name + "\" content=\"" + escape(content) + "\">";
+        return com.booksmith.common.text.HtmlText.meta(attribute, name, content);
     }
 
     static String escape(String text) {
-        StringBuilder out = new StringBuilder(text.length());
-        for (char c : text.toCharArray()) {
-            switch (c) {
-                case '&' -> out.append("&amp;");
-                case '<' -> out.append("&lt;");
-                case '>' -> out.append("&gt;");
-                case '"' -> out.append("&quot;");
-                case '\'' -> out.append("&#39;");
-                default -> out.append(c);
-            }
-        }
-        return out.toString();
+        return com.booksmith.common.text.HtmlText.escape(text);
     }
 }

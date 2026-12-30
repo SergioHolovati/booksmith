@@ -108,7 +108,7 @@ public class MarketingTextsService implements BookMarketing {
         }
         usage.requireAvailable(ownerId);
         StringBuilder material = new StringBuilder(BOOK_BUDGET + 4096);
-        material.append("<material>\nLivro: ").append(book.title()).append('\n');
+        material.append("Livro: ").append(book.title()).append('\n');
         if (!synopsis.isEmpty()) {
             material.append("Sinopse do autor: ").append(synopsis).append('\n');
         }
@@ -119,9 +119,8 @@ public class MarketingTextsService implements BookMarketing {
         if (!chapters.isEmpty()) {
             material.append("\nTexto do livro:\n").append(AskService.bookText(chapters, "", BOOK_BUDGET)).append('\n');
         }
-        material.append("</material>");
         IdeaModel model = usage.preciseLimit(ownerId, "review") > 0 ? usage.model().precise() : usage.model();
-        IdeaModel.Prompt prompt = new IdeaModel.Prompt(AnswerLanguage.adapt(KIT_SYSTEM), material.toString(), 0.7);
+        IdeaModel.Prompt prompt = new IdeaModel.Prompt(AnswerLanguage.adapt(KIT_SYSTEM), fenced(material.toString()), 0.7);
         Kit kit = usage.run(ownerId, KIND, "book", "kit", () -> model.brandKit(prompt), k -> k == null ? 0 : 1);
         Kit clean = cleanKit(kit);
         if (clean == null) {
@@ -141,7 +140,7 @@ public class MarketingTextsService implements BookMarketing {
         int count = Math.clamp(days, MIN_DAYS, MAX_DAYS);
         usage.requireAvailable(ownerId);
         String title = manuscripts.bookBrief(ownerId, bookId).map(Manuscripts.BookBrief::title).orElse("");
-        String material = "<material>\nLivro: " + title + "\nDias: " + count + "\n" + kitText(clean) + "</material>";
+        String material = fenced("Livro: " + title + "\nDias: " + count + "\n" + kitText(clean));
         IdeaModel model = usage.model();
         IdeaModel.Prompt prompt = new IdeaModel.Prompt(AnswerLanguage.adapt(CALENDAR_SYSTEM), material, 0.8);
         IdeaModel.PostPlan plan = usage.run(ownerId, KIND, "book", "calendar", () -> model.postPlan(prompt),
@@ -152,6 +151,14 @@ public class MarketingTextsService implements BookMarketing {
                     "A IA não conseguiu montar o calendário agora. Tente de novo.").withMessageKey("ai_bad_answer.1");
         }
         return posts;
+    }
+
+    /**
+     * O material entre {@code <material>} e {@code </material>}, com as marcas tiradas do texto do autor antes
+     * ({@link Prompts#unfence}): nada do livro fecha o bloco antes da hora.
+     */
+    static String fenced(String text) {
+        return "<material>\n" + Prompts.unfence(text) + "\n</material>";
     }
 
     static String kitText(Kit kit) {
