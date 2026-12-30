@@ -187,6 +187,12 @@ class ClaudeIdeas implements IdeaModel {
     }
 
     @Override
+    public com.booksmith.assist.api.BookMarketing.LaunchTexts launchTexts(Prompt prompt) {
+        return ask(prompt, com.booksmith.assist.api.BookMarketing.LaunchTexts.class, model, 10_000L, null).stream()
+                .findFirst().orElse(null);
+    }
+
+    @Override
     public PostPlan postPlan(Prompt prompt) {
         return ask(prompt, PostPlan.class, model, 12_000L, null).stream().findFirst()
                 .orElse(new PostPlan(List.of()));

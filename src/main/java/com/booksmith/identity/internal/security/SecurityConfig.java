@@ -99,6 +99,7 @@ class SecurityConfig {
                                 "/api/v1/shelf/fandoms", "/api/v1/shelf/invites/*").permitAll()
                         // Página pública do livro (marketing): ler e contar o clique, sem conta
                         .requestMatchers(HttpMethod.GET, "/api/v1/marketing/pages/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/marketing/pages/*/leads").permitAll()
                         // Arquivos do bucket: quem pode ver é decidido lá, pelo cookie de mídia (a <img> não manda token)
                         .requestMatchers(HttpMethod.GET, "/api/v1/media/**").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()

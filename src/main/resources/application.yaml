@@ -280,6 +280,9 @@ booksmith:
   marketing:
     only-users: ${MARKETING_ONLY_USERS:}
     unlimited-users: ${UNLIMITED_USERS:}
+    # "Me avise do lançamento" na página do livro (guarda e-mail de leitor): desligado até a política de privacidade
+    # cobrir esse uso.
+    leads-enabled: ${MARKETING_LEADS_ENABLED:false}
   # Novela em vídeo: quem a vê. Vale a primeira lista preenchida: NOVELA_ONLY_USERS, ILLUSTRATIONS_ONLY_USERS,
   # UNLIMITED_USERS (a conta do dono). Só abre para todos com as três vazias: liberar as ilustrações não abre a novela.
   novela:

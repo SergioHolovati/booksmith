@@ -1,5 +1,6 @@
 package com.booksmith.marketing.web;
 
+import com.booksmith.assist.api.BookMarketing;
 import com.booksmith.assist.api.BookMarketing.Kit;
 import com.booksmith.identity.api.CurrentUser;
 import com.booksmith.marketing.internal.MarketingService;
@@ -59,12 +60,45 @@ class MarketingController {
         return marketing.saveKit(currentUser.id(), bookId, kit);
     }
 
-    record PageRequest(String slug, List<MarketingService.Link> links, boolean published) {
+    record PageRequest(String slug, List<MarketingService.Link> links, boolean published, boolean sample,
+                       List<MarketingService.Praise> praise, boolean leadsOpen) {
     }
 
     @PutMapping(BASE + "/page")
     MarketingService.Page savePage(@PathVariable UUID bookId, @RequestBody PageRequest body) {
-        return marketing.savePage(currentUser.id(), bookId, body.slug(), body.links(), body.published());
+        return marketing.savePage(currentUser.id(), bookId, new MarketingService.PageChange(body.slug(), body.links(),
+                body.published(), body.sample(), body.praise(), body.leadsOpen()));
+    }
+
+    /** Quem pediu aviso do lançamento na página (o app monta a planilha). */
+    @GetMapping(BASE + "/leads")
+    List<MarketingService.Lead> leads(@PathVariable UUID bookId) {
+        return marketing.leads(currentUser.id(), bookId);
+    }
+
+    @DeleteMapping(BASE + "/leads/{leadId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void removeLead(@PathVariable UUID bookId, @PathVariable UUID leadId) {
+        marketing.removeLead(currentUser.id(), bookId, leadId);
+    }
+
+    record LaunchRequest(String launchDate, List<String> done) {
+    }
+
+    @PutMapping(BASE + "/launch")
+    MarketingService.Launch saveLaunch(@PathVariable UUID bookId, @RequestBody LaunchRequest body) {
+        return marketing.saveLaunch(currentUser.id(), bookId, body.launchDate(), body.done());
+    }
+
+    /** A IA monta os textos do lançamento (um uso de IA); eles já voltam salvos. */
+    @PostMapping(BASE + "/launch/generate")
+    BookMarketing.LaunchTexts generateLaunch(@PathVariable UUID bookId) {
+        return marketing.generateLaunch(currentUser.id(), bookId);
+    }
+
+    @PutMapping(BASE + "/launch/texts")
+    BookMarketing.LaunchTexts saveLaunchTexts(@PathVariable UUID bookId, @RequestBody BookMarketing.LaunchTexts body) {
+        return marketing.saveLaunchTexts(currentUser.id(), bookId, body);
     }
 
     record CalendarRequest(Integer days) {
@@ -86,6 +120,14 @@ class MarketingController {
     record PostedRequest(boolean posted) {
     }
 
+    record CardRequest(String text) {
+    }
+
+    @PutMapping(BASE + "/posts/{postId}/card")
+    MarketingService.Post card(@PathVariable UUID bookId, @PathVariable UUID postId, @RequestBody CardRequest body) {
+        return marketing.saveCardText(currentUser.id(), bookId, postId, body.text());
+    }
+
     @PutMapping(BASE + "/posts/{postId}/posted")
     MarketingService.Post posted(@PathVariable UUID bookId, @PathVariable UUID postId, @RequestBody PostedRequest body) {
         return marketing.markPosted(currentUser.id(), bookId, postId, body.posted());
@@ -95,6 +137,23 @@ class MarketingController {
     @GetMapping("/marketing/pages/{slug}")
     MarketingService.PublicPage publicPage(@PathVariable String slug) {
         return marketing.publicPage(slug);
+    }
+
+    /** O primeiro capítulo da página, para ler ali, sem conta. */
+    @GetMapping("/marketing/pages/{slug}/sample")
+    MarketingService.Sample sample(@PathVariable String slug) {
+        return marketing.publicSample(slug);
+    }
+
+    /** {@code website} é o campo-isca: escondido na página, só robô preenche. */
+    record LeadRequest(String email, boolean consent, String website) {
+    }
+
+    /** "Me avise do lançamento", sem conta. */
+    @PostMapping("/marketing/pages/{slug}/leads")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void lead(@PathVariable String slug, @RequestBody LeadRequest body) {
+        marketing.addLead(slug, body.email(), body.consent(), body.website());
     }
 
     /** A prévia do link para os robôs das redes (o Caddy manda só eles para cá). Não conta visita. */

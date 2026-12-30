@@ -1,5 +1,6 @@
 package com.booksmith.assist.internal;
 
+import com.booksmith.assist.api.BookMarketing;
 import com.booksmith.assist.api.BookMarketing.Kit;
 import com.booksmith.assist.api.BookMarketing.Post;
 import org.junit.jupiter.api.Test;
@@ -51,11 +52,11 @@ class MarketingTextsServiceTest {
     @Test
     void onePostPerDayInOrderWithKnownKindsAndCleanHashtags() {
         IdeaModel.PostPlan plan = new IdeaModel.PostPlan(Arrays.asList(
-                new Post(2, "VIDEO", "Trecho", "Legenda 2", List.of("#Livros", "livros", "leitura nova"), "19:30"),
-                new Post(1, "meme", "Capa", "Legenda 1", null, "25:00"),
-                new Post(1, "image", "Repetido", "Outro", List.of(), "10:00"),
-                new Post(9, "image", "Fora", "Fora do prazo", List.of(), "10:00"),
-                new Post(3, "quote", "Sem legenda", " ", List.of(), "10:00"),
+                new Post(2, "VIDEO", "Trecho", "Legenda 2", List.of("#Livros", "livros", "leitura nova"), "19:30", "  Uma frase   para a imagem  "),
+                new Post(1, "meme", "Capa", "Legenda 1", null, "25:00", "x".repeat(300)),
+                new Post(1, "image", "Repetido", "Outro", List.of(), "10:00", null),
+                new Post(9, "image", "Fora", "Fora do prazo", List.of(), "10:00", null),
+                new Post(3, "quote", "Sem legenda", " ", List.of(), "10:00", null),
                 null));
         List<Post> posts = MarketingTextsService.cleanPosts(plan, 7);
         assertThat(posts).extracting(Post::day).containsExactly(1, 2);
@@ -64,5 +65,19 @@ class MarketingTextsServiceTest {
         assertThat(posts.get(1).kind()).isEqualTo("video");
         assertThat(posts.get(1).hashtags()).containsExactly("livros", "leituranova");
         assertThat(posts.get(1).time()).isEqualTo("19:30");
+        assertThat(posts.get(1).cardText()).isEqualTo("Uma frase para a imagem");
+        assertThat(posts.get(0).cardText()).hasSize(Post.MAX_CARD);
+    }
+
+    @Test
+    void launchTextsNeedTheStoreDescriptionAndStayInTheLimits() {
+        assertThat(new BookMarketing.LaunchTexts(" ", List.of("a"), List.of(), "", "", "").cleaned()).isNull();
+        var texts = new BookMarketing.LaunchTexts("Descrição", java.util.stream.IntStream.range(0, 12)
+                .mapToObj(i -> "palavra " + i).toList(), List.of("Livros > Fantasia", " "), "r".repeat(9000), null, "Saiu!")
+                .cleaned();
+        assertThat(texts.keywords()).hasSize(BookMarketing.LaunchTexts.MAX_KEYWORDS);
+        assertThat(texts.categories()).containsExactly("Livros > Fantasia");
+        assertThat(texts.pressRelease()).hasSize(BookMarketing.LaunchTexts.MAX_RELEASE);
+        assertThat(texts.influencerMessage()).isEmpty();
     }
 }

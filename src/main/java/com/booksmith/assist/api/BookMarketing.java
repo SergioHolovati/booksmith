@@ -33,6 +33,14 @@ public interface BookMarketing {
     List<Post> calendar(UUID ownerId, UUID bookId, Kit kit, int days);
 
     /**
+     * Os textos do lançamento, a partir do kit: a descrição para a loja, palavras-chave e categorias, o release para a
+     * imprensa e as mensagens para influenciadores e leitores. Nos planos pagos, o modelo mais preciso.
+     *
+     * @throws com.booksmith.common.error.ApiException 429 sem cota de IA; 503 IA fora
+     */
+    LaunchTexts launch(UUID ownerId, UUID bookId, Kit kit);
+
+    /**
      * @param logline       uma frase: quem, o que quer, o que atrapalha
      * @param shortSynopsis um parágrafo, para bio e legenda
      * @param longSynopsis  até três parágrafos, para a página do livro
@@ -111,7 +119,48 @@ public interface BookMarketing {
      * @param caption  a legenda pronta
      * @param hashtags sem o "#"
      * @param time     o melhor horário (HH:mm)
+     * @param cardText a frase curta que vai escrita na imagem do post
      */
-    record Post(int day, String kind, String idea, String caption, List<String> hashtags, String time) {
+    record Post(int day, String kind, String idea, String caption, List<String> hashtags, String time,
+                String cardText) {
+
+        public static final int MAX_CARD = 160;
+    }
+
+    /**
+     * @param storeDescription  a descrição para a página da loja (Amazon e outras), em parágrafos
+     * @param keywords          palavras-chave de busca da loja (até 7)
+     * @param categories        categorias sugeridas da loja (até 3)
+     * @param pressRelease      o release para a imprensa e blogs
+     * @param influencerMessage a mensagem para convidar influenciadores de livros
+     * @param readerMessage     o aviso para quem pediu na página ("o livro saiu")
+     */
+    record LaunchTexts(String storeDescription, List<String> keywords, List<String> categories, String pressRelease,
+                       String influencerMessage, String readerMessage) {
+
+        public static final int MAX_DESCRIPTION = 4_000;
+        public static final int MAX_KEYWORDS = 7;
+        public static final int MAX_KEYWORD = 50;
+        public static final int MAX_CATEGORIES = 3;
+        public static final int MAX_CATEGORY = 150;
+        public static final int MAX_RELEASE = 5_000;
+        public static final int MAX_MESSAGE = 1_500;
+
+        /** Os textos nos limites; sem a descrição da loja, não servem: null. */
+        public LaunchTexts cleaned() {
+            String description = Kit.clip(storeDescription, MAX_DESCRIPTION);
+            if (description.isEmpty()) {
+                return null;
+            }
+            return new LaunchTexts(description, Kit.texts(keywords, MAX_KEYWORDS, MAX_KEYWORD),
+                    Kit.texts(categories, MAX_CATEGORIES, MAX_CATEGORY), Kit.clip(pressRelease, MAX_RELEASE),
+                    Kit.clip(influencerMessage, MAX_MESSAGE), Kit.clip(readerMessage, MAX_MESSAGE));
+        }
+
+        /** Todo o texto, para a conferência de conteúdo. */
+        public String publicText() {
+            return String.join("\n", storeDescription, String.join(", ", keywords), String.join(", ", categories),
+                    pressRelease, influencerMessage, readerMessage);
+        }
     }
 }

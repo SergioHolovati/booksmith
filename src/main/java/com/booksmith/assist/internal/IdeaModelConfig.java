@@ -113,6 +113,11 @@ class IdeaModelConfig {
         }
 
         @Override
+        public com.booksmith.assist.api.BookMarketing.LaunchTexts launchTexts(Prompt prompt) {
+            throw disabled();
+        }
+
+        @Override
         public VoiceAction voiceCommand(Prompt prompt) {
             throw disabled();
         }

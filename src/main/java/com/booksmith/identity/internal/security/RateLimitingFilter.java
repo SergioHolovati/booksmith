@@ -67,9 +67,11 @@ class RateLimitingFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
-        // Login (dos clientes e da equipe): limite mais baixo contra força bruta
-        boolean authRoute = request.getRequestURI().startsWith("/api/v1/auth/")
-                || request.getRequestURI().startsWith("/api/v1/staff/auth/");
+        // Login (dos clientes e da equipe) e o "me avise" da página do livro (aberto, sem conta): limite mais baixo
+        // contra força bruta e contra robô enchendo a lista do autor
+        String uri = request.getRequestURI();
+        boolean authRoute = uri.startsWith("/api/v1/auth/") || uri.startsWith("/api/v1/staff/auth/")
+                || uri.startsWith("/api/v1/marketing/pages/") && uri.endsWith("/leads");
         String key = (authRoute ? "auth:" : "api:") + request.getRemoteAddr();
         if (allowed(key, authRoute ? limits.authPerMinute() : limits.generalPerMinute())) {
             filterChain.doFilter(request, response);

@@ -57,9 +57,38 @@ class MarketingServiceTest {
     void accessFollowsTheListsLikeTheNovela() {
         UUID owner = UUID.randomUUID();
         UUID other = UUID.randomUUID();
-        assertThat(new MarketingProperties(null, null).allowed(other)).isTrue();
-        assertThat(new MarketingProperties(Set.of(), Set.of(owner)).allowed(other)).isFalse();
-        assertThat(new MarketingProperties(Set.of(), Set.of(owner)).allowed(owner)).isTrue();
-        assertThat(new MarketingProperties(Set.of(other), Set.of(owner)).allowed(owner)).isFalse();
+        assertThat(new MarketingProperties(null, null, false).allowed(other)).isTrue();
+        assertThat(new MarketingProperties(Set.of(), Set.of(owner), false).allowed(other)).isFalse();
+        assertThat(new MarketingProperties(Set.of(), Set.of(owner), false).allowed(owner)).isTrue();
+        assertThat(new MarketingProperties(Set.of(other), Set.of(owner), false).allowed(owner)).isFalse();
+    }
+
+    @Test
+    void readerQuotesAreAtMostThreeWithoutEmptyOnes() {
+        List<MarketingService.Praise> praise = MarketingService.praise(List.of(
+                new MarketingService.Praise(" ", "Ana"), new MarketingService.Praise("Li numa noite", " "),
+                new MarketingService.Praise("x".repeat(400), "Bia"), new MarketingService.Praise("Três", null),
+                new MarketingService.Praise("Quatro", null)));
+        assertThat(praise).hasSize(MarketingService.MAX_PRAISE);
+        assertThat(praise.get(0).name()).isNull();
+        assertThat(praise.get(1).text()).hasSize(MarketingService.MAX_PRAISE_TEXT);
+        assertThat(MarketingService.praise(null)).isEmpty();
+    }
+
+    @Test
+    void theSampleKeepsWholeParagraphsUpToTheLimit() {
+        assertThat(MarketingService.sampleParagraphs(List.of("Um.\n\n  Dois.  ", " ", "Três."))).containsExactly("Um.",
+                "Dois.", "Três.");
+        String big = "p".repeat(20_000);
+        assertThat(MarketingService.sampleParagraphs(List.of(big, big))).containsExactly(big);
+        assertThat(MarketingService.sampleParagraphs(java.util.Arrays.asList(null, ""))).isEmpty();
+    }
+
+    @Test
+    void theLaunchDateMustBeARealDate() {
+        assertThat(MarketingService.parseDate(" ")).isNull();
+        assertThat(MarketingService.parseDate("2027-03-15")).hasToString("2027-03-15");
+        assertThatThrownBy(() -> MarketingService.parseDate("15/03/2027")).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> MarketingService.parseDate("1990-01-01")).isInstanceOf(ApiException.class);
     }
 }

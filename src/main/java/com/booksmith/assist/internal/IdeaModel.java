@@ -181,6 +181,9 @@ public interface IdeaModel {
     record PostPlan(List<com.booksmith.assist.api.BookMarketing.Post> posts) {
     }
 
+    /** Os textos do lançamento do livro (saída estruturada). Falha → {@code ApiException} 503. */
+    com.booksmith.assist.api.BookMarketing.LaunchTexts launchTexts(Prompt prompt);
+
     /** {@code plan}: o que acontece no capítulo, em 2 a 4 frases. */
     record PlannedChapter(String title, String plan) {
     }
