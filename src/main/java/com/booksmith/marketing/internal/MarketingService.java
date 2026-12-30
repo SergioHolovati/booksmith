@@ -188,7 +188,8 @@ public class MarketingService {
                     .param("cover", cover).param("links", json.writeValueAsString(clean))
                     .update();
         } catch (DuplicateKeyException e) {
-            throw new ApiException(HttpStatus.CONFLICT, "marketing_slug_taken", "Esse endereço já é de outro livro. Escolha outro.");
+            throw new ApiException(HttpStatus.CONFLICT, "marketing_slug_taken",
+                    "Esse endereço já é de outro livro. Escolha outro.").causedBy(e);
         }
         return page(bookId).orElseThrow();
     }
