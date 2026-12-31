@@ -184,7 +184,20 @@ class ImageReviewStore implements ImageReviews {
         }
         delete(key.get());
         log.warn("Moderação: imagem {} removida pelo admin {}", key.get(), adminId);
-        return decide(id, adminId, "removed", List.of("pending", "blocked"));
+        boolean decided = decide(id, adminId, "removed", List.of("pending", "blocked"));
+        if (decided) {
+            // A equipe confirmou que a imagem viola as regras: vira sugestão de strike (conduta)
+            jdbc.sql("select owner_id, category from media.image_reviews where id = :id").param("id", id)
+                    .query((rs, row) -> new com.booksmith.common.conduct.ConductSignal(rs.getObject(1, UUID.class),
+                            com.booksmith.common.conduct.ConductSignal.Kind.MODERATION,
+                            "Imagem recusada pela moderação" + category(rs.getString(2)), "image:" + id))
+                    .optional().filter(s -> s.userId() != null).ifPresent(events::publishEvent);
+        }
+        return decided;
+    }
+
+    private static String category(String category) {
+        return category == null || category.isBlank() ? "" : " (" + category + ")";
     }
 
     /** Uma recusada guardada na quarentena. */

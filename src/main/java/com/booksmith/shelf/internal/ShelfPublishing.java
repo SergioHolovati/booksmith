@@ -51,6 +51,13 @@ public class ShelfPublishing {
     private final ShelfGlossary glossary;
     private final ShelfSales sales;
 
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
+    }
+
     ShelfPublishing(JdbcClient jdbc, Manuscripts manuscripts, com.booksmith.identity.api.UserDirectory users,
                     ReadingHtml readingHtml, JsonMapper jsonMapper, Clock clock, ShelfNotifier notifier,
                     com.booksmith.universe.api.Universes universes, ShelfRatingCheck ratingCheck,
@@ -369,6 +376,13 @@ public class ShelfPublishing {
         String title = ShelfRules.chapterTitle(chapter.title(), chapter.position() + 1);
         Optional<ShelfPlagiarism.Match> match = plagiarism.closest(ownerId, workId, prints);
         if (match.isPresent() && match.get().share() >= ShelfPlagiarism.BLOCK) {
+            if (events != null) {
+                // Tentativa recusada: a equipe decide se vira strike (a outra obra pode ser da mesma pessoa)
+                events.publishEvent(new com.booksmith.common.conduct.ConductSignal(ownerId,
+                        com.booksmith.common.conduct.ConductSignal.Kind.POLICY,
+                        "Tentativa de publicar na Estante texto copiado da obra de outro autor",
+                        "plagiarism:" + workId + ":" + chapter.chapterId()));
+            }
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "shelf_plagiarism",
                     ("O capítulo \"%s\" tem trechos iguais aos da obra \"%s\", de outro autor, na Estante. Só publique "
                             + "texto seu. Se a outra obra também é sua (de outra conta), fale com o suporte.")

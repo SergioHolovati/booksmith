@@ -56,15 +56,19 @@ class PlanController {
      * @param status      pending (esperando o 1º pagamento), active ou canceled
      * @param checkoutUrl a fatura do 1º pagamento, enquanto pending
      * @param paidUntil   fim do período pago (cancelada, o plano vale até aqui, mais a tolerância)
+     * @param refundableUntil até quando "Cancelar e receber o dinheiro de volta" vale (7 dias do 1º pagamento); null
+     *                    = não vale mais
+     * @param cancelReason user, regret (reembolso por arrependimento), refund, unpaid, provider, banned
      */
     record RecurringView(String offer, String plan, String cycle, String price, String status, String checkoutUrl,
-                         Instant paidUntil, Instant canceledAt) {
+                         Instant paidUntil, Instant canceledAt, Instant refundableUntil, String cancelReason) {
 
-        static RecurringView of(RecurringBilling.Recurring r, List<Offer> offers) {
+        static RecurringView of(RecurringBilling.Recurring r, List<Offer> offers, Instant now) {
             String price = offers.stream().filter(o -> o.key().equals(r.offerKey())).map(Offer::price).findFirst()
                     .orElse(null);
             return new RecurringView(r.offerKey(), r.plan().name(), r.cycle(), price, r.status(),
-                    "pending".equals(r.status()) ? r.checkoutUrl() : null, r.paidUntil(), r.canceledAt());
+                    "pending".equals(r.status()) ? r.checkoutUrl() : null, r.paidUntil(), r.canceledAt(),
+                    r.refundableUntil(now), r.cancelReason());
         }
     }
 
@@ -98,13 +102,24 @@ class PlanController {
                 subscription.map(PlanService.Subscription::expiresAt).orElse(null), LimitsView.of(plan.limits()),
                 Arrays.stream(Plan.values()).map(p -> new PlanView(p.name(), p.label(), LimitsView.of(p.limits()))).toList(),
                 plans.offers(userId), recurring.available(userId), plans.salesOpen(userId),
-                recurring.current(userId).map(r -> RecurringView.of(r, plans.offers(userId))).orElse(null));
+                recurring.current(userId).map(r -> RecurringView.of(r, plans.offers(userId), Instant.now(clock)))
+                        .orElse(null));
     }
 
     /** Assina a oferta: devolve a fatura do 1º pagamento; o plano entra quando o Asaas avisa que foi pago. */
     @PostMapping("/subscribe")
     SubscribeResponse subscribe(@Valid @RequestBody SubscribeRequest request) {
         return new SubscribeResponse(recurring.subscribe(currentUser.id(), request.offer()));
+    }
+
+    /**
+     * Arrependimento: nos 7 dias do primeiro pagamento, cancela e devolve o dinheiro na hora; a conta volta ao plano
+     * padrão sem perder nada.
+     */
+    @PostMapping("/refund")
+    MyPlan refund() {
+        recurring.regret(currentUser.id());
+        return mine();
     }
 
     /** Cancela a assinatura: as próximas cobranças somem; o período já pago continua valendo. */

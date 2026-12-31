@@ -21,4 +21,11 @@ interface RecurringGateway {
 
     /** Encerra a assinatura no fornecedor (as cobranças ainda não pagas somem; as pagas ficam). */
     void cancel(String providerId);
+
+    /**
+     * Devolve um pagamento já feito (arrependimento): Pix volta para a conta, cartão é estornado.
+     *
+     * @return false se o fornecedor recusou
+     */
+    boolean refund(String paymentId);
 }
