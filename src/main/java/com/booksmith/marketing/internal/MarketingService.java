@@ -53,7 +53,6 @@ public class MarketingService {
     public static final int MAX_DONE = 60;
 
     private static final Pattern SLUG = Pattern.compile("[a-z0-9][a-z0-9-]{1,58}[a-z0-9]");
-    private static final Pattern EMAIL = Pattern.compile("[^@\\s]{1,64}@[^@\\s.]+(\\.[^@\\s.]+)+");
     private static final Pattern TASK = Pattern.compile("[a-z0-9-]{1,40}");
     private static final ZoneId ZONE = ZoneId.of("America/Sao_Paulo");
     private static final TypeReference<List<Praise>> PRAISES = new TypeReference<>() {
@@ -458,6 +457,35 @@ public class MarketingService {
     // ---- "Me avise do lançamento" ----
 
     /**
+     * Confere a forma do e-mail sem expressão regular (sem risco de travar com texto montado para isso): até 254
+     * letras, um só "@", até 64 antes dele, sem espaço, e um domínio com ponto e sem partes vazias.
+     */
+    static boolean looksLikeEmail(String mail) {
+        if (mail == null || mail.isEmpty() || mail.length() > 254) {
+            return false;
+        }
+        int at = mail.indexOf('@');
+        if (at < 1 || at > 64 || at != mail.lastIndexOf('@')) {
+            return false;
+        }
+        for (int i = 0; i < mail.length(); i++) {
+            if (Character.isWhitespace(mail.charAt(i))) {
+                return false;
+            }
+        }
+        String[] parts = mail.substring(at + 1).split("\\.", -1);
+        if (parts.length < 2) {
+            return false;
+        }
+        for (String part : parts) {
+            if (part.isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Guarda o e-mail de quem pediu aviso na página publicada. Responde igual com e-mail repetido, com a lista cheia
      * ou com o campo-isca preenchido (robô): quem está de fora não descobre nada da lista.
      *
@@ -476,7 +504,7 @@ public class MarketingService {
             return;
         }
         String mail = email == null ? "" : email.strip();
-        if (mail.length() > 254 || !EMAIL.matcher(mail).matches()) {
+        if (!looksLikeEmail(mail)) {
             throw ApiException.unprocessable("marketing_lead_invalid", "Confira o e-mail.")
                     .withMessageKey("marketing_lead_invalid.1");
         }

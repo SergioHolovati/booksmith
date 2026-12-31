@@ -85,6 +85,22 @@ class MarketingServiceTest {
     }
 
     @Test
+    void theLeadEmailNeedsARealShapeWithoutRegex() {
+        assertThat(MarketingService.looksLikeEmail("ana@exemplo.com.br")).isTrue();
+        assertThat(MarketingService.looksLikeEmail("a@b.co")).isTrue();
+        assertThat(MarketingService.looksLikeEmail("")).isFalse();
+        assertThat(MarketingService.looksLikeEmail("sem-arroba.com")).isFalse();
+        assertThat(MarketingService.looksLikeEmail("@exemplo.com")).isFalse();
+        assertThat(MarketingService.looksLikeEmail("ana@exemplo")).isFalse();
+        assertThat(MarketingService.looksLikeEmail("ana@@exemplo.com")).isFalse();
+        assertThat(MarketingService.looksLikeEmail("ana@exemplo..com")).isFalse();
+        assertThat(MarketingService.looksLikeEmail("ana@exemplo.com.")).isFalse();
+        assertThat(MarketingService.looksLikeEmail("an a@exemplo.com")).isFalse();
+        assertThat(MarketingService.looksLikeEmail("a".repeat(65) + "@exemplo.com")).isFalse();
+        assertThat(MarketingService.looksLikeEmail("a@" + "b.".repeat(130) + "com")).isFalse();
+    }
+
+    @Test
     void theLaunchDateMustBeARealDate() {
         assertThat(MarketingService.parseDate(" ")).isNull();
         assertThat(MarketingService.parseDate("2027-03-15")).hasToString("2027-03-15");
