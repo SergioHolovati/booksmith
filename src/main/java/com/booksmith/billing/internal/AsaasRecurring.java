@@ -95,6 +95,18 @@ class AsaasRecurring implements RecurringGateway {
         }
     }
 
+    @Override
+    public boolean refund(String paymentId) {
+        try {
+            asaas.http().post().uri("/payments/{id}/refund", paymentId).contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of()).retrieve().toBodilessEntity();
+            return true;
+        } catch (RestClientException e) {
+            log.warn("Asaas recusou o estorno do pagamento {}: {}", paymentId, e.getMessage());
+            return false;
+        }
+    }
+
     private static ApiException unavailable(Throwable cause) {
         ApiException e = new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "plan_checkout_unavailable",
                 "Não deu para abrir o pagamento agora. Tente de novo em alguns minutos.");

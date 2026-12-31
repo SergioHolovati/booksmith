@@ -59,13 +59,15 @@ class AuthServiceTest {
     private final com.booksmith.identity.internal.security.BreachedPasswords breachedPasswords =
             mock(com.booksmith.identity.internal.security.BreachedPasswords.class);
 
+    private final com.booksmith.identity.api.AccountBans bans = mock(com.booksmith.identity.api.AccountBans.class);
+
     private final AuthService service = new AuthService(userRepository, resetTokens, passwordEncoder, tokenProvider,
             sessionRegistry, emailSender,
             new SecurityProperties("test-secret-with-at-least-32-characters!!", Duration.ofHours(1),
                     Duration.ofDays(30), "http://app.test", List.of(), null),
             new IdentityProperties(13),
             loginGuard, loginCodes, mfaService, inviteService, termsService, turnstile, breachedPasswords,
-            mock(com.booksmith.identity.internal.document.DocumentService.class), Clock.fixed(NOW, ZoneOffset.UTC));
+            mock(com.booksmith.identity.internal.document.DocumentService.class), bans, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void registerRejectsUsersBelowMinimumAge() {
@@ -141,6 +143,20 @@ class AuthServiceTest {
 
         verify(loginGuard).noteDevice(lia, "Firefox");
         verify(tokenProvider).issue(lia, "Firefox");
+    }
+
+    @Test
+    void aBannedAccountCannotSignInEvenWithTheRightPassword() {
+        User lia = User.builder().id(UUID.randomUUID()).email("lia@example.com")
+                .passwordHash(passwordEncoder.encode("Senha@123")).emailVerified(true).build();
+        when(userRepository.findByEmailIgnoreCase("lia@example.com")).thenReturn(Optional.of(lia));
+        when(bans.ban(lia.getId())).thenReturn(Optional.of(
+                new com.booksmith.identity.api.AccountBans.Ban(NOW, "Plágio repetido")));
+
+        assertThatThrownBy(() -> service.login("lia@example.com", "Senha@123", "Firefox"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("account_banned"));
+        verify(tokenProvider, never()).issue(any(), any());
+        verify(loginGuard, never()).noteDevice(any(), any());
     }
 
     @Test

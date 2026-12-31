@@ -61,6 +61,7 @@ public class AuthService {
     private final Turnstile turnstile;
     private final BreachedPasswords breachedPasswords;
     private final com.booksmith.identity.internal.document.DocumentService documents;
+    private final com.booksmith.identity.api.AccountBans bans;
     private final Clock clock;
     /** De onde veio cada cadastro (medição do começo); opcional nos testes. */
     private com.booksmith.identity.internal.growth.SignupOrigins signupOrigins;
@@ -97,8 +98,22 @@ public class AuthService {
             throw new ApiException(HttpStatus.FORBIDDEN, "email_not_verified",
                     "Confirme seu e-mail para entrar: digite o código que enviamos.");
         }
+        // Antes do desafio do MFA: conta banida nem recebe código
+        requireNotBanned(found.getId());
         requireNoMfa(found);
         return open(found, userAgent);
+    }
+
+    /**
+     * Conta banida (conduta) não entra: 403 {@code account_banned} com o motivo. Vale para senha, Google, MFA e
+     * renovação de sessão.
+     */
+    private void requireNotBanned(UUID userId) {
+        bans.ban(userId).ifPresent(ban -> {
+            throw new ApiException(HttpStatus.FORBIDDEN, "account_banned",
+                    "Esta conta foi suspensa por descumprir as regras de uso. Fale com o suporte se quiser contestar.",
+                    java.util.Map.of("reason", ban.reason() == null ? "" : ban.reason()));
+        });
     }
 
     /** Com verificação em duas etapas, a senha (ou o Google) certa abre um desafio, não a sessão. */
@@ -143,11 +158,13 @@ public class AuthService {
                 .flatMap(userRepository::findById)
                 .orElseThrow(() -> ApiException.unauthorized("O login com Google expirou. Tente de novo.")
                         .withMessageKey("google_login_expired"));
+        requireNotBanned(user.getId());
         requireNoMfa(user);
         return open(user, userAgent);
     }
 
     private Session open(User user, String userAgent) {
+        requireNotBanned(user.getId());
         user.setLastLoginAt(Instant.now(clock));
         loginGuard.noteDevice(user, userAgent);
         log.info("Login realizado para userId: {}", user.getId());
@@ -335,6 +352,7 @@ public class AuthService {
         var candidate = tokenProvider.verifyForRefresh(refreshToken);
         User user = userRepository.findById(candidate.userId())
                 .orElseThrow(() -> ApiException.unauthorized("Usuário não encontrado.").withMessageKey("user_not_found"));
+        requireNotBanned(user.getId());
         return session(user, tokenProvider.refresh(candidate, user));
     }
 

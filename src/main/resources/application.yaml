@@ -150,6 +150,15 @@ booksmith:
       provider: ${BILLING_CHECKOUT:off}
       grace-days: ${BILLING_GRACE_DAYS:5}
       min-age: 18
+    # Reembolso por arrependimento (7 dias do 1º pagamento) depois de gastar mais que isto de IA (dólares) vira
+    # sugestão de strike para a equipe; o reembolso sai do mesmo jeito (é direito da pessoa)
+    refund-ai-usd: ${BILLING_REFUND_AI_USD:2.0}
+  # Conduta (31/12/2026): strikes confirmados pela equipe valem strike-months meses; com ban-at ativos a conta é
+  # banida. ai-daily-usd: gasto de IA de uma conta em 24 horas que vira sugestão de strike (0 desliga).
+  conduct:
+    strike-months: 12
+    ban-at: 3
+    ai-daily-usd: ${CONDUCT_AI_DAILY_USD:5.0}
   # Saldo pré-pago (05/12/2026): o vídeo da novela sai do saldo de quem não é da casa nem tem a própria chave da
   # fal.ai. Recarga por Pix no Asaas (ASAAS_BASE_URL https://api.asaas.com/v3 ou https://api-sandbox.asaas.com/v3;
   # o webhook do painel do Asaas aponta para /api/v1/webhooks/asaas com o token ASAAS_WEBHOOK_TOKEN).

@@ -27,10 +27,17 @@ public class ShelfModeration {
     private final UserDirectory users;
     private final Clock clock;
 
+    private org.springframework.context.ApplicationEventPublisher events;
+
     ShelfModeration(JdbcClient jdbc, UserDirectory users, Clock clock) {
         this.jdbc = jdbc;
         this.users = users;
         this.clock = clock;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
     }
 
     /**
@@ -92,6 +99,7 @@ public class ShelfModeration {
         }
         close(targetType, targetId, "removed", staffId, now);
         log.info("Moderação da Estante: {} {} tirado do ar", targetType, targetId);
+        signal(targetType, targetId, why);
     }
 
     /** As denúncias não procedem: fecha sem mexer no alvo. */
@@ -126,6 +134,22 @@ public class ShelfModeration {
                 .param("id", workId).update() == 0) {
             throw ApiException.notFound("shelf_work_not_removed", "A obra não está fora do ar.");
         }
+    }
+
+    /** Tirado do ar pela equipe: vira sugestão de strike para quem escreveu (conduta). */
+    private void signal(String targetType, UUID targetId, String why) {
+        if (events == null) {
+            return;
+        }
+        String owner = "work".equals(targetType)
+                ? "select owner_id from shelf.works where id = :id"
+                : "select user_id from shelf.comments where id = :id";
+        jdbc.sql(owner).param("id", targetId).query(UUID.class).optional().ifPresent(userId ->
+                events.publishEvent(new com.booksmith.common.conduct.ConductSignal(userId,
+                        com.booksmith.common.conduct.ConductSignal.Kind.POLICY,
+                        ("work".equals(targetType) ? "Obra tirada do ar na Estante" : "Comentário tirado do ar na Estante")
+                                + (why.isEmpty() ? "" : ": " + why),
+                        "shelf:" + targetType + ":" + targetId)));
     }
 
     private int close(String targetType, UUID targetId, String status, UUID staffId, java.sql.Timestamp now) {

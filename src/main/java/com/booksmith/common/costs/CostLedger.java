@@ -33,6 +33,23 @@ public class CostLedger {
      * @param usd          o custo
      * @param paidByAuthor saiu da conta do próprio autor (não é custo do Booksmith)
      */
+    /** Quanto a conta gastou de fornecedores (custo nosso, sem o que saiu da chave dela) desde {@code since}. */
+    public double spentBy(UUID userId, java.time.Instant since) {
+        if (userId == null || since == null) {
+            return 0;
+        }
+        try {
+            BigDecimal usd = jdbc.sql("""
+                            select coalesce(sum(usd), 0) from ops.cost_events
+                            where user_id = :user and not paid_by_author and created_at >= :since""")
+                    .param("user", userId).param("since", java.sql.Timestamp.from(since)).query(BigDecimal.class).single();
+            return usd.doubleValue();
+        } catch (RuntimeException e) {
+            log.warn("Gasto da conta não lido: {}", e.getMessage());
+            return 0;
+        }
+    }
+
     public void record(String provider, String item, String kind, UUID userId, double quantity, String unit,
                        double usd, boolean paidByAuthor) {
         try {

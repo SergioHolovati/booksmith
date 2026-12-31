@@ -62,4 +62,27 @@ class RecurringBillingTest {
         assertThat(asaas.graceDays()).isEqualTo(5);
         assertThat(asaas.minAge()).isEqualTo(18);
     }
+    private static RecurringBilling.Recurring paidOn(Instant firstPaidAt, String status, String cancelReason) {
+        return new RecurringBilling.Recurring(java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), "sub_1",
+                "autor-mensal", com.booksmith.billing.api.Plan.AUTOR, false, Offer.MONTHLY, 5990, status, null,
+                null, null, cancelReason, firstPaidAt == null ? null : "pay_1", firstPaidAt);
+    }
+
+    @Test
+    void theRegretRefundIsOpenForSevenDaysAfterTheFirstPayment() {
+        Instant paid = Instant.parse("2026-12-20T15:00:00Z");
+        Instant limit = Instant.parse("2026-12-27T15:00:00Z");
+        assertThat(paidOn(paid, "active", null).refundableUntil(paid.plusSeconds(3600))).isEqualTo(limit);
+        assertThat(paidOn(paid, "active", null).refundableUntil(limit)).isNull();
+        // Cancelou pelo app (só as próximas cobranças) e ainda está no prazo: o reembolso continua valendo
+        assertThat(paidOn(paid, "canceled", "user").refundableUntil(paid.plusSeconds(60))).isEqualTo(limit);
+    }
+
+    @Test
+    void noRefundTwiceOrBeforeAnyPayment() {
+        Instant paid = Instant.parse("2026-12-20T15:00:00Z");
+        assertThat(paidOn(paid, "canceled", "regret").refundableUntil(paid.plusSeconds(60))).isNull();
+        assertThat(paidOn(paid, "canceled", "refund").refundableUntil(paid.plusSeconds(60))).isNull();
+        assertThat(paidOn(null, "pending", null).refundableUntil(paid)).isNull();
+    }
 }

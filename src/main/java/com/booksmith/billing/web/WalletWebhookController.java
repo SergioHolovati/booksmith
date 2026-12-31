@@ -104,7 +104,7 @@ class WalletWebhookController {
         String sub = payment.subscription();
         LocalDate due = date(payment.dueDate());
         if (PAID.contains(type)) {
-            recurring.paid(sub, due);
+            recurring.paid(sub, payment.id(), due);
         } else if ("PAYMENT_CREATED".equals(type)) {
             recurring.invoiced(sub, due, payment.invoiceUrl());
         } else if ("PAYMENT_OVERDUE".equals(type)) {

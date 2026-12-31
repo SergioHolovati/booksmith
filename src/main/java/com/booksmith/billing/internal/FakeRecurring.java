@@ -26,4 +26,9 @@ class FakeRecurring implements RecurringGateway {
     public void cancel(String providerId) {
         // nada a cancelar fora daqui
     }
+
+    @Override
+    public boolean refund(String paymentId) {
+        return paymentId != null;
+    }
 }

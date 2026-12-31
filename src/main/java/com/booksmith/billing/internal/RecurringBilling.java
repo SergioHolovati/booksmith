@@ -44,9 +44,30 @@ public class RecurringBilling {
     private final Clock clock;
     private EmailSender email;
 
+    private org.springframework.context.ApplicationEventPublisher events;
+    private com.booksmith.common.costs.CostLedger costs;
+    private double refundAiUsd = 2.0;
+
     @Autowired(required = false)
     void setEmail(EmailSender email) {
         this.email = email;
+    }
+
+    @Autowired(required = false)
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
+    }
+
+    @Autowired(required = false)
+    void setCosts(com.booksmith.common.costs.CostLedger costs) {
+        this.costs = costs;
+    }
+
+    /** Gasto de IA (dólares, custo nosso) desde o 1º pagamento acima do qual o reembolso vira sinal de abuso. */
+    @Autowired(required = false)
+    void setRefundAiUsd(@org.springframework.beans.factory.annotation.Value("${booksmith.billing.refund-ai-usd:2.0}")
+                        double refundAiUsd) {
+        this.refundAiUsd = refundAiUsd;
     }
 
     @Autowired
@@ -78,12 +99,25 @@ public class RecurringBilling {
     /** Uma assinatura (a aberta, ou a última encerrada). */
     public record Recurring(UUID id, UUID userId, String providerId, String offerKey, Plan plan, boolean founder,
                             String cycle, int cents, String status, String checkoutUrl, Instant paidUntil,
-                            Instant canceledAt, String cancelReason) {
+                            Instant canceledAt, String cancelReason, String firstPaymentId, Instant firstPaidAt) {
 
         public boolean open() {
             return "pending".equals(status) || "active".equals(status);
         }
+
+        /** Até quando dá para pedir o dinheiro de volta (7 dias do 1º pagamento); null = não dá mais. */
+        public Instant refundableUntil(Instant now) {
+            if (firstPaymentId == null || firstPaidAt == null || cancelReason != null && REFUNDED.contains(cancelReason)) {
+                return null;
+            }
+            Instant until = firstPaidAt.plus(java.time.Duration.ofDays(REFUND_DAYS));
+            return until.isAfter(now) ? until : null;
+        }
     }
+
+    /** Arrependimento (CDC, art. 49): 7 dias do primeiro pagamento. */
+    static final int REFUND_DAYS = 7;
+    private static final java.util.Set<String> REFUNDED = java.util.Set.of("regret", "refund");
 
     /** A assinatura automática está ligada (com fornecedor configurado) e a venda aberta para esta conta. */
     public boolean available(UUID userId) {
@@ -145,6 +179,55 @@ public class RecurringBilling {
         return current(userId).orElseThrow();
     }
 
+    /**
+     * Arrependimento: nos 7 dias do primeiro pagamento, devolve o dinheiro na hora (Pix ou estorno do cartão), encerra
+     * a assinatura e a conta volta ao plano padrão, sem perder nada do que criou. É direito da pessoa (CDC, art. 49) e
+     * nunca é negado; o segundo reembolso, ou um depois de muito uso de IA, vira sinal para a equipe (conduta).
+     *
+     * @throws ApiException 422 {@code plan_refund_expired} fora do prazo; 503 se o Asaas recusou
+     */
+    @Transactional
+    public Recurring regret(UUID userId) {
+        Instant now = Instant.now(clock);
+        Recurring r = current(userId).filter(x -> x.refundableUntil(now) != null).orElseThrow(() ->
+                ApiException.unprocessable("plan_refund_expired",
+                        "O reembolso automático vale até 7 dias depois do primeiro pagamento. Fale com o suporte."));
+        if (gateway == null || !gateway.refund(r.firstPaymentId())) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "plan_refund_unavailable",
+                    "Não deu para devolver o pagamento agora. Tente de novo em alguns minutos.");
+        }
+        if (r.open()) {
+            close(r, "regret");
+        } else {
+            jdbc.sql("update billing.recurring set cancel_reason = 'regret' where id = :id").param("id", r.id()).update();
+        }
+        plans.subscription(userId).filter(s -> "asaas".equals(s.source())).ifPresent(s -> plans.revoke(userId));
+        log.info("Assinatura {}: reembolso por arrependimento", r.id());
+        notify(userId, "plan.regret", r.plan().label());
+        watchRefund(userId, r);
+        return current(userId).orElseThrow();
+    }
+
+    /** Segundo reembolso, ou reembolso depois de muita IA no período: sugestão de strike (a equipe decide). */
+    private void watchRefund(UUID userId, Recurring r) {
+        if (events == null) {
+            return;
+        }
+        int before = jdbc.sql("""
+                        select count(*) from billing.recurring
+                        where user_id = :user and cancel_reason = 'regret' and id <> :id""")
+                .param("user", userId).param("id", r.id()).query(Integer.class).single();
+        double spent = costs == null ? 0 : costs.spentBy(userId, r.firstPaidAt());
+        String why = before > 0 ? "Reembolso por arrependimento repetido"
+                : spent > refundAiUsd ? "Reembolso pedido depois de usar muita inteligência artificial no período"
+                : null;
+        if (why != null) {
+            events.publishEvent(new com.booksmith.common.conduct.ConductSignal(userId,
+                    com.booksmith.common.conduct.ConductSignal.Kind.REFUND_ABUSE,
+                    why + String.format(java.util.Locale.ROOT, " (IA: US$ %.2f)", spent), "refund:" + r.id()));
+        }
+    }
+
     /** A assinatura aberta, ou a última encerrada, de quem pergunta. */
     public Optional<Recurring> current(UUID userId) {
         return jdbc.sql("""
@@ -158,6 +241,12 @@ public class RecurringBilling {
     /** Pagamento confirmado: concede o plano até o fim do período pago (mais a tolerância). Idempotente. */
     @Transactional
     public boolean paid(String providerId, LocalDate dueDate) {
+        return paid(providerId, null, dueDate);
+    }
+
+    /** @param paymentId o pagamento (guardado no primeiro, para o reembolso por arrependimento) */
+    @Transactional
+    public boolean paid(String providerId, String paymentId, LocalDate dueDate) {
         Optional<Recurring> found = byProvider(providerId);
         if (found.isEmpty()) {
             log.warn("Pagamento de assinatura desconhecida {}: ignorado", providerId);
@@ -169,9 +258,13 @@ public class RecurringBilling {
         boolean first = "pending".equals(r.status());
         jdbc.sql("""
                         update billing.recurring set paid_until = :until,
-                            status = case when status = 'pending' then 'active' else status end
+                            status = case when status = 'pending' then 'active' else status end,
+                            first_payment_id = coalesce(first_payment_id, :payment),
+                            first_paid_at = coalesce(first_paid_at, :firstAt)
                         where id = :id""")
-                .param("until", Timestamp.from(paidUntil)).param("id", r.id()).update();
+                .param("until", Timestamp.from(paidUntil)).param("payment", first ? paymentId : null)
+                .param("firstAt", first && paymentId != null ? Timestamp.from(Instant.now(clock)) : null)
+                .param("id", r.id()).update();
         Instant expires = paidUntil.plus(java.time.Duration.ofDays(properties.checkout().graceDays()));
         plans.grant(r.userId(), r.plan(), "asaas", r.founder(), expires,
                 "Assinatura " + r.offerKey() + " (" + providerId + ")", null);
@@ -225,6 +318,26 @@ public class RecurringBilling {
         });
     }
 
+    /**
+     * Conta banida (conduta): a assinatura é encerrada para não cobrar de novo. O período já pago não é devolvido
+     * (termos: encerramento por violação); a pessoa não entra enquanto estiver banida.
+     */
+    @org.springframework.transaction.event.TransactionalEventListener(
+            phase = org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    void onBan(com.booksmith.common.conduct.AccountBanChanged change) {
+        if (!change.banned()) {
+            return;
+        }
+        current(change.userId()).filter(Recurring::open).ifPresent(r -> {
+            try {
+                close(r, "banned");
+                log.info("Assinatura {} encerrada: conta banida", r.id());
+            } catch (ApiException e) {
+                log.warn("Assinatura {} da conta banida não foi encerrada no Asaas: {}", r.id(), e.getMessage());
+            }
+        });
+    }
+
     // ===== Internos =====
 
     /**
@@ -265,7 +378,8 @@ public class RecurringBilling {
                 rs.getString("provider_id"), rs.getString("offer_key"), Plan.valueOf(rs.getString("plan")),
                 rs.getBoolean("founder"), rs.getString("cycle"), rs.getInt("cents"), rs.getString("status"),
                 rs.getString("checkout_url"), instant(rs.getTimestamp("paid_until")),
-                instant(rs.getTimestamp("canceled_at")), rs.getString("cancel_reason"));
+                instant(rs.getTimestamp("canceled_at")), rs.getString("cancel_reason"),
+                rs.getString("first_payment_id"), instant(rs.getTimestamp("first_paid_at")));
     }
 
     private static Instant instant(Timestamp t) {
