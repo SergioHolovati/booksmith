@@ -126,10 +126,10 @@ class ConductAdminController {
         if (kind == null || kind.isBlank()) {
             return ConductSignal.Kind.OTHER;
         }
-        try {
-            return ConductSignal.Kind.valueOf(kind.strip().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            throw ApiException.unprocessable("strike_kind_invalid", "Tipo de strike inválido.");
-        }
+        String wanted = kind.strip().toUpperCase(Locale.ROOT);
+        return java.util.Arrays.stream(ConductSignal.Kind.values())
+                .filter(k -> k.name().equals(wanted))
+                .findFirst()
+                .orElseThrow(() -> ApiException.unprocessable("strike_kind_invalid", "Tipo de strike inválido."));
     }
 }
