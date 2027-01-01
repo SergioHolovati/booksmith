@@ -21,10 +21,12 @@ import java.time.Duration;
  *                           caderno, sugestões da IA na linha do tempo, agrupamentos (universo, série, coleção) e o
  *                           backup automático no Google Drive
  * @param aiCover            temas de capa pela IA a partir de um capítulo (só Autor)
+ * @param marketing          o Divulgar (kit, página, posts, lançamento) e o agente de marketing (01/01/2027: só Autor+)
  */
 public record PlanLimits(int books, int universes, int charactersPerUniverse, int aiUses, Duration aiWindow,
                          int illustrationsPerWeek, boolean epub, boolean print, int storageMb,
-                         int preciseReviewsPerWeek, int rewritesPerWeek, boolean writerTools, boolean aiCover) {
+                         int preciseReviewsPerWeek, int rewritesPerWeek, boolean writerTools, boolean aiCover,
+                         boolean marketing) {
 
     public static final int UNLIMITED = Integer.MAX_VALUE;
 

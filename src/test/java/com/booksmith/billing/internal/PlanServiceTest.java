@@ -106,22 +106,36 @@ class PlanServiceTest {
     @Test
     void onlyOffersWithAPaymentLinkHaveAButton() {
         var offers = service(Plan.AUTOR, Optional.empty()).offers(lia);
-        // Sem oferta de fundador desde 12/12/2026: mensais e anuais
+        // Sem oferta de fundador desde 12/12/2026: mensais e anuais; o Autor+ (marketing) desde 01/01/2027
         assertThat(offers).extracting(Offer::key)
-                .containsExactly("escritor-mensal", "autor-mensal", "escritor-anual", "autor-anual");
+                .containsExactly("escritor-mensal", "autor-mensal", "autor-plus-mensal", "escritor-anual",
+                        "autor-anual", "autor-plus-anual");
         assertThat(offers).filteredOn(o -> o.url() != null).extracting(Offer::key)
                 .containsExactly("escritor-mensal", "escritor-anual");
         assertThat(offers.getFirst().price()).isEqualTo("R$ 29,90");
-        assertThat(offers.get(2).price()).isEqualTo("R$ 239");
+        assertThat(offers.get(2).price()).isEqualTo("R$ 99,90");
+        assertThat(offers.get(3).price()).isEqualTo("R$ 239");
         // Quem bate num limite vai para Meu plano
         assertThat(service(Plan.GRATIS, Optional.empty()).plansUrl()).isEqualTo("/plano");
+    }
+
+    @Test
+    void onlyAutorPlusIncludesTheMarketingAndItKeepsEverythingFromAutor() {
+        assertThat(Plan.values()).filteredOn(p -> p.limits().marketing()).containsExactly(Plan.AUTOR_PLUS);
+        var autor = Plan.AUTOR.limits();
+        var plus = Plan.AUTOR_PLUS.limits();
+        assertThat(plus.books()).isEqualTo(autor.books());
+        assertThat(plus.aiUses()).isEqualTo(autor.aiUses());
+        assertThat(plus.storageMb()).isEqualTo(autor.storageMb());
+        assertThat(plus.writerTools() && plus.aiCover() && plus.print()).isTrue();
+        assertThat(Plan.AUTOR_PLUS.label()).isEqualTo("Autor+");
     }
 
     @Test
     void withSalesClosedThePaidPlansShowWithoutALink() {
         var closed = service(Plan.GRATIS, Optional.empty(), false);
         assertThat(closed.salesOpen(lia)).isFalse();
-        assertThat(closed.offers(lia)).hasSize(4).allSatisfy(o -> assertThat(o.url()).isNull());
+        assertThat(closed.offers(lia)).hasSize(6).allSatisfy(o -> assertThat(o.url()).isNull());
         assertThat(service(Plan.GRATIS, Optional.empty()).salesOpen(lia)).isTrue();
     }
 
@@ -155,7 +169,7 @@ class PlanServiceTest {
         when(jdbc.sql(anyString()).param(anyString(), any()).query(any(RowMapper.class)).optional())
                 .thenAnswer(invocation -> subscription);
         return new PlanService(jdbc, new BillingProperties(defaultPlan, null,
-                new BillingProperties.Offers("https://asaas/escritor-mensal", null, "https://asaas/escritor-anual", ""), null, salesOpen, openFor),
+                new BillingProperties.Offers("https://asaas/escritor-mensal", null, "https://asaas/escritor-anual", "", null, null), null, salesOpen, openFor),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 }

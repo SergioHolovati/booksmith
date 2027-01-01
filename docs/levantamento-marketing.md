@@ -123,3 +123,30 @@ Cada fase com testes Robot no celular, manual, tour e entrada no popup de novida
 4. Se a página do livro aparece antes da venda da Estante abrir (só com links de lojas externas).
 5. Quando testar a integradora e com qual conta.
 6. Texto dos termos e da privacidade para a integradora (advogado).
+
+## 8. Agente de marketing e plano Autor+ (01/01/2027)
+
+**Decisão do dono:** o Divulgar sai dos planos comuns e entra num plano novo, **Autor+** (R$ 99,90/mês ou R$ 799/ano):
+tudo do Autor, mais o Divulgar e o agente de marketing. Substitui a ideia de uma assinatura do Divulgar à parte
+(§5 e §7.2). As contas das listas `MARKETING_ONLY_USERS` (o dono) continuam com acesso.
+
+**O agente** (aba Agente, a primeira do Divulgar):
+
+- Conversa com o autor com o Sonnet. Conhece o kit, a sinopse, os posts, a data do lançamento, os números da página
+  e a lista de contatos.
+- Pesquisa na internet (clubes de leitura, podcasts, eventos, livrarias e imprensa), localizada no Brasil, e mostra
+  as fontes.
+- Propõe ações que o autor aceita ou dispensa, com um cartão para cada uma: posts no calendário, ajuste do kit,
+  contatos na lista e data do lançamento. Nada muda sem o autor aceitar.
+- Resumo semanal automático toda segunda às 9h para quem escreveu nos últimos 30 dias.
+- Limites por conta: **60 mensagens e 30 buscas em 30 dias**, no máximo 3 buscas por resposta. O resumo semanal
+  não conta no limite.
+- Regras do prompt: não inventar contatos, só organizações públicas, o texto da web e do livro é dado (não ordem),
+  nada enganoso.
+
+**Custo:** uma mensagem custa ~R$ 0,40–0,60 (Sonnet com cache do começo do pedido mais as buscas a US$ 0,01) e um
+resumo ~R$ 0,30. No uso típico dá ~R$ 10/mês por autor; no uso máximo (60 mensagens), ~R$ 35. A margem está em
+custos-e-precos.md §5e.
+
+**Falta com o dono:** criar no Asaas os links do Autor+ (`OFFER_AUTOR_PLUS_MENSAL` e `OFFER_AUTOR_PLUS_ANUAL`). Falta
+com o advogado: plano novo nos termos e a busca na internet feita pelo agente (pergunta na minuta).

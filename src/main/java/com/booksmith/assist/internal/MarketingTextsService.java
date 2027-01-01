@@ -10,10 +10,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 /**
  * O kit da marca e o calendário de posts do livro ({@link BookMarketing}). O kit lê o livro (até
@@ -27,12 +24,7 @@ public class MarketingTextsService implements BookMarketing {
     static final String KIND = "marketing";
     static final int BOOK_BUDGET = 60_000;
     static final int MAX_WISHES = 500;
-    static final int MAX_LINE = 300;
-    static final int MAX_CAPTION = 1_500;
-    static final int MAX_HASHTAGS = 8;
-    static final Set<String> KINDS = Set.of("image", "carousel", "video", "quote", "behind");
 
-    private static final Pattern TIME = Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d");
 
     static final String KIT_SYSTEM = """
             Você é o assistente de marketing do Booksmith, um app de escrita, com olhar de editor e de publicitário \
@@ -228,34 +220,7 @@ public class MarketingTextsService implements BookMarketing {
 
     /** Um post por dia, na ordem, só tipos conhecidos, hashtags sem "#" nem espaço. */
     static List<Post> cleanPosts(IdeaModel.PostPlan plan, int days) {
-        List<Post> out = new ArrayList<>();
-        if (plan == null || plan.posts() == null) {
-            return out;
-        }
-        Set<Integer> seen = new java.util.HashSet<>();
-        for (Post post : plan.posts()) {
-            if (post == null || post.day() < 1 || post.day() > days || !seen.add(post.day())) {
-                continue;
-            }
-            String caption = clip(post.caption(), MAX_CAPTION);
-            if (caption.isEmpty()) {
-                continue;
-            }
-            String kind = post.kind() == null ? "" : post.kind().strip().toLowerCase(Locale.ROOT);
-            List<String> tags = new ArrayList<>();
-            for (String tag : list(post.hashtags(), MAX_HASHTAGS * 2, 40)) {
-                String t = tag.replace("#", "").replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
-                if (!t.isEmpty() && !tags.contains(t) && tags.size() < MAX_HASHTAGS) {
-                    tags.add(t);
-                }
-            }
-            String time = post.time() != null && TIME.matcher(post.time().strip()).matches() ? post.time().strip() : null;
-            String card = clip(post.cardText(), Post.MAX_CARD);
-            out.add(new Post(post.day(), KINDS.contains(kind) ? kind : "image", clip(post.idea(), MAX_LINE), caption,
-                    List.copyOf(tags), time, card.isEmpty() ? null : card));
-        }
-        out.sort(java.util.Comparator.comparingInt(Post::day));
-        return out;
+        return plan == null ? new ArrayList<>() : Post.cleaned(plan.posts(), days);
     }
 
     static List<String> list(List<String> items, int max, int maxLength) {
