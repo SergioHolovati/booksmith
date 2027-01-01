@@ -11,6 +11,9 @@ public final class ClaudePrices {
     private ClaudePrices() {
     }
 
+    /** Uma busca na internet pela ferramenta do Claude (US$ 10 por mil buscas; conferir na tabela de preços). */
+    public static final double WEB_SEARCH_USD = 0.01;
+
     /** US$ por milhão de tokens. */
     public record Price(double input, double output) {
     }

@@ -24,7 +24,7 @@ public record BillingProperties(Plan defaultPlan, String plansUrl, Offers offers
     public BillingProperties {
         defaultPlan = defaultPlan == null ? Plan.GRATIS : defaultPlan;
         plansUrl = plansUrl == null || plansUrl.isBlank() ? "/plano" : plansUrl;
-        offers = offers == null ? new Offers(null, null, null, null) : offers;
+        offers = offers == null ? new Offers(null, null, null, null, null, null) : offers;
         checkout = checkout == null ? new Checkout(null, 0, 0) : checkout;
         openFor = openFor == null ? Set.of() : Set.copyOf(openFor);
     }
@@ -48,6 +48,7 @@ public record BillingProperties(Plan defaultPlan, String plansUrl, Offers offers
     }
 
     /** Os links de pagamento de cada oferta (mensal e anual). A oferta de fundador saiu em 12/12/2026. */
-    public record Offers(String escritorMensal, String autorMensal, String escritorAnual, String autorAnual) {
+    public record Offers(String escritorMensal, String autorMensal, String escritorAnual, String autorAnual,
+                         String autorPlusMensal, String autorPlusAnual) {
     }
 }

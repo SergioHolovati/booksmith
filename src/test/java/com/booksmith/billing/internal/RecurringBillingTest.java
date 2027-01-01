@@ -43,13 +43,13 @@ class RecurringBillingTest {
 
     @Test
     void everyOfferHasThePriceItShowsAndACycleTheProviderKnows() {
-        for (Offer offer : Offer.all(new BillingProperties.Offers(null, null, null, null))) {
+        for (Offer offer : Offer.all(new BillingProperties.Offers(null, null, null, null, null, null))) {
             String shown = "R$ " + (offer.cents() % 100 == 0 ? String.valueOf(offer.cents() / 100)
                     : "%d,%02d".formatted(offer.cents() / 100, offer.cents() % 100));
             assertThat(offer.price()).as(offer.key()).isEqualTo(shown);
             assertThat(offer.cycle()).isIn(Offer.MONTHLY, Offer.YEARLY);
             assertThat(offer.period()).isEqualTo(Offer.YEARLY.equals(offer.cycle()) ? "por ano" : "por mês");
-            assertThat(offer.plan()).isIn(Plan.ESCRITOR, Plan.AUTOR);
+            assertThat(offer.plan()).isIn(Plan.ESCRITOR, Plan.AUTOR, Plan.AUTOR_PLUS);
         }
     }
 

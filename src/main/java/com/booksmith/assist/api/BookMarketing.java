@@ -125,6 +125,49 @@ public interface BookMarketing {
                 String cardText) {
 
         public static final int MAX_CARD = 160;
+        public static final int MAX_IDEA = 300;
+        public static final int MAX_CAPTION = 1_500;
+        public static final int MAX_HASHTAGS = 8;
+        public static final java.util.Set<String> KINDS = java.util.Set.of("image", "carousel", "video", "quote",
+                "behind");
+        private static final java.util.regex.Pattern TIME = java.util.regex.Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d");
+
+        /**
+         * Os posts dentro das regras: dia de 1 a {@code maxDay} (sem repetir), legenda obrigatória, formato da lista
+         * {@link #KINDS} (senão "image"), até {@link #MAX_HASHTAGS} hashtags sem "#", horário HH:mm ou nenhum. Em
+         * ordem de dia.
+         */
+        public static List<Post> cleaned(List<Post> posts, int maxDay) {
+            List<Post> out = new java.util.ArrayList<>();
+            if (posts == null) {
+                return out;
+            }
+            java.util.Set<Integer> seen = new java.util.HashSet<>();
+            for (Post post : posts) {
+                if (post == null || post.day() < 1 || post.day() > maxDay || !seen.add(post.day())) {
+                    continue;
+                }
+                String caption = Kit.clip(post.caption(), MAX_CAPTION);
+                if (caption.isEmpty()) {
+                    continue;
+                }
+                String kind = post.kind() == null ? "" : post.kind().strip().toLowerCase(java.util.Locale.ROOT);
+                List<String> tags = new java.util.ArrayList<>();
+                for (String tag : Kit.texts(post.hashtags(), MAX_HASHTAGS * 2, 40)) {
+                    String t = tag.replace("#", "").replaceAll("\\s+", "").toLowerCase(java.util.Locale.ROOT);
+                    if (!t.isEmpty() && !tags.contains(t) && tags.size() < MAX_HASHTAGS) {
+                        tags.add(t);
+                    }
+                }
+                String time = post.time() != null && TIME.matcher(post.time().strip()).matches()
+                        ? post.time().strip() : null;
+                String card = Kit.clip(post.cardText(), MAX_CARD);
+                out.add(new Post(post.day(), KINDS.contains(kind) ? kind : "image", Kit.clip(post.idea(), MAX_IDEA),
+                        caption, List.copyOf(tags), time, card.isEmpty() ? null : card));
+            }
+            out.sort(java.util.Comparator.comparingInt(Post::day));
+            return out;
+        }
     }
 
     /**

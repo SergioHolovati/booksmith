@@ -125,7 +125,7 @@ public class PlanService implements Entitlements, StorageAllowance {
 
     /** As ofertas exibidas em Meu plano (anual e mensal), com o link de pagamento de cada uma (sem link com a venda fechada). */
     public java.util.List<Offer> offers(UUID userId) {
-        return Offer.all(salesOpen(userId) ? properties.offers() : new BillingProperties.Offers(null, null, null, null));
+        return Offer.all(salesOpen(userId) ? properties.offers() : new BillingProperties.Offers(null, null, null, null, null, null));
     }
 
     /** A venda dos planos pagos está aberta para esta conta (fechada: aparecem como indisponíveis; {@code open-for} já compra). */

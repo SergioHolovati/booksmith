@@ -70,6 +70,13 @@ public class MarketingService {
     private final BookMarketing ai;
     private final ContentRatings ratings;
     private final MarketingProperties properties;
+    /** O plano da conta: o Autor+ inclui o marketing (opcional nos testes). */
+    private com.booksmith.billing.api.Entitlements entitlements;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEntitlements(com.booksmith.billing.api.Entitlements entitlements) {
+        this.entitlements = entitlements;
+    }
 
     MarketingService(JdbcClient jdbc, JsonMapper json, Manuscripts manuscripts, BookMarketing ai,
                      ContentRatings ratings, MarketingProperties properties) {
@@ -137,8 +144,9 @@ public class MarketingService {
     public record Sample(String bookTitle, String chapterTitle, List<String> paragraphs) {
     }
 
+    /** As listas ({@link MarketingProperties#allowed}) ou um plano com o marketing (Autor+). */
     public boolean available(UUID userId) {
-        return properties.allowed(userId);
+        return properties.allowed(userId) || entitlements != null && entitlements.limits(userId).marketing();
     }
 
     public void requireAvailable(UUID userId) {
@@ -147,7 +155,7 @@ public class MarketingService {
         }
     }
 
-    private void requireBook(UUID ownerId, UUID bookId) {
+    void requireBook(UUID ownerId, UUID bookId) {
         requireAvailable(ownerId);
         manuscripts.requireOwned(ownerId, bookId);
     }
@@ -663,18 +671,8 @@ public class MarketingService {
                 "Monte e salve o kit da marca antes do calendário."));
         List<BookMarketing.Post> posts = ai.calendar(ownerId, bookId, kit, days);
         jdbc.sql("delete from marketing.posts where book_id = :book").param("book", bookId).update();
-        for (BookMarketing.Post post : posts) {
-            jdbc.sql("""
-                            insert into marketing.posts (id, book_id, owner_id, day, kind, idea, caption, hashtags, post_time,
-                                card_text)
-                            values (:id, :book, :owner, :day, :kind, :idea, :caption, cast(:tags as jsonb), :time, :card)
-                            """)
-                    .param("id", UUID.randomUUID()).param("book", bookId).param("owner", ownerId)
-                    .param("day", post.day()).param("kind", post.kind()).param("idea", post.idea())
-                    .param("caption", post.caption()).param("tags", json.writeValueAsString(post.hashtags()))
-                    .param("time", post.time()).param("card", post.cardText())
-                    .update();
-        }
+        // O calendário anterior saiu: o upsert só insere
+        posts.forEach(post -> upsertPost(ownerId, bookId, post));
         return posts(bookId);
     }
 
@@ -701,6 +699,40 @@ public class MarketingService {
             throw ApiException.notFound("marketing_post_not_found", "Post não encontrado.");
         }
         return posts(bookId).stream().filter(p -> p.id().equals(postId)).findFirst().orElseThrow();
+    }
+
+    /**
+     * Junta posts ao calendário (do agente, depois que o autor aceita): o dia que já tem post troca o texto, menos o
+     * que já foi postado. Os posts já vêm limpos ({@link BookMarketing.Post#cleaned}).
+     *
+     * @return quantos entraram ou mudaram
+     */
+    @Transactional
+    int mergePosts(UUID ownerId, UUID bookId, List<BookMarketing.Post> posts) {
+        requireBook(ownerId, bookId);
+        int changed = 0;
+        for (BookMarketing.Post post : posts) {
+            changed += upsertPost(ownerId, bookId, post);
+        }
+        return changed;
+    }
+
+    /** Grava o post do dia; o dia que já tem post troca o texto, menos o que já foi postado. */
+    private int upsertPost(UUID ownerId, UUID bookId, BookMarketing.Post post) {
+        return jdbc.sql("""
+                        insert into marketing.posts (id, book_id, owner_id, day, kind, idea, caption, hashtags, post_time,
+                            card_text)
+                        values (:id, :book, :owner, :day, :kind, :idea, :caption, cast(:tags as jsonb), :time, :card)
+                        on conflict (book_id, day) do update set kind = excluded.kind, idea = excluded.idea,
+                            caption = excluded.caption, hashtags = excluded.hashtags, post_time = excluded.post_time,
+                            card_text = excluded.card_text
+                        where marketing.posts.posted_at is null
+                        """)
+                .param("id", UUID.randomUUID()).param("book", bookId).param("owner", ownerId)
+                .param("day", post.day()).param("kind", post.kind()).param("idea", post.idea())
+                .param("caption", post.caption()).param("tags", json.writeValueAsString(post.hashtags()))
+                .param("time", post.time()).param("card", post.cardText())
+                .update();
     }
 
     public void clearCalendar(UUID ownerId, UUID bookId) {

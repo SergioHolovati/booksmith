@@ -28,7 +28,7 @@ import java.util.UUID;
 public class AccountDirectory {
 
     public static final int MAX_PAGE = 100;
-    private static final Set<String> PLANS = Set.of("GRATIS", "ESCRITOR", "AUTOR");
+    private static final Set<String> PLANS = Set.of("GRATIS", "ESCRITOR", "AUTOR", "AUTOR_PLUS");
 
     private final JdbcClient jdbc;
     private final String defaultPlan;
@@ -63,7 +63,7 @@ public class AccountDirectory {
 
     /**
      * @param query  parte do e-mail, do nome ou do nome de usuário (ou o id da conta); vazio = todas
-     * @param plan   GRATIS, ESCRITOR ou AUTOR; vazio = todos
+     * @param plan   GRATIS, ESCRITOR, AUTOR ou AUTOR_PLUS; vazio = todos
      * @param sort   recent (cadastro mais novo primeiro) ou access (último acesso)
      */
     public Page list(String query, String plan, String sort, int page, int size) {

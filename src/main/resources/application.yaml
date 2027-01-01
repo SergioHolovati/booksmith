@@ -144,6 +144,9 @@ booksmith:
       autor-anual: ${OFFER_AUTOR_ANUAL:${OFFER_AUTOR_FUNDADOR:}}
       escritor-mensal: ${OFFER_ESCRITOR_MENSAL:}
       autor-mensal: ${OFFER_AUTOR_MENSAL:}
+      # Autor+ (01/01/2027): Autor + Divulgar + agente de marketing
+      autor-plus-mensal: ${OFFER_AUTOR_PLUS_MENSAL:}
+      autor-plus-anual: ${OFFER_AUTOR_PLUS_ANUAL:}
     # Assinatura automática (11/12/2026): asaas = "Assinar" cria a assinatura no Asaas (mesma chave e webhook do
     # saldo, abaixo) e o pagamento libera o plano; off = valem os links acima e a concessão no backoffice.
     checkout:
@@ -292,6 +295,17 @@ booksmith:
     # "Me avise do lançamento" na página do livro (guarda e-mail de leitor): desligado até a política de privacidade
     # cobrir esse uso.
     leads-enabled: ${MARKETING_LEADS_ENABLED:false}
+    # Agente de marketing (01/01/2027, plano Autor+): conversa na aba Divulgar, propõe ações que o autor aceita, busca
+    # na internet (clubes, podcasts, eventos, livrarias) e faz um resumo toda segunda. Limites por conta na janela de
+    # window-days dias, somando os livros (60 mensagens e 30 buscas por mês).
+    agent:
+      enabled: ${MARKETING_AGENT_ENABLED:true}
+      messages: ${MARKETING_AGENT_MESSAGES:60}
+      searches: ${MARKETING_AGENT_SEARCHES:30}
+      window-days: ${MARKETING_AGENT_WINDOW_DAYS:30}
+      searches-per-message: ${MARKETING_AGENT_SEARCHES_PER_MESSAGE:3}
+      weekly: ${MARKETING_AGENT_WEEKLY:true}
+      weekly-max: ${MARKETING_AGENT_WEEKLY_MAX:200}
   # Novela em vídeo: quem a vê. Vale a primeira lista preenchida: NOVELA_ONLY_USERS, ILLUSTRATIONS_ONLY_USERS,
   # UNLIMITED_USERS (a conta do dono). Só abre para todos com as três vazias: liberar as ilustrações não abre a novela.
   novela:

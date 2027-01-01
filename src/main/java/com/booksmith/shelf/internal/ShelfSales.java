@@ -448,7 +448,7 @@ public class ShelfSales {
     /** Comissão pelo plano do autor: quem não assina paga mais. */
     static int commissionPercent(Plan plan) {
         return switch (plan) {
-            case AUTOR -> 12;
+            case AUTOR, AUTOR_PLUS -> 12;
             case ESCRITOR -> 20;
             default -> 30;
         };
