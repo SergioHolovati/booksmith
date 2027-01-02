@@ -579,6 +579,23 @@ class ExportWritersTest {
     }
 
     @Test
+    void theAiOrnamentGoesInTheFourCornersAndWithoutItsDrawingThePageStaysClean() throws Exception {
+        var layout = new com.booksmith.manuscript.api.BookLayout("a5", null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, "custom:" + java.util.UUID.randomUUID());
+        var drawing = com.booksmith.manuscript.api.OrnamentDrawing.cleaned(List.of(
+                com.booksmith.manuscript.api.OrnamentDrawing.Stroke.line("M30 30 C 110 18, 150 74, 466 34"),
+                com.booksmith.manuscript.api.OrnamentDrawing.Stroke.dot(476, 35, 6)));
+        byte[] with = PdfWriter.write(withFootnotes().withLayout(layout).withOrnament(drawing));
+        try (PDDocument document = Loader.loadPDF(with)) {
+            assertThat(images(document.getPage(document.getNumberOfPages() - 1))).isEqualTo(4);
+        }
+        byte[] without = PdfWriter.write(withFootnotes().withLayout(layout));
+        try (PDDocument document = Loader.loadPDF(without)) {
+            assertThat(images(document.getPage(document.getNumberOfPages() - 1))).isZero();
+        }
+    }
+
+    @Test
     void everyCornerOrnamentHasItsFourDrawingsForThePdf() throws Exception {
         for (String ornament : com.booksmith.manuscript.api.BookLayout.ORNAMENTS) {
             if (ornament.equals("none")) {

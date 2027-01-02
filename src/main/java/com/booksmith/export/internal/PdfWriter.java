@@ -64,7 +64,7 @@ final class PdfWriter {
             // As imagens vêm da memória pelo id (booksmith-img:<id>), não em base64 dentro do HTML: o HTML de um livro
             // ilustrado com as artes em resolução de impressão passava de 1 GB de memória
             builder.useProtocolsStreamImplementation(url -> imageStream(book, url), IMAGE_SCHEME);
-            builder.useProtocolsStreamImplementation(PdfWriter::ornamentStream, ORNAMENT_SCHEME);
+            builder.useProtocolsStreamImplementation(url -> ornamentStream(book, url), ORNAMENT_SCHEME);
             builder.withHtmlContent(html, null);
             builder.toStream(bytes);
             builder.run();
@@ -224,7 +224,7 @@ final class PdfWriter {
                 </html>
                 """.formatted(book.language(), escape(book.title()), escape(book.author()), CSS, bookmarks, cover,
                 notice, toc, chapters, layoutCss(book.layout()), start, escape(BookWords.t("contents")),
-                ornamentHtml(book.layout()));
+                ornamentHtml(book));
     }
 
     /** As páginas de ilustração do livro de texto, na ordem e no lugar escolhidos. */
@@ -339,6 +339,14 @@ final class PdfWriter {
      * "main". O tamanho é a menor margem menos 7 mm (até 14 mm) e o desenho fica a 1,5 mm do texto: sobram uns 5 mm
      * até o corte da gráfica.
      */
+    static String ornamentHtml(ExportBook book) {
+        // Ornamento criado com IA que não veio (apagado sem desenho, ou fora do PDF): sem ornamento
+        if (book.layout().customOrnamentId() != null && book.ornamentCorners().isEmpty()) {
+            return "";
+        }
+        return ornamentHtml(book.layout());
+    }
+
     static String ornamentHtml(BookLayout layout) {
         if (!layout.hasOrnament()) {
             return "";
@@ -348,7 +356,8 @@ final class PdfWriter {
         StringBuilder html = new StringBuilder();
         for (String[] corner : CORNERS) {
             html.append("<div class=\"ornament-%1$s\"><img src=\"%2$s:%3$s-%1$s\" alt=\"\" style=\"width: %4$smm; height: %4$smm\"/></div>\n"
-                    .formatted(corner[1], ORNAMENT_SCHEME, layout.ornament(), size));
+                    .formatted(corner[1], ORNAMENT_SCHEME, layout.customOrnamentId() == null ? layout.ornament() : CUSTOM,
+                            size));
         }
         return html.toString();
     }
@@ -356,11 +365,16 @@ final class PdfWriter {
     /** Endereço dos ornamentos de canto no HTML do PDF (lidos de {@code export/ornaments}). */
     static final String ORNAMENT_SCHEME = "booksmith-ornament";
 
-    private static com.openhtmltopdf.extend.FSStream ornamentStream(String url) {
+    /** O nome do ornamento criado com IA no endereço do PDF (os cantos vêm do {@link ExportBook#ornamentCorners}). */
+    static final String CUSTOM = "custom";
+
+    private static com.openhtmltopdf.extend.FSStream ornamentStream(ExportBook book, String url) {
         String name = url.substring(ORNAMENT_SCHEME.length() + 1);
         byte[] bytes;
         if (!name.matches("[a-z]+-(tl|tr|bl|br)")) {
             bytes = new byte[0];
+        } else if (name.startsWith(CUSTOM + "-")) {
+            bytes = book.ornamentCorners().getOrDefault(name.substring(CUSTOM.length() + 1), new byte[0]);
         } else {
             try (var in = new ClassPathResource("export/ornaments/" + name + ".png").getInputStream()) {
                 bytes = in.readAllBytes();

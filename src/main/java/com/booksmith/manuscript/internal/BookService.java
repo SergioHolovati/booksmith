@@ -35,6 +35,13 @@ public class BookService {
     private final Universes universes;
     private final Clock clock;
     private final JsonMapper jsonMapper;
+    /** A biblioteca de ornamentos com IA (opcional nos testes que montam o serviço à mão). */
+    private OrnamentService ornaments;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setOrnaments(OrnamentService ornaments) {
+        this.ornaments = ornaments;
+    }
 
     @Transactional(readOnly = true)
     public Page<BookWithStats> list(UUID ownerId, Pageable pageable) {
@@ -207,6 +214,10 @@ public class BookService {
     @Transactional
     public BookLayout updateLayout(UUID ownerId, UUID bookId, BookLayout layout) {
         Book book = require(ownerId, bookId);
+        UUID custom = layout.customOrnamentId();
+        if (custom != null && (ornaments == null || !ornaments.usable(ownerId, custom))) {
+            throw ApiException.unprocessable("layout_invalid", "Ornamento desconhecido.");
+        }
         book.setLayout(jsonMapper.writeValueAsString(layout));
         return layout;
     }

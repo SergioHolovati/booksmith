@@ -18,11 +18,26 @@ import java.util.UUID;
  * @param pages         créditos, dedicatória, epígrafe, agradecimentos e "sobre o autor" (vazias = não saem)
  * @param layout        diagramação do PDF (tamanho, letra, margens, abertura, quebra de cena)
  * @param pictureBook   livro ilustrado (infantil): cada capítulo é uma página com o fundo e o texto por cima
+ * @param ornamentCorners o ornamento criado com IA da diagramação ({@code custom:<id>}), em PNG por canto (tl, tr, bl,
+ *                        br); vazio nos ornamentos da casa e fora do PDF
  */
 record ExportBook(UUID id, String title, String author, String language, String synopsis, String fandom,
                   ImageData cover, Instant generatedAt, List<Chapter> chapters,
                   java.util.Map<String, ImageData> illustrations, BookPages pages, BookLayout layout,
-                  boolean pictureBook) {
+                  boolean pictureBook, java.util.Map<String, byte[]> ornamentCorners) {
+
+    ExportBook {
+        ornamentCorners = ornamentCorners == null ? java.util.Map.of() : java.util.Map.copyOf(ornamentCorners);
+    }
+
+    /** Sem ornamento criado com IA. */
+    ExportBook(UUID id, String title, String author, String language, String synopsis, String fandom,
+               ImageData cover, Instant generatedAt, List<Chapter> chapters,
+               java.util.Map<String, ImageData> illustrations, BookPages pages, BookLayout layout,
+               boolean pictureBook) {
+        this(id, title, author, language, synopsis, fandom, cover, generatedAt, chapters, illustrations, pages, layout,
+                pictureBook, java.util.Map.of());
+    }
 
     /** Livro de texto (não ilustrado). */
     ExportBook(UUID id, String title, String author, String language, String synopsis, String fandom,
@@ -48,13 +63,23 @@ record ExportBook(UUID id, String title, String author, String language, String 
         java.util.Map<String, ImageData> small = new java.util.HashMap<>();
         illustrations.forEach((id, image) -> small.put(id, PreviewImages.shrink(image, maxSide)));
         return new ExportBook(id, title, author, language, synopsis, fandom, cover, generatedAt, chapters, small, pages,
-                layout, pictureBook);
+                layout, pictureBook, ornamentCorners);
     }
 
     /** O mesmo livro com outra diagramação (prévia de escolhas ainda não salvas). */
     ExportBook withLayout(BookLayout other) {
         return new ExportBook(id, title, author, language, synopsis, fandom, cover, generatedAt, chapters, illustrations,
-                pages, other, pictureBook);
+                pages, other, pictureBook, ornamentCorners);
+    }
+
+    /** O mesmo livro com os quatro cantos do ornamento criado com IA (só para o PDF). */
+    ExportBook withOrnament(com.booksmith.manuscript.api.OrnamentDrawing drawing) {
+        java.util.Map<String, byte[]> corners = new java.util.HashMap<>();
+        if (drawing != null && !drawing.empty()) {
+            com.booksmith.manuscript.api.OrnamentDrawing.CORNERS.forEach(c -> corners.put(c, drawing.png(c)));
+        }
+        return new ExportBook(id, title, author, language, synopsis, fandom, cover, generatedAt, chapters, illustrations,
+                pages, layout, pictureBook, corners);
     }
 
     /** Livro sem páginas extras. */
