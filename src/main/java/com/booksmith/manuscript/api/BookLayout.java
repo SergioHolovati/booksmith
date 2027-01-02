@@ -38,7 +38,8 @@ import java.util.List;
  * @param ornament       ornamento nos quatro cantos das páginas dos capítulos no PDF do livro de texto
  *                       ({@link #ORNAMENTS}): {@code none} (padrão), {@code classic}, {@code floral}, {@code deco},
  *                       {@code leaves} e, em traço fino (01/01/2027), {@code filigree}, {@code vine} e
- *                       {@code arabesque}
+ *                       {@code arabesque}; ou {@code custom:<id>}, um ornamento criado com IA
+ *                       ({@link OrnamentLibrary}), conferido ao salvar
  */
 public record BookLayout(String trim, Double fontSize, String leading, String margins, String chapterStyle,
                          String sceneBreak, Double customWidthMm, Double customHeightMm, Boolean bleed,
@@ -156,7 +157,7 @@ public record BookLayout(String trim, Double fontSize, String leading, String ma
         pagesColor = pagesColor == null ? "#ffffff" : pagesColor.toLowerCase(java.util.Locale.ROOT);
         spreadSheets = Boolean.TRUE.equals(spreadSheets);
         ornament = ornament == null ? "none" : ornament;
-        if (!ORNAMENTS.contains(ornament)) {
+        if (!ORNAMENTS.contains(ornament) && customOrnament(ornament) == null) {
             throw invalid("Ornamento desconhecido.");
         }
     }
@@ -164,6 +165,27 @@ public record BookLayout(String trim, Double fontSize, String leading, String ma
     /** Com ornamento nos cantos das páginas dos capítulos. */
     public boolean hasOrnament() {
         return !"none".equals(ornament);
+    }
+
+    /** Prefixo do ornamento criado com IA na diagramação ({@code custom:<id>}). */
+    public static final String CUSTOM_ORNAMENT = "custom:";
+
+    /** O id do ornamento criado com IA ({@code custom:<id>}), ou null se é um da casa (ou inválido). */
+    public static java.util.UUID customOrnament(String ornament) {
+        if (ornament == null || !ornament.startsWith(CUSTOM_ORNAMENT)) {
+            return null;
+        }
+        try {
+            java.util.UUID id = java.util.UUID.fromString(ornament.substring(CUSTOM_ORNAMENT.length()));
+            return id.toString().equals(ornament.substring(CUSTOM_ORNAMENT.length())) ? id : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** O id do ornamento criado com IA desta diagramação, ou null. */
+    public java.util.UUID customOrnamentId() {
+        return customOrnament(ornament);
     }
 
     /** O PDF com as páginas lado a lado (o livro aberto numa folha). */

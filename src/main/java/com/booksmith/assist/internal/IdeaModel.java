@@ -202,6 +202,16 @@ public interface IdeaModel {
     /** Os momentos do livro que rendem cena na novela (saída estruturada). Falha → {@code ApiException} 503. */
     List<FoundMoment> moments(Prompt prompt);
 
+    /** Ornamentos de canto com o tema do livro (01/01/2027): cada um em traços, conferidos depois. */
+    List<OrnamentIdea> ornaments(Prompt prompt);
+
+    /** Um ornamento proposto: nome curto, o motivo e os traços da metade de cima do canto. */
+    record OrnamentIdea(String name, String motif, List<com.booksmith.manuscript.api.OrnamentDrawing.Stroke> strokes) {
+    }
+
+    record OrnamentIdeaList(List<OrnamentIdea> designs) {
+    }
+
     /**
      * @param chapter    o número do capítulo (como no material: "Capítulo N")
      * @param excerpt    um trecho curto do livro, copiado, que mostra o momento

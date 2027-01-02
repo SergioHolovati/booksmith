@@ -101,6 +101,8 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/marketing/pages/**").permitAll()
                         // Descadastro da newsletter pelo link do e-mail (01/01/2027): o token é a autorização
                         .requestMatchers("/api/v1/newsletter/unsubscribe").permitAll()
+                        // O desenho dos ornamentos criados com IA (a Estante mostra para quem lê, sem login)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/ornaments/*/image.png").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/marketing/pages/*/leads").permitAll()
                         // Arquivos do bucket: quem pode ver é decidido lá, pelo cookie de mídia (a <img> não manda token)
                         .requestMatchers(HttpMethod.GET, "/api/v1/media/**").permitAll()

@@ -128,6 +128,11 @@ class IdeaModelConfig {
         }
 
         @Override
+        public List<OrnamentIdea> ornaments(Prompt prompt) {
+            throw disabled();
+        }
+
+        @Override
         public List<FoundWorldItem> world(Prompt prompt) {
             throw disabled();
         }

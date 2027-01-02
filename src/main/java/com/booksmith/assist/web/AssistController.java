@@ -36,6 +36,7 @@ class AssistController {
     private final BookTextsService bookTextsService;
     private final CharacterSuggestionService characterSuggestions;
     private final CoverIdeasService coverIdeas;
+    private final com.booksmith.assist.internal.OrnamentDesignService ornamentDesigns;
     private final TimelineSuggestionService timelineSuggestions;
     private final SkeletonService skeletons;
     private final PunctuationService punctuation;
@@ -113,6 +114,22 @@ class AssistController {
         entitlements.requireFeature(currentUser.id(), entitlements.limits(currentUser.id()).aiCover(),
                 "A capa com IA a partir de um capítulo");
         return coverIdeas.suggest(currentUser.id(), request);
+    }
+
+    record OrnamentsRequest(UUID bookId) {
+    }
+
+    /**
+     * Ornamentos de canto com o tema do livro: a IA desenha 3, que vão para "Meus ornamentos". Um uso de IA; planos
+     * pagos (402 {@code plan_feature} no Grátis).
+     */
+    @PostMapping("/ornaments")
+    com.booksmith.assist.internal.OrnamentDesignService.Result ornaments(@RequestBody OrnamentsRequest request) {
+        requireWriterTools("Criar ornamento com IA");
+        if (request == null || request.bookId() == null) {
+            throw com.booksmith.common.error.ApiException.unprocessable("book_required", "Escolha o livro.");
+        }
+        return ornamentDesigns.design(currentUser.id(), request.bookId());
     }
 
     record CharactersRequest(UUID bookId) {

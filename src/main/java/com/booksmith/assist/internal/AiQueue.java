@@ -31,7 +31,7 @@ public class AiQueue implements AiQueueStats {
 
     static final Duration QUEUE_WAIT = Duration.ofMinutes(2);
     static final Set<String> SLOW_KINDS = Set.of("review", "novela", "skeleton", "transcribe", "timeline", "texts",
-            "marketing-agent");
+            "marketing-agent", "ornaments");
     /** O código que o {@link ClaudeIdeas} usa quando a Anthropic recusa por limite da conta (429). */
     static final String PROVIDER_LIMIT = "ai_provider_limit";
 

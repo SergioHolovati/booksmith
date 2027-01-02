@@ -31,6 +31,13 @@ public class ExportService {
     private final JsonMapper jsonMapper;
     private final Clock clock;
     private final PdfX pdfx;
+    /** Os ornamentos criados com IA (opcional nos testes que montam o serviço à mão). */
+    private com.booksmith.manuscript.api.OrnamentLibrary ornaments;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setOrnaments(com.booksmith.manuscript.api.OrnamentLibrary ornaments) {
+        this.ornaments = ornaments;
+    }
 
     /** PDFs das prévias mais recentes: navegar pelas páginas não gera o livro de novo. */
     private static final int PREVIEW_CACHE = 6;
@@ -202,7 +209,8 @@ public class ExportService {
         Rendered rendered = previews.get(key);
         if (rendered == null) {
             long start = System.nanoTime();
-            ExportBook book = prepare(content, author).withLayout(layout).withPreviewImages(PREVIEW_IMAGE_SIDE);
+            ExportBook book = withOrnament(prepare(content, author).withLayout(layout))
+                    .withPreviewImages(PREVIEW_IMAGE_SIDE);
             // No livro de texto, com um marcador por trecho (a paginação é a mesma): o mapa da tela de organizar
             List<PdfWriter.Block> blocks = new ArrayList<>();
             byte[] pdf = BookWords.in(book.language(), () -> ebook && book.pictureBook()
@@ -237,7 +245,7 @@ public class ExportService {
         long start = System.nanoTime();
         byte[] bytes = BookWords.in(book.language(), () -> switch (format) {
             case EPUB -> EpubWriter.write(book);
-            case PDF -> PdfWriter.write(book);
+            case PDF -> PdfWriter.write(withOrnament(book));
             case DOCX -> DocxWriter.write(book, academic);
         });
         log.info("Exportação {} do livro {}: {} capítulos, {} KB em {} ms", format, bookId, book.chapters().size(),
@@ -254,11 +262,20 @@ public class ExportService {
     public ExportFile exportPrint(UUID ownerId, String author, UUID bookId) {
         ExportBook book = prepare(manuscripts.bookContent(ownerId, bookId), author);
         long start = System.nanoTime();
-        byte[] bytes = pdfx.convert(BookWords.in(book.language(), () -> PdfWriter.write(book)), book.title());
+        byte[] bytes = pdfx.convert(BookWords.in(book.language(), () -> PdfWriter.write(withOrnament(book))), book.title());
         log.info("PDF para gráfica do livro {}: {} KB em {} ms", bookId, bytes.length / 1024,
                 (System.nanoTime() - start) / 1_000_000);
         String name = filename(book.title(), ExportFormat.PDF).replaceFirst("\\.pdf$", "-grafica.pdf");
         return new ExportFile(name, ExportFormat.PDF.contentType(), bytes);
+    }
+
+    /** Com o desenho do ornamento criado com IA, quando a diagramação usa um (só no PDF). */
+    private ExportBook withOrnament(ExportBook book) {
+        UUID custom = book.layout().customOrnamentId();
+        if (custom == null || ornaments == null) {
+            return book;
+        }
+        return book.withOrnament(ornaments.drawing(custom).orElse(null));
     }
 
     private ExportBook prepare(BookContent content, String author) {

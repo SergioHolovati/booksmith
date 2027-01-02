@@ -85,6 +85,9 @@
             <!-- Temas da capa: não é XML, é o pedido à IA; o texto do autor passa por fence(), que tira as marcas
                  <material> e </material> (não fecha o bloco antes da hora); teste em CoverIdeasServiceTest -->
             <Class name="com.booksmith.assist.internal.CoverIdeasService"/>
+            <!-- Ornamentos com IA: idem; título, sinopse e o começo do livro passam por fence(); teste em
+                 OrnamentDesignServiceTest (o "</material>" do texto some) -->
+            <Class name="com.booksmith.assist.internal.OrnamentDesignService"/>
             <!-- Cenas da novela: idem; o roteiro e o capítulo passam por fence(), que tira <roteiro> e <material>;
                  teste em NovelaScriptServiceTest -->
             <Class name="com.booksmith.assist.internal.NovelaScriptService"/>

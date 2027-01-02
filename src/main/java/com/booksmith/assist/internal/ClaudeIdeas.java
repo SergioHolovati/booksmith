@@ -211,6 +211,15 @@ class ClaudeIdeas implements IdeaModel {
         return moments;
     }
 
+    /** O modelo mais preciso, pensando antes: desenhar coordenadas pede mais raciocínio que texto. */
+    @Override
+    public List<OrnamentIdea> ornaments(Prompt prompt) {
+        List<OrnamentIdea> designs = new ArrayList<>();
+        ask(prompt.thinking(), OrnamentIdeaList.class, preciseModel, 16_000L, null)
+                .forEach(list -> designs.addAll(list.designs() == null ? List.of() : list.designs()));
+        return designs;
+    }
+
     @Override
     public List<FoundWorldItem> world(Prompt prompt) {
         List<FoundWorldItem> items = new ArrayList<>();
@@ -345,6 +354,7 @@ class ClaudeIdeas implements IdeaModel {
             case "TimelineList" -> "timeline";
             case "Transcript" -> "transcribe";
             case "Answer" -> "ask";
+            case "OrnamentIdeaList" -> "ornaments";
             default -> type.getSimpleName();
         };
     }
