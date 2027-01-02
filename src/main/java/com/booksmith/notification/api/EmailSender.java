@@ -25,4 +25,12 @@ public interface EmailSender {
      * @param message o texto, simples (escapado no HTML; quebras de linha mantidas)
      */
     void sendNotice(String to, String title, String message);
+
+    /**
+     * Uma edição da newsletter (01/01/2027), só para quem aceitou receber. O HTML já vem montado e escapado; o e-mail
+     * leva o cabeçalho de descadastro em um clique (List-Unsubscribe), que o Gmail e o Outlook mostram como botão.
+     *
+     * @param unsubscribeUrl o endereço que descadastra sem pedir login
+     */
+    void sendNewsletter(String to, String subject, String html, String unsubscribeUrl);
 }
