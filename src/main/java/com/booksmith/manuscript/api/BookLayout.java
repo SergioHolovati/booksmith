@@ -36,15 +36,17 @@ import java.util.List;
  * @param spreadSheets   livro ilustrado: o PDF com as páginas lado a lado (o livro aberto numa folha, a primeira e a
  *                       última sozinhas), como muitas gráficas pedem o miolo
  * @param ornament       ornamento nos quatro cantos das páginas dos capítulos no PDF do livro de texto
- *                       ({@link #ORNAMENTS}): {@code none} (padrão), {@code classic}, {@code floral}, {@code deco} ou
- *                       {@code leaves}
+ *                       ({@link #ORNAMENTS}): {@code none} (padrão), {@code classic}, {@code floral}, {@code deco},
+ *                       {@code leaves} e, em traço fino (01/01/2027), {@code filigree}, {@code vine} e
+ *                       {@code arabesque}
  */
 public record BookLayout(String trim, Double fontSize, String leading, String margins, String chapterStyle,
                          String sceneBreak, Double customWidthMm, Double customHeightMm, Boolean bleed,
                          Boolean autoPages, Boolean pageNumbers, Boolean fixedLayout, String font,
                          String pagesImageId, String pagesColor, Boolean spreadSheets, String ornament) {
 
-    public static final List<String> ORNAMENTS = List.of("none", "classic", "floral", "deco", "leaves");
+    public static final List<String> ORNAMENTS = List.of("none", "classic", "floral", "deco", "leaves",
+            "filigree", "vine", "arabesque");
     public static final List<String> TRIMS = List.of("a5", "14x21", "16x23", "17x24", "6x9",
             "15x15", "20x20", "21x21", "25x25", "8.5x8.5", "8.25x8.25",
             "21x15", "25x20", "28x21", "8.25x6", "custom");
