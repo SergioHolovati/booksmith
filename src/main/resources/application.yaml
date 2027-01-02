@@ -328,6 +328,13 @@ booksmith:
       house-users: ${NOVELA_VIDEO_HOUSE_USERS:${UNLIMITED_USERS:}}
       # Quanto o modelo cobra por segundo de vídeo (US$), para a aba Custos do backoffice (Seedance 2.5 em 720p)
       usd-per-second: ${NOVELA_VIDEO_USD_PER_SECOND:0.48}
+  # Newsletter quinzenal (01/01/2027): o rascunho sai sozinho a cada every-days dias e a equipe envia no backoffice.
+  # Só para quem aceitou; per-second segura o ritmo do Resend.
+  newsletter:
+    drafts: ${NEWSLETTER_DRAFTS:true}
+    every-days: ${NEWSLETTER_EVERY_DAYS:14}
+    per-second: ${NEWSLETTER_PER_SECOND:2}
+    app-url: ${FRONTEND_URL:http://localhost:4200}
   mail:
     enabled: ${MAIL_ENABLED:true}
     resend-api-key: ${RESEND_API_KEY:}

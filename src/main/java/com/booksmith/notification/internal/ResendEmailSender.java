@@ -77,7 +77,17 @@ class ResendEmailSender implements EmailSender {
                 Map.of("title", escape(title), "message", escape(message))));
     }
 
+    @Override
+    public void sendNewsletter(String to, String subject, String html, String unsubscribeUrl) {
+        send(to, subject, html, Map.of("List-Unsubscribe", "<" + unsubscribeUrl + ">",
+                "List-Unsubscribe-Post", "List-Unsubscribe=One-Click"));
+    }
+
     private void send(String to, String subject, String html) {
+        send(to, subject, html, Map.of());
+    }
+
+    private void send(String to, String subject, String html, Map<String, String> headers) {
         if (!properties.enabled()) {
             // Só em desenvolvimento: permite testar os fluxos sem provedor de e-mail
             log.info("E-mail desativado (booksmith.mail.enabled=false). Para: {} | Assunto: {}\n{}", to, subject, html);
@@ -89,6 +99,7 @@ class ResendEmailSender implements EmailSender {
                 .to(to)
                 .subject(subject)
                 .html(withHeader(html))
+                .headers(headers)
                 .build();
         try {
             new Resend(properties.resendApiKey()).emails().send(request);
