@@ -578,6 +578,23 @@ class ExportWritersTest {
         assertThat(PdfWriter.ornamentHtml(com.booksmith.manuscript.api.BookLayout.DEFAULT)).isEmpty();
     }
 
+    @Test
+    void everyCornerOrnamentHasItsFourDrawingsForThePdf() throws Exception {
+        for (String ornament : com.booksmith.manuscript.api.BookLayout.ORNAMENTS) {
+            if (ornament.equals("none")) {
+                continue;
+            }
+            for (String corner : List.of("tl", "tr", "bl", "br")) {
+                var drawing = new org.springframework.core.io.ClassPathResource(
+                        "export/ornaments/" + ornament + "-" + corner + ".png");
+                assertThat(drawing.exists()).as("%s-%s.png", ornament, corner).isTrue();
+                try (var in = drawing.getInputStream()) {
+                    assertThat(in.readAllBytes()).hasSizeGreaterThan(1_000);
+                }
+            }
+        }
+    }
+
     private static int images(org.apache.pdfbox.pdmodel.PDPage page) throws java.io.IOException {
         int count = 0;
         for (var name : page.getResources().getXObjectNames()) {
